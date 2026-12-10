@@ -107,7 +107,8 @@ rm -f /usr/sbin/policy-rc.d
 log "Initramfs con casper (avvio live)"
 update-initramfs -u -k all
 INITRD="$(find /boot -maxdepth 1 -name 'initrd.img-*' | sort -V | tail -n1)"
-if ! lsinitramfs "$INITRD" | grep -q 'scripts/casper'; then
+lsinitramfs "$INITRD" > /tmp/initrd-files.txt
+if ! grep -q 'scripts/casper' /tmp/initrd-files.txt; then
     echo "ERRORE: casper non è presente in $INITRD" >&2
     exit 1
 fi
