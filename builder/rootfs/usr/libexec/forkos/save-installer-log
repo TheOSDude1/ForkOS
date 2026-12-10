@@ -1,0 +1,13 @@
+#!/bin/sh
+# ForkOS: copia il log di Calamares nel sistema appena installato.
+# Uso: save-installer-log <radice del sistema installato>
+# Gira nella sessione live (fuori dal chroot) e non fa mai fallire l'installazione.
+target="$1"
+[ -n "$target" ] && [ -d "$target" ] || exit 0
+mkdir -p "$target/var/log/installer" || exit 0
+for f in /root/.cache/calamares/session.log /home/*/.cache/calamares/session.log; do
+    if [ -f "$f" ]; then
+        cp "$f" "$target/var/log/installer/calamares-session.log"
+    fi
+done
+exit 0
