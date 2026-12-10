@@ -43,8 +43,7 @@ cp -a "$SRC/rootfs/." /
 echo "Configurazione Calamares unpackfs:"; cat /etc/calamares/modules/unpackfs.conf
 
 log "Lingua, tastiera e fuso orario predefiniti (italiano)"
-sed -i -e 's/^# *\(it_IT.UTF-8 UTF-8\)/\1/' -e 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
-locale-gen
+locale-gen it_IT.UTF-8 en_US.UTF-8
 update-locale LANG=it_IT.UTF-8 LANGUAGE=it_IT:it
 cat > /etc/default/keyboard <<'EOF'
 XKBMODEL="pc105"

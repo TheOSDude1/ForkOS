@@ -66,7 +66,10 @@ mount -t devpts devpts "$CHROOT/dev/pts"
 mount -t proc proc "$CHROOT/proc"
 # /sys non viene montato: i pacchetti di avvio non devono vedere il firmware della macchina di build.
 mount -t tmpfs tmpfs "$CHROOT/run"
-cp /etc/resolv.conf "$CHROOT/etc/resolv.conf" 2>/dev/null || echo "nameserver 1.1.1.1" > "$CHROOT/etc/resolv.conf"
+# In 26.04 /etc/resolv.conf è un link a systemd-resolved (che nel chroot non gira):
+# lo sostituiamo con un file vero solo durante la build e lo ripristiniamo dopo.
+rm -f "$CHROOT/etc/resolv.conf"
+cp -L /etc/resolv.conf "$CHROOT/etc/resolv.conf"
 mkdir -p "$CHROOT/tmp/forkos"
 cp -a "$REPO/builder/packages" "$REPO/builder/rootfs" "$REPO/VERSION" "$CHROOT/tmp/forkos/"
 cp "$REPO/builder/chroot-setup.sh" "$CHROOT/tmp/forkos/"
