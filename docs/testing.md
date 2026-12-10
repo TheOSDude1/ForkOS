@@ -1,0 +1,54 @@
+# Checklist di test
+
+## Preparare la VM in VMware Workstation Pro (ISO amd64)
+
+1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.0.0-amd64.iso`.
+2. Sistema guest: **Linux → Ubuntu 64-bit**.
+3. Disco: **40 GB** o più. Memoria: **8 GB** (minimo 4). Processori: **4 core**.
+4. *Customize Hardware* → **Display** → spunta **Accelerate 3D graphics** e imposta 2 GB di memoria grafica.
+5. *VM → Settings → Options → Advanced* → **Firmware type: UEFI**, con **Enable secure boot** spuntato.
+
+Per la ISO **arm64** in **VMware Fusion** sul Mac: *File → New* → trascina la ISO →
+sistema *Other Linux 6.x kernel 64-bit Arm* → 4 core, 8 GB, 40 GB, **Accelerate 3D Graphics** acceso.
+
+## Fase 3 — sistema base (questa build)
+
+L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fasi 4–7.
+
+| # | Cosa provare | Risultato atteso |
+|---|---|---|
+| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.0.0" |
+| 2 | Prima voce del menu | Arriva al desktop Plasma senza chiedere password (utente `forkos`) |
+| 3 | Sessione | *Impostazioni → Informazioni* mostra **Wayland** come piattaforma grafica |
+| 4 | Lingua e tastiera | Menu in italiano; digitando `òàùè` in un editor escono le lettere giuste |
+| 5 | VMware Tools | La risoluzione si adatta ridimensionando la finestra della VM; copia/incolla Mac↔VM funziona |
+| 6 | Rete | Firefox (dal menu delle applicazioni) apre un sito |
+| 7 | Audio | Un video su YouTube in Firefox si sente |
+| 8 | VLC | Apre e riproduce un file video o audio |
+| 9 | Discover | Mostra le app di Flathub |
+| 10 | virt-manager | Si apre (in una VM può dare avvisi sulla virtualizzazione annidata: è normale) |
+| 11 | Installer | L'icona di installazione sul desktop avvia Calamares in italiano |
+| 12 | Installazione | Installa su disco ("Cancella disco"), riavvia senza ISO: il sistema installato si avvia, con Secure Boot attivo |
+| 13 | Sistema installato | Login con l'utente creato; Snap assente (`snap` nel Terminale dà "comando non trovato") |
+| 14 | ARM64 su Fusion | Si avvia fino al desktop Plasma (Wine non è previsto su ARM) |
+
+Il nome che compare nel menu di avvio e nell'installer può ancora essere "Kubuntu" o "Ubuntu":
+il branding ForkOS arriva nella Fase 7.
+
+## Come riportarmi un errore
+
+1. **Numero del test** e cosa vedi (meglio una **foto o screenshot**).
+2. Se la build su GitHub fallisce: apri la build rossa → clicca lo step con la ✗ →
+   copia le **ultime 50 righe** del log (o l'URL della pagina, il repository è pubblico).
+3. Se il sistema non si avvia: nel menu di avvio scegli **"avvio dettagliato"** e fotografa lo schermo.
+4. Se l'avvio arriva fino al desktop ma qualcosa non va: apri **Konsole** e lancia
+
+   ```bash
+   journalctl -b -p err --no-pager | tail -n 60
+   ```
+
+   poi incollami l'output.
+5. Errori dell'installer: il log di Calamares è in `~/.cache/calamares/session.log`
+   (nella sessione live). Incollami le ultime righe.
+
+Puoi anche aprire una segnalazione su GitHub (*Issues → New issue → Segnalazione errore*).

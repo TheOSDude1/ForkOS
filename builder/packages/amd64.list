@@ -1,0 +1,11 @@
+# Solo x86_64 (PC reali): avvio UEFI con Secure Boot, BIOS legacy, microcode, Wine.
+shim-signed
+grub-efi-amd64-signed
+grub-efi-amd64-bin
+grub-pc-bin
+mokutil
+intel-microcode
+amd64-microcode
+wine
+qemu-system-x86
+ovmf

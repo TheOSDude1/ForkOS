@@ -1,0 +1,130 @@
+# Compila le ISO di ForkOS in cloud.
+# - Avvio manuale: scheda "Actions" -> "Build ForkOS ISO" -> "Run workflow".
+# - Release: push di un tag "v*" (es. v1.0.0) -> compila e pubblica la Release.
+name: Build ForkOS ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: "Architettura da compilare"
+        type: choice
+        options: [all, amd64, arm64]
+        default: all
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  matrix:
+    name: Scegli architetture
+    runs-on: ubuntu-24.04
+    outputs:
+      include: ${{ steps.set.outputs.include }}
+    steps:
+      - id: set
+        env:
+          ARCH_INPUT: ${{ github.event.inputs.arch || 'all' }}
+        run: |
+          amd='{"arch":"amd64","runner":"ubuntu-24.04"}'
+          arm='{"arch":"arm64","runner":"ubuntu-24.04-arm"}'
+          case "$ARCH_INPUT" in
+            amd64) inc="[$amd]" ;;
+            arm64) inc="[$arm]" ;;
+            *)     inc="[$amd,$arm]" ;;
+          esac
+          echo "include=$inc" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ISO ${{ matrix.arch }}
+    needs: matrix
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Libera spazio su disco
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
+                      /usr/local/share/boost /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Compila la ISO (container ufficiale ubuntu:26.04)
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          sudo docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            ubuntu:26.04 bash builder/build.sh "$ARCH"
+
+      - name: Carica la ISO come artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ForkOS-${{ matrix.arch }}
+          path: |
+            out/*.iso
+            out/*.sha256
+            out/*.manifest
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Pubblica la Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Scarica le ISO compilate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Dividi le ISO in parti da 1,9 GB (limite Release 2 GiB)
+        working-directory: dist
+        run: |
+          for iso in *.iso; do
+            split -b 1900M -d -a 2 "$iso" "$iso.part"
+            rm "$iso"
+          done
+          ls -lh
+
+      - name: Crea la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        working-directory: dist
+        run: |
+          cat > notes.md <<'EOF'
+          ISO di ForkOS. Ogni ISO è divisa in parti `.partNN` (limite GitHub di 2 GiB per file).
+
+          Per ricomporla su macOS o Linux:
+
+              cat ForkOS-1.0.0-amd64.iso.part* > ForkOS-1.0.0-amd64.iso
+              shasum -a 256 -c ForkOS-1.0.0-amd64.iso.sha256
+
+          Su Windows (PowerShell / Prompt dei comandi):
+
+              copy /b ForkOS-1.0.0-amd64.iso.part00+ForkOS-1.0.0-amd64.iso.part01+ForkOS-1.0.0-amd64.iso.part02 ForkOS-1.0.0-amd64.iso
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "ForkOS $TAG" --notes-file notes.md
+          rm notes.md
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" ./*

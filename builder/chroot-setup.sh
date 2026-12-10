@@ -1,0 +1,90 @@
+#!/bin/bash
+# ForkOS — configurazione del sistema DENTRO il chroot.
+# Viene eseguito da build.sh; non lanciarlo a mano sul tuo computer.
+set -euo pipefail
+
+ARCH="${1:?architettura mancante (amd64|arm64)}"
+SRC=/tmp/forkos
+export DEBIAN_FRONTEND=noninteractive
+export LC_ALL=C.UTF-8
+
+log() { printf '\n\033[1;36m[chroot] %s\033[0m\n' "$*"; }
+
+log "Blocco avvio servizi e installazione del bootloader durante la build"
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
+chmod +x /usr/sbin/policy-rc.d
+# Nel chroot grub-install/update-grub non devono toccare i dischi della macchina di build.
+for f in /usr/sbin/grub-install /usr/sbin/update-grub; do
+    dpkg-divert --local --rename --add "$f"
+    ln -sf /bin/true "$f"
+done
+
+log "Repository ufficiali Ubuntu (firme verificate con ubuntu-archive-keyring)"
+install -m 0644 "$SRC/rootfs/etc/apt/preferences.d/forkos-no-snap" /etc/apt/preferences.d/
+apt-get update
+apt-get -y full-upgrade
+
+log "Installazione pacchetti ($ARCH)"
+mapfile -t PKGS < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$SRC/packages/common.list" "$SRC/packages/$ARCH.list" | grep -v '^$')
+printf '  %s\n' "${PKGS[@]}"
+apt-get install -y -o Dpkg::Options::=--force-confold "${PKGS[@]}"
+
+log "Controllo che nessun pacchetto Snap sia stato installato"
+if dpkg -s snapd >/dev/null 2>&1; then echo "ERRORE: snapd installato" >&2; exit 1; fi
+
+log "Flathub e Firefox (Flatpak ufficiale Mozilla, firma GPG verificata da flatpak)"
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+if ! flatpak install --system -y --noninteractive flathub org.mozilla.firefox; then
+    echo "::warning::Installazione Flatpak di Firefox non riuscita: la ISO sarà creata senza Firefox."
+fi
+
+log "File di configurazione ForkOS"
+cp -a "$SRC/rootfs/." /
+echo "Configurazione Calamares unpackfs:"; cat /etc/calamares/modules/unpackfs.conf
+
+log "Lingua, tastiera e fuso orario predefiniti (italiano)"
+sed -i -e 's/^# *\(it_IT.UTF-8 UTF-8\)/\1/' -e 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+locale-gen
+update-locale LANG=it_IT.UTF-8 LANGUAGE=it_IT:it
+cat > /etc/default/keyboard <<'EOF'
+XKBMODEL="pc105"
+XKBLAYOUT="it"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF
+ln -sf /usr/share/zoneinfo/Europe/Rome /etc/localtime
+echo "Europe/Rome" > /etc/timezone
+echo "forkos" > /etc/hostname
+printf '127.0.0.1\tlocalhost\n127.0.1.1\tforkos\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
+
+log "Identificativo ForkOS"
+cat > /etc/forkos-release <<EOF
+FORKOS_VERSION="$(cat "$SRC/VERSION")"
+FORKOS_ARCH="$ARCH"
+FORKOS_BUILD_DATE="$(date -u +%Y-%m-%d)"
+EOF
+
+log "Ripristino grub-install/update-grub per il sistema installato"
+for f in /usr/sbin/grub-install /usr/sbin/update-grub; do
+    rm -f "$f"
+    dpkg-divert --local --rename --remove "$f"
+done
+rm -f /usr/sbin/policy-rc.d
+
+log "Initramfs con casper (avvio live)"
+update-initramfs -u -k all
+INITRD="$(find /boot -maxdepth 1 -name 'initrd.img-*' | sort -V | tail -n1)"
+if ! lsinitramfs "$INITRD" | grep -q 'scripts/casper'; then
+    echo "ERRORE: casper non è presente in $INITRD" >&2
+    exit 1
+fi
+
+log "Pulizia"
+apt-get -y autoremove --purge
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /tmp/* /var/tmp/*
+: > /etc/machine-id
+rm -f /var/lib/dbus/machine-id
+rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+log "Chroot completato"

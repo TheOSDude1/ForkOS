@@ -1,0 +1,13 @@
+# ForkOS non usa Snap: Firefox arriva come Flatpak ufficiale da Flathub.
+# Questi pacchetti deb di Ubuntu servono solo a installare gli Snap, quindi li blocchiamo.
+Package: snapd
+Pin: version *
+Pin-Priority: -1
+
+Package: firefox
+Pin: version *
+Pin-Priority: -1
+
+Package: thunderbird
+Pin: version *
+Pin-Priority: -1

@@ -1,0 +1,51 @@
+# Pacchetti installati su tutte le architetture (archivio ufficiale Ubuntu 26.04).
+# Una riga per pacchetto; le righe che iniziano con # sono commenti.
+
+# --- Sistema base e kernel
+ubuntu-standard
+linux-generic
+initramfs-tools
+casper
+locales
+language-pack-it
+language-pack-kde-it
+language-pack-gnome-it
+
+# --- Desktop KDE Plasma 6 (Wayland) e login
+kubuntu-desktop
+sddm
+fonts-inter
+
+# --- Installer grafico
+calamares
+calamares-settings-ubuntu-kde
+os-prober
+ntfs-3g
+exfatprogs
+dosfstools
+
+# --- Hardware: firmware e driver
+linux-firmware
+ubuntu-drivers-common
+network-manager
+bluez
+
+# --- Multimedia e codec (universe/multiverse)
+ubuntu-restricted-addons
+gstreamer1.0-libav
+vlc
+
+# --- App e formati universali
+flatpak
+plasma-discover-backend-flatpak
+
+# --- Macchine virtuali (host) con interfaccia grafica
+qemu-utils
+libvirt-daemon-system
+virt-manager
+
+# --- Supporto quando ForkOS gira dentro una VM (VMware, QEMU/KVM)
+open-vm-tools
+open-vm-tools-desktop
+spice-vdagent
+qemu-guest-agent

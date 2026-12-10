@@ -5,8 +5,8 @@ pesantemente personalizzato: stile intercambiabile macOS / Windows, title bar
 con pulsanti a cerchietto, **Fork Island**, widget desktop, effetto lampada,
 design system che unisce Material You e macOS.
 
-> Stato: **Fase 1 completata** — base tecnica scelta. Il codice di build
-> arriverà dalla Fase 3.
+> Stato: **Fase 3** — prima build del sistema base (Ubuntu 26.04 + Plasma + Calamares).
+> Come compilare: [`docs/build.md`](docs/build.md) · Come testare: [`docs/testing.md`](docs/testing.md)
 
 ## Obiettivi
 
@@ -18,6 +18,8 @@ design system che unisce Material You e macOS.
 
 | Cartella | Contenuto |
 |---|---|
+| `builder/` | Script di build della ISO, elenchi pacchetti, file di configurazione del sistema |
+| `.github/workflows/` | Build in cloud (GitHub Actions) |
 | `branding/` | Loghi e sfondi originali ForkOS (**non** GPL, vedi `TRADEMARKS.md`) |
 | `docs/` | Decisioni di progetto, guide di build, installazione e aggiornamento |
 | `third-party/` | Componenti grafici di terze parti con le loro licenze |

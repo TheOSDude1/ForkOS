@@ -1,0 +1,5 @@
+# Solo ARM64 (test su VMware Fusion / Apple Silicon): avvio UEFI senza Secure Boot.
+grub-efi-arm64
+grub-efi-arm64-bin
+qemu-system-arm
+qemu-efi-aarch64

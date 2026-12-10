@@ -18,7 +18,12 @@
 | Repository | pubblico: github.com/TheOSDude1/ForkOS |
 | CI | GitHub Actions; runner `ubuntu-24.04` (x86_64) e `ubuntu-24.04-arm` (ARM64) |
 
-## Fase 2 — scelte di design (2026-12-10, in attesa di approvazione del mockup)
+## Fase 2 — scelte di design (approvate il 2026-12-10)
+
+Mockup approvato: [`docs/mockups/forkos-design-system.html`](mockups/forkos-design-system.html).
+Approvati anche: Fork Island nella barra superiore (Dock) o a destra nella taskbar (Taskbar);
+pulsanti title bar giallo · verde · rosso con "chiudi" all'estremità destra; stili chiamati
+"Dock" e "Taskbar" nell'interfaccia; i tre concept di sfondo Onde, Alba, Colline.
 
 | Tema | Decisione |
 |---|---|
