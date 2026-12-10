@@ -18,7 +18,7 @@ fonts-inter
 
 # --- Installer grafico
 calamares
-calamares-settings-ubuntu-kde
+calamares-settings-kubuntu
 os-prober
 ntfs-3g
 exfatprogs

@@ -96,7 +96,7 @@ if [ "$ARCH" = amd64 ]; then
     # Catena firmata Microsoft -> shim (Canonical) -> GRUB firmato -> kernel firmato = Secure Boot.
     SHIM=""
     for c in shimx64.efi.signed.latest shimx64.efi.signed shimx64.efi.signed.previous; do
-        [ -f "$CHROOT/usr/lib/shim/$c" ] && { SHIM="$CHROOT/usr/lib/shim/$c"; break; }
+        if [ -f "$CHROOT/usr/lib/shim/$c" ]; then SHIM="$CHROOT/usr/lib/shim/$c"; break; fi
     done
     [ -n "$SHIM" ] || { echo "ERRORE: shim firmato non trovato" >&2; ls -l "$CHROOT/usr/lib/shim" >&2 || true; exit 1; }
     echo "shim: $SHIM"

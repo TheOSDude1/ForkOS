@@ -40,7 +40,16 @@ fi
 
 log "File di configurazione ForkOS"
 cp -a "$SRC/rootfs/." /
-echo "Configurazione Calamares unpackfs:"; cat /etc/calamares/modules/unpackfs.conf
+
+log "Calamares: configurazione installata dal pacchetto Kubuntu"
+for f in /etc/calamares/settings.conf /usr/share/calamares/settings.conf; do
+    if [ -f "$f" ]; then echo "--- $f"; cat "$f"; fi
+done
+# Ogni istanza del modulo di copia (unpackfs*) deve leggere il nostro squashfs.
+find /etc/calamares /usr/share/calamares -name 'unpackfs*.conf' 2>/dev/null | while read -r f; do
+    echo "--- $f (originale)"; cat "$f"
+    install -m 0644 "$SRC/rootfs/etc/calamares/modules/unpackfs.conf" "$f"
+done
 
 log "Lingua, tastiera e fuso orario predefiniti (italiano)"
 locale-gen it_IT.UTF-8 en_US.UTF-8
