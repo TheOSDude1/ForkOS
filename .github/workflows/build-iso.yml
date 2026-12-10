@@ -1,6 +1,7 @@
 # Compila le ISO di ForkOS in cloud.
 # - Avvio manuale: scheda "Actions" -> "Build ForkOS ISO" -> "Run workflow".
 # - Release: push di un tag "v*" (es. v1.0.0) -> compila e pubblica la Release.
+# Predefinito: solo amd64 (PC x86_64). La ISO arm64 si compila solo scegliendola a mano.
 name: Build ForkOS ISO
 
 on:
@@ -9,8 +10,8 @@ on:
       arch:
         description: "Architettura da compilare"
         type: choice
-        options: [all, amd64, arm64]
-        default: all
+        options: [amd64, arm64, all]
+        default: amd64
   push:
     tags: ["v*"]
 
@@ -30,14 +31,15 @@ jobs:
     steps:
       - id: set
         env:
-          ARCH_INPUT: ${{ github.event.inputs.arch || 'all' }}
+          ARCH_INPUT: ${{ github.event.inputs.arch || 'amd64' }}
         run: |
           amd='{"arch":"amd64","runner":"ubuntu-24.04"}'
           arm='{"arch":"arm64","runner":"ubuntu-24.04-arm"}'
           case "$ARCH_INPUT" in
             amd64) inc="[$amd]" ;;
             arm64) inc="[$arm]" ;;
-            *)     inc="[$amd,$arm]" ;;
+            all)   inc="[$amd,$arm]" ;;
+            *)     inc="[$amd]" ;;
           esac
           echo "include=$inc" >> "$GITHUB_OUTPUT"
 

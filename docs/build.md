@@ -33,7 +33,8 @@ Serve un **token di accesso**, perché GitHub non accetta più la password nel t
 
 1. Vai su <https://github.com/TheOSDude1/ForkOS/actions>.
 2. A sinistra scegli **Build ForkOS ISO** → in alto a destra **Run workflow**.
-3. *Architettura da compilare*: `all` (entrambe), `amd64` (PC) o `arm64` (Mac/Fusion) → **Run workflow**.
+3. *Architettura da compilare*: lascia **`amd64`** (PC x86_64, quella che testi in VMware Workstation)
+   → **Run workflow**. `arm64` (Mac/Fusion) e `all` servono solo se un giorno vuoi la versione ARM.
 4. La build dura circa **60–120 minuti**. Puoi chiudere la pagina: GitHub ti manda un'email alla fine.
 
 Il workflow **Controlli** parte da solo a ogni push e verifica gli script in meno di un minuto.
@@ -43,7 +44,7 @@ Il workflow **Controlli** parte da solo a ogni push e verifica gli script in men
 1. Apri la build terminata (spunta verde) in **Actions**.
 2. In fondo alla pagina, sezione **Artifacts**:
    - `ForkOS-amd64` → per VMware Workstation e PC reali
-   - `ForkOS-arm64` → per VMware Fusion sul Mac M1
+   - (`ForkOS-arm64` compare solo se hai scelto `arm64` o `all`)
 3. Scarichi uno **ZIP** (circa 4–5 GB): fai doppio clic per estrarlo. Dentro trovi:
    - `ForkOS-1.0.0-<arch>.iso` — l'immagine
    - `ForkOS-1.0.0-<arch>.iso.sha256` — l'impronta per verificarla
@@ -55,6 +56,12 @@ Il workflow **Controlli** parte da solo a ogni push e verifica gli script in men
    ```
 
    Deve stampare `OK`.
+
+   Su **Windows** (PowerShell, nella cartella estratta) confronta questo valore con quello nel file `.sha256`:
+
+   ```powershell
+   Get-FileHash .\ForkOS-1.0.0-amd64.iso -Algorithm SHA256
+   ```
 
 Gli artifact restano disponibili **14 giorni**.
 

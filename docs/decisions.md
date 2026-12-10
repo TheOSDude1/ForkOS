@@ -45,7 +45,7 @@ pulsanti title bar giallo · verde · rosso con "chiudi" all'estremità destra; 
 ### Ambiente di test
 
 - Test rapidi x86_64: **VMware Workstation Pro**, host con CPU AMD e grafica integrata.
-- Test ARM64: VMware Fusion su Mac M1.
+- Test ARM64: non necessari (deciso il 2026-12-10). La build arm64 resta opzionale, solo su richiesta manuale.
 - Test finale: PC reale x86_64.
 - `open-vm-tools` + `open-vm-tools-desktop` inclusi nella ISO.
 
