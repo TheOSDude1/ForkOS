@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Description": "Aspetto di ForkOS: barra in alto e dock (stile macOS)",
+        "Id": "org.forkos.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "ForkOS",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}

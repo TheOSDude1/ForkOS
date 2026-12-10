@@ -1,0 +1,44 @@
+#!/bin/sh
+# ForkOS: cambia stile del desktop all'istante, senza riavvio.
+#   forkos-style mac       barra in alto + dock
+#   forkos-style windows   taskbar con Start
+#   forkos-style toggle    passa da uno stile all'altro
+#   forkos-style light     aspetto chiaro
+#   forkos-style dark      aspetto scuro
+#   forkos-style status    mostra lo stile attuale
+set -eu
+
+LAYOUTS=/usr/share/forkos/layouts
+
+get() { kreadconfig6 --file forkosrc --group Style --key "$1" --default "$2"; }
+set_() { kwriteconfig6 --file forkosrc --group Style --key "$1" "$2"; }
+
+apply_layout() {
+    script="$(cat "$LAYOUTS/common.js" "$LAYOUTS/$1.js")"
+    dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
+        org.kde.PlasmaShell.evaluateScript "string:$script" >/dev/null
+    set_ Mode "$1"
+}
+
+apply_appearance() {
+    case "$1" in
+        light) scheme=ForkOSLight; deco=ForkOS;      icons=WhiteSur ;;
+        dark)  scheme=ForkOSDark;  deco=ForkOS-Dark; icons=WhiteSur-dark ;;
+    esac
+    plasma-apply-colorscheme "$scheme" >/dev/null 2>&1 || true
+    for changeicons in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
+        if [ -x "$changeicons" ]; then "$changeicons" "$icons" >/dev/null 2>&1 || true; break; fi
+    done
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$deco"
+    dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure || true
+    set_ Appearance "$1"
+}
+
+case "${1:-}" in
+    mac|windows) apply_layout "$1" ;;
+    toggle) if [ "$(get Mode mac)" = mac ]; then apply_layout windows; else apply_layout mac; fi ;;
+    light|dark) apply_appearance "$1" ;;
+    status) echo "Stile: $(get Mode mac) · Aspetto: $(get Appearance light)" ;;
+    *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

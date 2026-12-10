@@ -52,6 +52,23 @@ find /etc/calamares /usr/share/calamares -name 'unpackfs*.conf' 2>/dev/null | wh
     install -m 0644 "$SRC/rootfs/etc/calamares/modules/unpackfs.conf" "$f"
 done
 
+log "Aspetto ForkOS (Fase 4)"
+# Cursore WhiteSur anche per login e applicazioni X11
+update-alternatives --install /usr/share/icons/default/index.theme x-cursor-theme \
+    /usr/share/icons/WhiteSur-cursors/index.theme 90
+update-alternatives --set x-cursor-theme /usr/share/icons/WhiteSur-cursors/index.theme
+for f in /usr/share/aurorae/themes/ForkOS/decoration.svg /usr/share/aurorae/themes/ForkOS-Dark/decoration.svg \
+         /usr/share/color-schemes/ForkOSLight.colors /usr/share/color-schemes/ForkOSDark.colors \
+         /usr/share/plasma/look-and-feel/org.forkos.desktop/metadata.json /usr/bin/forkos-style \
+         /usr/share/forkos/xdg/kdeglobals /etc/xdg/plasma-workspace/env/zz-forkos.sh \
+         /usr/share/icons/WhiteSur/index.theme /usr/share/icons/WhiteSur-cursors/index.theme; do
+    if [ ! -e "$f" ]; then echo "ERRORE: manca $f"; exit 1; fi
+done
+fc-list | grep -qi 'Inter' || { echo "ERRORE: font Inter non installato"; exit 1; }
+echo "Impostazioni Kubuntu che potrebbero prevalere (solo informativo):"
+grep -rls 'LookAndFeelPackage\|ColorScheme\|kdecoration2' /etc/xdg /usr/share/kubuntu-default-settings 2>/dev/null || true
+ls /etc/xdg/plasma-workspace/env/ 2>/dev/null || true
+
 log "Lingua, tastiera e fuso orario predefiniti (italiano)"
 locale-gen it_IT.UTF-8 en_US.UTF-8
 update-locale LANG=it_IT.UTF-8 LANGUAGE=it_IT:it

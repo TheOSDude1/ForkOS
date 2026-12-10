@@ -5,7 +5,7 @@ pesantemente personalizzato: stile intercambiabile macOS / Windows, title bar
 con pulsanti a cerchietto, **Fork Island**, widget desktop, effetto lampada,
 design system che unisce Material You e macOS.
 
-> Stato: **Fase 3** — prima build del sistema base (Ubuntu 26.04 + Plasma + Calamares).
+> Stato: **Fase 4** — aspetto del desktop: tema ForkOS, stile macOS/Windows con cambio istantaneo (`forkos-style`), effetto genio, icone e cursore WhiteSur.
 > Come compilare: [`docs/build.md`](docs/build.md) · Come testare: [`docs/testing.md`](docs/testing.md)
 
 ## Obiettivi

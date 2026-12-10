@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=Cambia stile ForkOS
+GenericName=Stile del desktop
+Comment=Passa dallo stile macOS (barra e dock) allo stile Windows (taskbar e Start) senza riavviare
+Exec=forkos-style toggle
+Icon=preferences-desktop-theme-global
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;KDE;
+Keywords=dock;taskbar;stile;macOS;Windows;tema;scuro;chiaro;
+Actions=mac;windows;light;dark;
+
+[Desktop Action mac]
+Name=Stile macOS (barra in alto e dock)
+Exec=forkos-style mac
+
+[Desktop Action windows]
+Name=Stile Windows (taskbar e Start)
+Exec=forkos-style windows
+
+[Desktop Action light]
+Name=Aspetto chiaro
+Exec=forkos-style light
+
+[Desktop Action dark]
+Name=Aspetto scuro
+Exec=forkos-style dark

@@ -11,7 +11,7 @@
 Per la ISO **arm64** in **VMware Fusion** sul Mac: *File → New* → trascina la ISO →
 sistema *Other Linux 6.x kernel 64-bit Arm* → 4 core, 8 GB, 40 GB, **Accelerate 3D Graphics** acceso.
 
-## Fase 3 — sistema base (questa build)
+## Fase 3 — sistema base
 
 L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fasi 4–7.
 
@@ -34,6 +34,23 @@ L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fa
 
 Il nome che compare nel menu di avvio e nell'installer può ancora essere "Kubuntu" o "Ubuntu":
 il branding ForkOS arriva nella Fase 7.
+
+## Fase 4 — aspetto del desktop (questa build)
+
+Va provata su una **nuova installazione** (le impostazioni predefinite valgono per gli utenti nuovi).
+Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e `forkos-style light`.
+
+| # | Cosa | Risultato atteso |
+|---|---|---|
+| 1 | Barra del titolo | Titolo centrato; a destra tre cerchi giallo · verde · rosso (chiudi all'estrema destra); al passaggio del mouse compaiono i simboli |
+| 2 | Angoli e ombra | Angoli superiori arrotondati, ombra morbida attorno alla finestra |
+| 3 | Stile iniziale | Barra in alto (menu, menu dell'app, area notifiche, orologio "gio 10 dic 16:24") e dock flottante centrato in basso |
+| 4 | Font e colori | Testo in Inter, accento blu |
+| 5 | Icone e cursore | Icone WhiteSur (senza logo Apple), cursore WhiteSur |
+| 6 | Effetto genio | Riducendo una finestra a icona si "risucchia" verso la sua icona nel dock |
+| 7 | Cambio stile | Menu → "Cambia stile ForkOS": in pochi secondi, senza riavvio, si passa a taskbar con Start centrato; di nuovo e si torna al dock |
+| 8 | Chiaro/scuro | Tasto destro su "Cambia stile ForkOS" → Aspetto scuro: colori, barra del titolo e icone diventano scuri; Aspetto chiaro torna indietro |
+| 9 | Effetto genio in stile Windows | La finestra si riduce verso la sua icona nella taskbar |
 
 ## Come riportarmi un errore
 

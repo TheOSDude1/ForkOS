@@ -35,7 +35,7 @@ trap umount_chroot EXIT
 log "Strumenti di build"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-HOSTPKGS=(debootstrap ubuntu-keyring squashfs-tools xorriso mtools dosfstools zstd rsync ca-certificates grub-common grub2-common)
+HOSTPKGS=(debootstrap ubuntu-keyring squashfs-tools xorriso mtools dosfstools zstd rsync ca-certificates grub-common grub2-common git gtk-update-icon-cache)
 if [ "$ARCH" = amd64 ]; then HOSTPKGS+=(grub-pc-bin grub-efi-amd64-bin); else HOSTPKGS+=(grub-efi-arm64-bin); fi
 apt-get install -y --no-install-recommends "${HOSTPKGS[@]}"
 
@@ -59,6 +59,39 @@ Components: main restricted universe multiverse
 Signed-By: $KEYRING
 EOF
 rm -f "$CHROOT/etc/apt/sources.list"
+
+log "Icone e cursore WhiteSur (GPL-3.0), bloccati a un commit verificato"
+# Ogni componente è scaricato dal repository ufficiale dell'autore al commit
+# indicato in third-party/README.md; git verifica che commit e albero dei file
+# corrispondano esattamente agli hash attesi, altrimenti la build si ferma.
+fetch_pinned() { # url commit tree dir
+    rm -rf "$4"; git init -q "$4"
+    git -C "$4" fetch -q --depth 1 "$1" "$2"
+    git -C "$4" -c advice.detachedHead=false checkout -q FETCH_HEAD
+    local got_c got_t
+    got_c="$(git -C "$4" rev-parse HEAD)"; got_t="$(git -C "$4" rev-parse 'HEAD^{tree}')"
+    if [ "$got_c" != "$2" ] || [ "$got_t" != "$3" ]; then
+        echo "ERRORE: $1 non corrisponde al commit atteso ($got_c / $got_t)"; exit 1
+    fi
+    echo "Verificato: $1 @ $got_c (albero $got_t)"
+    git -C "$4" archive --format=tar HEAD | sha256sum | sed 's/-$/(tar dei file)/'
+}
+TP="$WORK/third-party"; mkdir -p "$TP" "$CHROOT/usr/share/icons" "$CHROOT/usr/share/doc/forkos-third-party"
+fetch_pinned https://github.com/vinceliuice/WhiteSur-icon-theme.git \
+    73d8040da51a9ed74e47c7366e7e9ff437601a5c efe0724af4acffe00184718e68d65f3d53c2802f "$TP/icons"
+fetch_pinned https://github.com/vinceliuice/WhiteSur-cursors.git \
+    e190baf618ed95ee217d2fd45589bd309b37672b 283038576426ac9149bdad3b49da9e8068f4ab04 "$TP/cursors"
+# -p sostituisce il logo Apple con quello di KDE (marchio di terzi: non lo usiamo).
+(cd "$TP/icons" && DESKTOP_SESSION= bash ./install.sh -d "$CHROOT/usr/share/icons" -p)
+rm -rf "$CHROOT/usr/share/icons/WhiteSur-cursors"
+cp -r "$TP/cursors/dist" "$CHROOT/usr/share/icons/WhiteSur-cursors"
+for c in icons cursors; do
+    mkdir -p "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c"
+    cp "$TP/$c"/{COPYING,LICENSE} "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c/" 2>/dev/null || true
+done
+ls -d "$CHROOT"/usr/share/icons/WhiteSur*
+test -f "$CHROOT/usr/share/icons/WhiteSur/index.theme"
+test -f "$CHROOT/usr/share/icons/WhiteSur-cursors/index.theme"
 
 log "Configurazione del sistema nel chroot"
 mount --bind /dev "$CHROOT/dev"

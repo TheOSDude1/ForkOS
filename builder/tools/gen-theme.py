@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Genera il tema Aurorae "ForkOS" (chiaro e scuro) e gli schemi colore KDE.
+
+I file generati sono salvati nel repository sotto builder/rootfs/usr/share/.
+Per rigenerarli:  python3 builder/tools/gen-theme.py
+
+Valori dal design system approvato (docs/mockups/forkos-design-system.html):
+barra del titolo 38 px, finestre con raggio 14 px, pulsanti a cerchio da 14 px
+(giallo · verde · rosso, chiusura all'estrema destra), titolo centrato.
+Solo SVG Tiny (niente filtri né rgba): l'ombra è fatta di livelli concentrici.
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "rootfs" / "usr" / "share"
+
+P = 24      # spazio per l'ombra attorno alla finestra
+R = 14      # raggio degli angoli superiori
+B = 4       # bordo laterale/inferiore (anche area di ridimensionamento)
+T = 38      # altezza della barra del titolo
+LAYERS = 12
+
+MODES = {
+    "light": dict(
+        theme="ForkOS", label="ForkOS", side="#f1f3f6", win="#ffffff",
+        line="#0f141e", line_op=0.10, shadow_op=0.020, ink=(21, 23, 28),
+        ink_inactive=(140, 146, 158), grey="#d5d8de",
+    ),
+    "dark": dict(
+        theme="ForkOS-Dark", label="ForkOS scuro", side="#171a20", win="#1d2027",
+        line="#ffffff", line_op=0.09, shadow_op=0.045, ink=(236, 238, 243),
+        ink_inactive=(120, 127, 140), grey="#4a4f5a",
+    ),
+}
+RED, YEL, GRN = "#FF5F57", "#FDBC2F", "#29C840"
+
+
+def f(x):
+    return f"{x:.3f}".rstrip("0").rstrip(".")
+
+
+def shadow_layers(op, piece, w, h):
+    """Strati d'ombra per un pezzo della cornice. Ogni strato è la finestra
+    allargata di d px con opacità costante: sommati danno una sfumatura."""
+    out = []
+    for i in range(1, LAYERS + 1):
+        d = P * i / LAYERS
+        a = op
+        if piece == "top":
+            out.append(f'<rect x="0" y="{f(P-d)}" width="{w}" height="{f(h-(P-d))}" fill="#000" fill-opacity="{a}"/>')
+        elif piece == "bottom":
+            out.append(f'<rect x="0" y="0" width="{w}" height="{f(B+d)}" fill="#000" fill-opacity="{a}"/>')
+        elif piece == "left":
+            out.append(f'<rect x="{f(P-d)}" y="0" width="{f(w-(P-d))}" height="{h}" fill="#000" fill-opacity="{a}"/>')
+        elif piece == "right":
+            out.append(f'<rect x="0" y="0" width="{f(R+d)}" height="{h}" fill="#000" fill-opacity="{a}"/>')
+        elif piece == "topleft":
+            r = R + d
+            out.append(f'<path d="M{P+R} {f(P-d)} A{f(r)} {f(r)} 0 0 0 {f(P-d)} {P+R} L{f(P-d)} {h} L{P+R} {h} Z" fill="#000" fill-opacity="{a}"/>')
+        elif piece == "topright":
+            r = R + d
+            out.append(f'<path d="M0 {f(P-d)} A{f(r)} {f(r)} 0 0 1 {f(R+d)} {P+R} L{f(R+d)} {h} L0 {h} Z" fill="#000" fill-opacity="{a}"/>')
+        elif piece == "bottomleft":
+            r = B + d
+            out.append(f'<path d="M{f(P-d)} 0 A{f(r)} {f(r)} 0 0 0 {P+B} {f(B+d)} L{P+R} {f(B+d)} L{P+R} 0 Z" fill="#000" fill-opacity="{a}"/>')
+        elif piece == "bottomright":
+            r = B + d
+            out.append(f'<path d="M{f(R+d)} 0 A{f(r)} {f(r)} 0 0 1 {R-B} {f(B+d)} L0 {f(B+d)} L0 0 Z" fill="#000" fill-opacity="{a}"/>')
+    return out
+
+
+def frame_pieces(m, prefix, shadow_op, maximized=False):
+    """Restituisce (id, larghezza, altezza, contenuto) per i 9 pezzi della cornice."""
+    side, win, line, lop = m["side"], m["win"], m["line"], m["line_op"]
+    pieces = []
+    if maximized:
+        sep = f'<rect x="0" y="{T-1}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>'
+        for name in ("topleft", "top", "topright"):
+            pieces.append((name, 1, T, [f'<rect x="0" y="0" width="1" height="{T}" fill="{side}"/>', sep]))
+        for name in ("left", "center", "right", "bottomleft", "bottom", "bottomright"):
+            pieces.append((name, 1, 1, [f'<rect x="0" y="0" width="1" height="1" fill="{win}"/>']))
+        return [(f"{prefix}-{n}", w, h, c) for n, w, h, c in pieces]
+
+    W, H = P + R, P + T          # colonne laterali e riga superiore
+    HB = P + B                   # riga inferiore
+    sep_y = P + T - 1
+    # angolo in alto a sinistra
+    c = shadow_layers(shadow_op, "topleft", W, H)
+    c.append(f'<path d="M{W} {P} A{R} {R} 0 0 0 {P} {P+R} L{P} {H} L{W} {H} Z" fill="{side}"/>')
+    c.append(f'<path d="M{W} {P+0.5} A{R-0.5} {R-0.5} 0 0 0 {P+0.5} {P+R} L{P+0.5} {H}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    c.append(f'<rect x="{P}" y="{sep_y}" width="{R}" height="1" fill="{line}" fill-opacity="{lop}"/>')
+    pieces.append(("topleft", W, H, c))
+    # bordo superiore (barra del titolo)
+    c = shadow_layers(shadow_op, "top", 1, H)
+    c.append(f'<rect x="0" y="{P}" width="1" height="{T}" fill="{side}"/>')
+    c.append(f'<rect x="0" y="{P}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
+    c.append(f'<rect x="0" y="{sep_y}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
+    pieces.append(("top", 1, H, c))
+    # angolo in alto a destra
+    c = shadow_layers(shadow_op, "topright", W, H)
+    c.append(f'<path d="M0 {P} A{R} {R} 0 0 1 {R} {P+R} L{R} {H} L0 {H} Z" fill="{side}"/>')
+    c.append(f'<path d="M0 {P+0.5} A{R-0.5} {R-0.5} 0 0 1 {R-0.5} {P+R} L{R-0.5} {H}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    c.append(f'<rect x="0" y="{sep_y}" width="{R}" height="1" fill="{line}" fill-opacity="{lop}"/>')
+    pieces.append(("topright", W, H, c))
+    # lati
+    c = shadow_layers(shadow_op, "left", W, 1)
+    c.append(f'<rect x="{P}" y="0" width="{R}" height="1" fill="{win}"/>')
+    c.append(f'<rect x="{P}" y="0" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
+    pieces.append(("left", W, 1, c))
+    pieces.append(("center", 1, 1, [f'<rect x="0" y="0" width="1" height="1" fill="{win}"/>']))
+    c = shadow_layers(shadow_op, "right", W, 1)
+    c.append(f'<rect x="0" y="0" width="{R}" height="1" fill="{win}"/>')
+    c.append(f'<rect x="{R-1}" y="0" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
+    pieces.append(("right", W, 1, c))
+    # riga inferiore
+    c = shadow_layers(shadow_op, "bottomleft", W, HB)
+    c.append(f'<path d="M{P} 0 A{B} {B} 0 0 0 {P+B} {B} L{W} {B} L{W} 0 Z" fill="{win}"/>')
+    c.append(f'<path d="M{P+0.5} 0 A{B-0.5} {B-0.5} 0 0 0 {P+B} {B-0.5} L{W} {B-0.5}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    pieces.append(("bottomleft", W, HB, c))
+    c = shadow_layers(shadow_op, "bottom", 1, HB)
+    c.append(f'<rect x="0" y="0" width="1" height="{B}" fill="{win}"/>')
+    c.append(f'<rect x="0" y="{B-1}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
+    pieces.append(("bottom", 1, HB, c))
+    c = shadow_layers(shadow_op, "bottomright", W, HB)
+    c.append(f'<path d="M{R} 0 A{B} {B} 0 0 1 {R-B} {B} L0 {B} L0 0 Z" fill="{win}"/>')
+    c.append(f'<path d="M{R-0.5} 0 A{B-0.5} {B-0.5} 0 0 1 {R-B} {B-0.5} L0 {B-0.5}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    pieces.append(("bottomright", W, HB, c))
+    return [(f"{prefix}-{n}", w, h, c) for n, w, h, c in pieces]
+
+
+def svg_doc(groups):
+    """Dispone i pezzi in colonna, ognuno nel proprio gruppo con id."""
+    y, body, width = 0, [], 0
+    for gid, w, h, content in groups:
+        body.append(f'<g id="{gid}" transform="translate(0,{y})">'
+                    f'<rect x="0" y="0" width="{w}" height="{h}" fill="none" stroke="none"/>'
+                    + "".join(content) + "</g>")
+        y += h + 4
+        width = max(width, w)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="{width}" height="{y}" viewBox="0 0 {width} {y}">\n'
+            + "\n".join(body) + "\n</svg>\n")
+
+
+GLYPHS = {
+    "close": '<path d="M5.5 5.5 L10.5 10.5 M10.5 5.5 L5.5 10.5" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>',
+    "minimize": '<path d="M5 8 L11 8" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>',
+    "maximize": '<path d="M5.2 10.8 L5.2 7 L9 10.8 Z M10.8 5.2 L10.8 9 L7 5.2 Z" fill="#000" fill-opacity="0.55"/>',
+    "restore": '<path d="M8 8 L8 4.6 L11.4 8 Z M8 8 L8 11.4 L4.6 8 Z" fill="#000" fill-opacity="0.55"/>',
+}
+BUTTON_COLOR = {"close": RED, "minimize": YEL, "maximize": GRN, "restore": GRN}
+
+
+def shade(hex_color, k):
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(max(0, int(v * k)) for v in (r, g, b))
+
+
+def button_svg(kind, m):
+    col = BUTTON_COLOR[kind]
+    circle = lambda fill: f'<circle cx="8" cy="8" r="7" fill="{fill}"/>'
+    ring = '<circle cx="8" cy="8" r="6.5" fill="none" stroke="#000" stroke-opacity="0.12" stroke-width="1"/>'
+    states = {
+        "active-center": [circle(col), ring],
+        "hover-center": [circle(col), ring, GLYPHS[kind]],
+        "pressed-center": [circle(shade(col, 0.82)), ring, GLYPHS[kind]],
+        "inactive-center": [circle(m["grey"])],
+        "hover-inactive-center": [circle(col), ring, GLYPHS[kind]],
+        "pressed-inactive-center": [circle(shade(col, 0.82)), ring, GLYPHS[kind]],
+        "deactivated-center": [circle(m["grey"])],
+        "deactivated-inactive-center": [circle(m["grey"])],
+    }
+    return svg_doc([(k, 16, 16, v) for k, v in states.items()])
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+for mode, m in MODES.items():
+    d = ROOT / "aurorae" / "themes" / m["theme"]
+    groups = []
+    groups += frame_pieces(m, "decoration", m["shadow_op"])
+    groups += frame_pieces(m, "decoration-inactive", m["shadow_op"] * 0.55)
+    groups += frame_pieces(m, "decoration-maximized", 0, maximized=True)
+    groups += frame_pieces(m, "decoration-maximized-inactive", 0, maximized=True)
+    write(d / "decoration.svg", svg_doc(groups))
+    for kind in GLYPHS:
+        write(d / f"{kind}.svg", button_svg(kind, m))
+    ink = ",".join(map(str, m["ink"]))
+    inactive = ",".join(map(str, m["ink_inactive"]))
+    write(d / f"{m['theme']}rc", f"""[General]
+ActiveTextColor={ink}
+InactiveTextColor={inactive}
+TitleAlignment=Center
+TitleVerticalAlignment=Center
+Animation=120
+
+[Layout]
+BorderLeft={B}
+BorderRight={B}
+BorderBottom={B}
+TitleEdgeTop=11
+TitleEdgeBottom=11
+TitleEdgeLeft=12
+TitleEdgeRight=11
+TitleEdgeTopMaximized=11
+TitleEdgeBottomMaximized=11
+TitleEdgeLeftMaximized=12
+TitleEdgeRightMaximized=11
+TitleBorderLeft=8
+TitleBorderRight=8
+TitleHeight=16
+ButtonWidth=16
+ButtonHeight=16
+ButtonSpacing=6
+ButtonMarginTop=0
+ExplicitButtonSpacer=10
+PaddingTop={P}
+PaddingBottom={P}
+PaddingLeft={P}
+PaddingRight={P}
+""")
+    write(d / "metadata.desktop", f"""[Desktop Entry]
+Name={m['label']}
+Comment=Decorazione delle finestre di ForkOS: titolo centrato, pulsanti a cerchio a destra
+X-KDE-PluginInfo-Author=TheOSDude1
+X-KDE-PluginInfo-Name={m['theme']}
+X-KDE-PluginInfo-Version=1.0.0
+X-KDE-PluginInfo-License=GPL-3.0-or-later
+X-KDE-PluginInfo-Category=
+""")
+
+# ---------------------------------------------------------------- schemi colore
+SCHEMES = {
+    "ForkOSLight": dict(
+        name="ForkOS chiaro", window=(241, 243, 246), window_alt=(232, 235, 241),
+        view=(255, 255, 255), view_alt=(247, 248, 250), button=(232, 235, 241),
+        button_alt=(220, 224, 232), ink=(21, 23, 28), ink2=(93, 100, 114),
+        accent=(37, 99, 235), accent2=(29, 78, 216), tooltip=(252, 252, 254),
+        comp=(29, 32, 39), comp_ink=(236, 238, 243), visited=(124, 58, 237),
+        neg=(220, 38, 38), neu=(217, 119, 6), pos=(22, 163, 74),
+        wm_inactive_ink=(140, 146, 158),
+    ),
+    "ForkOSDark": dict(
+        name="ForkOS scuro", window=(23, 26, 32), window_alt=(29, 32, 39),
+        view=(29, 32, 39), view_alt=(34, 38, 46), button=(42, 46, 55),
+        button_alt=(52, 57, 68), ink=(236, 238, 243), ink2=(153, 160, 173),
+        accent=(59, 130, 246), accent2=(37, 99, 235), tooltip=(32, 35, 43),
+        comp=(15, 17, 21), comp_ink=(236, 238, 243), visited=(167, 139, 250),
+        neg=(248, 113, 113), neu=(251, 191, 36), pos=(74, 222, 128),
+        wm_inactive_ink=(120, 127, 140),
+    ),
+}
+
+
+def c(t):
+    return ",".join(map(str, t))
+
+
+def section(s, bg, bg_alt, fg, fg2):
+    return f"""BackgroundAlternate={c(bg_alt)}
+BackgroundNormal={c(bg)}
+DecorationFocus={c(s['accent'])}
+DecorationHover={c(s['accent'])}
+ForegroundActive={c(s['accent'])}
+ForegroundInactive={c(fg2)}
+ForegroundLink={c(s['accent'])}
+ForegroundNegative={c(s['neg'])}
+ForegroundNeutral={c(s['neu'])}
+ForegroundNormal={c(fg)}
+ForegroundPositive={c(s['pos'])}
+ForegroundVisited={c(s['visited'])}
+"""
+
+
+for sid, s in SCHEMES.items():
+    white = (255, 255, 255)
+    text = f"""[ColorEffects:Disabled]
+Color=56,56,56
+ColorAmount=0
+ColorEffect=0
+ContrastAmount=0.65
+ContrastEffect=1
+IntensityAmount=0.1
+IntensityEffect=2
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color=112,111,110
+ColorAmount=0.025
+ColorEffect=2
+ContrastAmount=0.1
+ContrastEffect=2
+Enable=false
+IntensityAmount=0
+IntensityEffect=0
+
+[Colors:Button]
+{section(s, s['button'], s['button_alt'], s['ink'], s['ink2'])}
+[Colors:Complementary]
+{section(s, s['comp'], s['comp'], s['comp_ink'], s['ink2'])}
+[Colors:Header]
+{section(s, s['window'], s['window_alt'], s['ink'], s['ink2'])}
+[Colors:Header][Inactive]
+{section(s, s['window'], s['window_alt'], s['ink'], s['ink2'])}
+[Colors:Selection]
+{section(s, s['accent'], s['accent2'], white, (219, 234, 254))}
+[Colors:Tooltip]
+{section(s, s['tooltip'], s['window'], s['ink'], s['ink2'])}
+[Colors:View]
+{section(s, s['view'], s['view_alt'], s['ink'], s['ink2'])}
+[Colors:Window]
+{section(s, s['window'], s['window_alt'], s['ink'], s['ink2'])}
+[General]
+ColorScheme={sid}
+Name={s['name']}
+shadeSortColumn=true
+
+[KDE]
+contrast=4
+
+[WM]
+activeBackground={c(s['window'])}
+activeBlend={c(s['window'])}
+activeForeground={c(s['ink'])}
+inactiveBackground={c(s['window'])}
+inactiveBlend={c(s['window'])}
+inactiveForeground={c(s['wm_inactive_ink'])}
+"""
+    write(ROOT / "color-schemes" / f"{sid}.colors", text)
+
+print("Tema Aurorae e schemi colore generati in", ROOT)
