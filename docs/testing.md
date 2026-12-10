@@ -28,7 +28,7 @@ L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fa
 | 9 | Discover | Mostra le app di Flathub |
 | 10 | virt-manager | Si apre (in una VM può dare avvisi sulla virtualizzazione annidata: è normale) |
 | 11 | Installer | L'icona di installazione sul desktop avvia Calamares in italiano |
-| 12 | Installazione | Installa su disco ("Cancella disco"), riavvia senza ISO: il sistema installato si avvia, con Secure Boot attivo |
+| 12 | Installazione | Installa su disco ("Cancella disco"), a fine installazione spegni la VM e in *VM → Settings → CD/DVD* togli la spunta a *Connect at power on*; riaccendi: deve partire il sistema installato (non la sessione live), con Secure Boot attivo. `/var/log/installer/calamares-session.log` deve esistere |
 | 13 | Sistema installato | Login con l'utente creato; Snap assente (`snap` nel Terminale dà "comando non trovato") |
 | 14 | ARM64 su Fusion | Si avvia fino al desktop Plasma (Wine non è previsto su ARM) |
 
@@ -48,7 +48,7 @@ il branding ForkOS arriva nella Fase 7.
    ```
 
    poi incollami l'output.
-5. Errori dell'installer: il log di Calamares è in `~/.cache/calamares/session.log`
+5. Errori dell'installer: **prima di chiudere la finestra di errore e senza riavviare**, in Konsole: `sudo cp /root/.cache/calamares/session.log ~/ 2>/dev/null || cp ~/.cache/calamares/session.log ~/` e allega `~/session.log` alla segnalazione (da Firefox nella VM). Dopo il riavvio della sessione live il log è perso
    (nella sessione live). Incollami le ultime righe.
 
 Puoi anche aprire una segnalazione su GitHub (*Issues → New issue → Segnalazione errore*).

@@ -41,10 +41,11 @@ fi
 log "File di configurazione ForkOS"
 cp -a "$SRC/rootfs/." /
 
-log "Calamares: configurazione installata dal pacchetto Kubuntu"
-for f in /etc/calamares/settings.conf /usr/share/calamares/settings.conf; do
+log "Calamares: configurazione usata dall'installer"
+for f in /etc/calamares/settings.conf /etc/calamares/modules/{bootloader,packages,initramfscfg,grubcfg,users,displaymanager}.conf; do
     if [ -f "$f" ]; then echo "--- $f"; cat "$f"; fi
 done
+grep -q 'shellprocess@forkos_logs' /etc/calamares/settings.conf || { echo "ERRORE: settings.conf di ForkOS non applicato"; exit 1; }
 # Ogni istanza del modulo di copia (unpackfs*) deve leggere il nostro squashfs.
 find /etc/calamares /usr/share/calamares -name 'unpackfs*.conf' 2>/dev/null | while read -r f; do
     echo "--- $f (originale)"; cat "$f"
