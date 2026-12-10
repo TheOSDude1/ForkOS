@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Materiale grezzo fornito (le copie ufficiali sono in branding/)
+assets-input/
+
+# Output di build
+build/
+out/
+*.iso
+*.iso.sha256
+*.squashfs
+work/
