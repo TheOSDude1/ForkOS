@@ -64,7 +64,13 @@ for f in /usr/share/aurorae/themes/ForkOS/decoration.svg /usr/share/aurorae/them
          /usr/share/icons/WhiteSur/index.theme /usr/share/icons/WhiteSur-cursors/index.theme; do
     if [ ! -e "$f" ]; then echo "ERRORE: manca $f"; exit 1; fi
 done
-fc-list | grep -qi 'Inter' || { echo "ERRORE: font Inter non installato"; exit 1; }
+# (niente "fc-list | grep -q": con pipefail il SIGPIPE farebbe fallire il controllo)
+inter_family="$(fc-match -f '%{family}' 'Inter')"
+echo "Font Inter risolto da fontconfig come: $inter_family"
+case "$inter_family" in
+    *Inter*) ;;
+    *) echo "ERRORE: font Inter non installato"; exit 1 ;;
+esac
 echo "Impostazioni Kubuntu che potrebbero prevalere (solo informativo):"
 grep -rls 'LookAndFeelPackage\|ColorScheme\|kdecoration2' /etc/xdg /usr/share/kubuntu-default-settings 2>/dev/null || true
 ls /etc/xdg/plasma-workspace/env/ 2>/dev/null || true
