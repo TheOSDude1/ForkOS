@@ -18,6 +18,16 @@
 | Repository | pubblico: github.com/TheOSDude1/ForkOS |
 | CI | GitHub Actions; runner `ubuntu-24.04` (x86_64) e `ubuntu-24.04-arm` (ARM64) |
 
+## Fase 2 — scelte di design (2026-12-10, in attesa di approvazione del mockup)
+
+| Tema | Decisione |
+|---|---|
+| Accento predefinito | **Blu `#3B82F6`** (tema scuro) / `#2563EB` (tema chiaro) |
+| Fork Island | **a destra** (modifica rispetto alla richiesta iniziale "in alto a sinistra") |
+| Widget desktop | **colonna a sinistra** |
+| Stile al primo avvio | **macOS** (barra superiore + dock) |
+| Angoli | **ibridi**: finestre 14 px, card/pannelli 20–28 px, pulsanti a pillola |
+
 ### Regole per GitHub Actions
 
 - In cima a ogni workflow: `permissions: contents: read`.
