@@ -38,6 +38,10 @@ apt-get update
 HOSTPKGS=(debootstrap ubuntu-keyring squashfs-tools xorriso mtools dosfstools zstd rsync ca-certificates grub-common grub2-common git gtk-update-icon-cache python3 librsvg2-bin)
 if [ "$ARCH" = amd64 ]; then HOSTPKGS+=(grub-pc-bin grub-efi-amd64-bin); else HOSTPKGS+=(grub-efi-arm64-bin); fi
 apt-get install -y --no-install-recommends "${HOSTPKGS[@]}"
+# Numero di build (commit) visibile nel menu di avvio e in /etc/forkos-release,
+# per riconoscere subito quale ISO si sta provando.
+BUILD_ID="$(git -c safe.directory='*' -C "$REPO" rev-parse --short=7 HEAD 2>/dev/null || echo locale)"
+echo "Build: $BUILD_ID"
 
 rm -rf "$WORK"; mkdir -p "$CHROOT" "$ISO" "$OUT"
 
@@ -102,6 +106,8 @@ test -f "$CHROOT/usr/share/icons/WhiteSur-cursors/index.theme"
 
 mkdir -p "$CHROOT/usr/share/forkos/logos"
 cp "$REPO"/branding/logos/*.svg "$CHROOT/usr/share/forkos/logos/"
+mkdir -p "$CHROOT/usr/share/plasma/look-and-feel/org.forkos.desktop/contents/splash/images"
+cp "$REPO/branding/logos/forkos-logo.svg" "$CHROOT/usr/share/plasma/look-and-feel/org.forkos.desktop/contents/splash/images/"
 mkdir -p "$CHROOT/usr/share/icons/hicolor/scalable/apps"
 cp "$REPO/branding/logos/forkos-icon-dark.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/forkos.svg"
 
@@ -120,6 +126,7 @@ rm -f "$CHROOT/etc/resolv.conf"
 cp -L /etc/resolv.conf "$CHROOT/etc/resolv.conf"
 mkdir -p "$CHROOT/tmp/forkos"
 cp -a "$REPO/builder/packages" "$REPO/builder/rootfs" "$REPO/VERSION" "$CHROOT/tmp/forkos/"
+echo "$BUILD_ID" > "$CHROOT/tmp/forkos/BUILD"
 cp "$REPO/builder/chroot-setup.sh" "$CHROOT/tmp/forkos/"
 chroot "$CHROOT" /bin/bash /tmp/forkos/chroot-setup.sh "$ARCH"
 rm -f "$CHROOT/etc/resolv.conf"; ln -s ../run/systemd/resolve/stub-resolv.conf "$CHROOT/etc/resolv.conf"
@@ -133,7 +140,7 @@ cp "$CHROOT/boot/vmlinuz-$KVER" "$ISO/casper/vmlinuz"
 cp "$CHROOT/boot/initrd.img-$KVER" "$ISO/casper/initrd"
 echo "ForkOS $VERSION \"Fork\" - Release $ARCH ($(date -u +%Y%m%d))" > "$ISO/.disk/info"
 echo "full_cd/single" > "$ISO/.disk/cd_type"
-sed "s/@VERSION@/$VERSION/g" "$REPO/builder/iso/grub.cfg" > "$ISO/boot/grub/grub.cfg"
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD_ID/g" "$REPO/builder/iso/grub.cfg" > "$ISO/boot/grub/grub.cfg"
 cp /usr/share/grub/unicode.pf2 "$ISO/boot/grub/fonts/" 2>/dev/null || true
 chroot "$CHROOT" dpkg-query -W --showformat='${Package} ${Version}\n' > "$ISO/casper/filesystem.manifest"
 cp "$ISO/casper/filesystem.manifest" "$OUT/$NAME.manifest"

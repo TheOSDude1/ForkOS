@@ -149,6 +149,7 @@ log "Identificativo ForkOS"
 cat > /etc/forkos-release <<EOF
 FORKOS_VERSION="$(cat "$SRC/VERSION")"
 FORKOS_ARCH="$ARCH"
+FORKOS_BUILD="$(cat "$SRC/BUILD" 2>/dev/null || echo locale)"
 FORKOS_BUILD_DATE="$(date -u +%Y-%m-%d)"
 EOF
 
