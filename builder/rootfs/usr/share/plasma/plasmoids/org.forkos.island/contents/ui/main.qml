@@ -17,9 +17,6 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.private.mpris as Mpris
-import org.kde.plasma.plasma5support as P5Support
-import org.kde.notification
 
 PlasmoidItem {
     id: root
@@ -39,27 +36,27 @@ PlasmoidItem {
     readonly property color accent: Kirigami.Theme.highlightColor
 
     // ------------------------------------------------------------------ musica
-    Mpris.Mpris2Model { id: mpris }
-    readonly property var player: mpris.currentPlayer
-    readonly property string track: player ? (player.track || "") : ""
-    readonly property string artist: player ? (player.artist || "") : ""
-    readonly property string playerName: player ? (player.identity || "") : ""
-    readonly property string artUrl: player ? (player.artUrl || "") : ""
+    Loader { id: musicSrc; source: "MusicSource.qml" }
+    readonly property var music: musicSrc.item
+    readonly property string track: music ? music.track : ""
+    readonly property string artist: music ? music.artist : ""
+    readonly property string playerName: music ? music.playerName : ""
+    readonly property string artUrl: music ? music.artUrl : ""
     readonly property bool hasMusic: track !== ""
-    readonly property bool playing: hasMusic && player.playbackStatus === Mpris.PlaybackStatus.Playing
-    readonly property real lengthUs: player ? (player.length || 0) : 0
-    readonly property real positionUs: player ? (player.position || 0) : 0
+    readonly property bool playing: hasMusic && music.playing
+    readonly property real lengthUs: music ? music.lengthUs : 0
+    readonly property real positionUs: music ? music.positionUs : 0
 
-    function musicPrevious() { if (player) player.Previous(); }
-    function musicNext() { if (player) player.Next(); }
-    function musicToggle() { if (player) player.PlayPause(); }
-    function musicStop() { if (player) player.Stop(); }
+    function musicPrevious() { if (music) music.previous(); }
+    function musicNext() { if (music) music.next(); }
+    function musicToggle() { if (music) music.toggle(); }
+    function musicStop() { if (music) music.stop(); }
 
     Timer {
         // aggiorna la posizione del brano mentre l'isola grande è aperta
         interval: 500; repeat: true
         running: root.islandOpen && root.hasMusic
-        onTriggered: if (root.player && root.player.updatePosition) root.player.updatePosition()
+        onTriggered: if (root.music) root.music.refresh()
     }
 
     // ------------------------------------------------------------------ timer
@@ -85,9 +82,7 @@ PlasmoidItem {
     function cancelTimer() { timerRunning = false; timerTotal = 0; timerLeft = 0; }
     function timerFinished() {
         timerRunning = false; timerTotal = 0; timerLeft = 0;
-        doneNotification.sendEvent();
-        runner.connectSource("pw-play /usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga"
-                             + " || paplay /usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga");
+        if (alarm.item) alarm.item.ring();
     }
     function fmt(sec) {
         sec = Math.max(0, Math.round(sec));
@@ -96,20 +91,8 @@ PlasmoidItem {
         return (h > 0 ? h + ":" : "") + mm + ":" + ss;
     }
 
-    Notification {
-        id: doneNotification
-        componentName: "plasma_workspace"
-        eventId: "notification"
-        title: "Timer finito"
-        text: "Il tempo impostato in Fork Island è scaduto."
-        iconName: "chronometer"
-    }
-    P5Support.DataSource {
-        id: runner
-        engine: "executable"
-        connectedSources: []
-        onNewData: (source, data) => disconnectSource(source)
-    }
+    Loader { id: alarm; source: "Alarm.qml" }
+    function runCommand(cmd) { if (alarm.item) alarm.item.run(cmd); }
 
     // ------------------------------------------------------------------ stato
     // "rest" | "music" | "timer": il timer ha la precedenza sulla musica
@@ -181,15 +164,19 @@ PlasmoidItem {
         location: Plasmoid.location
         type: PlasmaCore.Dialog.PopupMenu
         hideOnWindowDeactivate: true
-        backgroundHints: PlasmaCore.Dialog.NoBackground
         flags: Qt.WindowStaysOnTopHint
         onVisibleChanged: if (!visible) root.islandOpen = false
+        // Senza cornice di Plasma (l'isola ha il suo sfondo nero). Impostato da
+        // JavaScript: se la proprietà non esistesse, l'isola resta comunque usabile.
+        Component.onCompleted: {
+            try { island.backgroundHints = 0; } catch (e) { console.warn("Fork Island: backgroundHints non disponibile"); }
+        }
 
         mainItem: Rectangle {
             id: big
             readonly property string view: root.mode === "timer" ? "timer" : (root.mode === "music" ? "music" : "info")
             width: view === "music" ? 390 : view === "timer" ? 340 : 360
-            height: view === "music" ? 190 : view === "timer" ? 160 : 230
+            height: view === "music" ? 190 : view === "timer" ? 160 : 280
             radius: 30
             color: root.islandColor
             border.width: 1
@@ -199,9 +186,20 @@ PlasmoidItem {
             Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
             Behavior on opacity { NumberAnimation { duration: 160 } }
 
-            InfoView { anchors.fill: parent; anchors.margins: 18; visible: big.view === "info"; island: root }
-            MusicView { anchors.fill: parent; anchors.margins: 18; visible: big.view === "music"; island: root }
-            TimerView { anchors.fill: parent; anchors.margins: 18; visible: big.view === "timer"; island: root }
+            // Ogni vista è caricata a parte: se una non si carica, le altre funzionano
+            // e al suo posto compare il motivo (utile per segnalare l'errore).
+            Loader {
+                id: viewLoader
+                anchors.fill: parent; anchors.margins: 18
+                source: big.view === "music" ? "MusicView.qml" : big.view === "timer" ? "TimerView.qml" : "InfoView.qml"
+                onLoaded: item.island = root
+            }
+            Text {
+                anchors.fill: parent; anchors.margins: 18
+                visible: viewLoader.status === Loader.Error
+                text: "Questa vista di Fork Island non si è caricata.\nApri Konsole e scrivi: forkos-diagnostica"
+                color: root.subColor; wrapMode: Text.Wrap; font.pixelSize: 12
+            }
         }
     }
 }

@@ -22,6 +22,11 @@ function forkosClock(panel) {
     clock.writeConfig("dateDisplayFormat", "BesideTime");
     clock.writeConfig("dateFormat", "custom");
     clock.writeConfig("customDateFormat", "ddd d MMM");
+    // dimensione fissa come nel mockup (non segue l'altezza della barra)
+    clock.writeConfig("autoFontAndSize", false);
+    clock.writeConfig("fontFamily", "Inter");
+    clock.writeConfig("fontWeight", 500);
+    clock.writeConfig("fontSize", 10);
     return clock;
 }
 

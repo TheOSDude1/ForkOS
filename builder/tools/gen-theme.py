@@ -13,11 +13,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "rootfs" / "usr" / "share"
 
-P = 24      # spazio per l'ombra attorno alla finestra
+P = 14      # spazio per l'ombra attorno alla finestra
 R = 14      # raggio degli angoli superiori
 B = 4       # bordo laterale/inferiore (anche area di ridimensionamento)
 T = 38      # altezza della barra del titolo
-LAYERS = 12
+LAYERS = 10
 
 MODES = {
     "light": dict(

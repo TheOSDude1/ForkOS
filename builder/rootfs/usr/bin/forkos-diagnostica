@@ -1,0 +1,13 @@
+#!/bin/sh
+# ForkOS: raccoglie in un file gli errori utili per le segnalazioni.
+# Uso: forkos-diagnostica   ->   crea ~/forkos-diagnostica.txt
+out="$HOME/forkos-diagnostica.txt"
+{
+    echo "== ForkOS"; cat /etc/forkos-release 2>/dev/null
+    echo; echo "== Errori di Plasma e dei widget ForkOS (questa sessione)"
+    journalctl --user -b --no-pager 2>/dev/null | grep -iE 'forkos|qml|plasmashell.*(error|warn)|file:///' | tail -n 150
+    echo; echo "== Programmi chiusi per errore (questo avvio)"
+    coredumpctl list --no-pager --since today 2>/dev/null | tail -n 30
+} > "$out" 2>&1
+echo "Fatto: $out"
+echo "Aprilo con Kate oppure fai una foto delle righe con 'forkos' o 'error'."

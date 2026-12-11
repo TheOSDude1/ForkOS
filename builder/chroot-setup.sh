@@ -137,6 +137,118 @@ for f in "${KUBUNTU_FILES[@]}"; do
     sed -i 's/Kubuntu/ForkOS/g' "$f"
 done
 
+log "Rimozione dei temi non usati da ForkOS"
+# I temi tolti vengono anche esclusi da dpkg, così gli aggiornamenti non li riportano.
+EXCL=/etc/dpkg/dpkg.cfg.d/90-forkos-temi
+echo "# ForkOS: temi KDE/Kubuntu non usati (non reinstallarli con gli aggiornamenti)" > "$EXCL"
+remove_theme() {
+    echo "Tolgo: $1"
+    echo "path-exclude=$1/*" >> "$EXCL"
+    rm -rf "$1"
+}
+# toglie da update-alternatives le voci che puntano a temi tolti
+drop_alternatives() {
+    local name="$1" path
+    while IFS= read -r path; do
+        if [ ! -e "$path" ]; then update-alternatives --remove "$name" "$path" || true; fi
+    done < <(update-alternatives --list "$name" 2>/dev/null || true)
+}
+hide_plasma_package() {   # resta installato (serve come base) ma non compare nelle Impostazioni
+    if [ -f "$1/metadata.json" ] && command -v python3 >/dev/null; then
+        python3 - "$1/metadata.json" <<'PYEOF'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d.setdefault("KPlugin", {})["Hidden"] = True
+json.dump(d, open(p, "w"), indent=4)
+PYEOF
+        echo "Nascosto: $1"
+    fi
+}
+hide_icon_theme() {
+    if ! grep -q '^Hidden=' "$1/index.theme"; then
+        sed -i '0,/^\[Icon Theme\]/s//[Icon Theme]\nHidden=true/' "$1/index.theme"
+    fi
+    echo "Nascosto: $1"
+}
+
+# Temi globali e schermate d'avvio: resta Brezza come base nascosta (blocco schermo, uscita)
+for d in /usr/share/plasma/look-and-feel/*/; do
+    d="${d%/}"
+    case "$(basename "$d")" in
+        org.forkos.desktop) ;;
+        org.kde.breeze.desktop) hide_plasma_package "$d" ;;
+        *) remove_theme "$d" ;;
+    esac
+done
+# Stili di Plasma: "default" (Brezza) resta come base del tema ForkOS, nascosto
+for d in /usr/share/plasma/desktoptheme/*/; do
+    d="${d%/}"
+    case "$(basename "$d")" in
+        ForkOS) ;;
+        default) hide_plasma_package "$d" ;;
+        *) remove_theme "$d" ;;
+    esac
+done
+# Colori
+for f in /usr/share/color-schemes/*.colors; do
+    case "$(basename "$f")" in
+        ForkOS*) ;;
+        *) echo "Tolgo: $f"; echo "path-exclude=$f" >> "$EXCL"; rm -f "$f" ;;
+    esac
+done
+# Decorazioni delle finestre: solo ForkOS (Aurorae); via la decorazione Brezza
+for d in /usr/share/aurorae/themes/*/; do
+    d="${d%/}"
+    case "$(basename "$d")" in ForkOS*) ;; *) remove_theme "$d" ;; esac
+done
+while IFS= read -r f; do
+    echo "Tolgo: $f"; echo "path-exclude=$f" >> "$EXCL"; rm -f "$f"
+done < <(find /usr/lib/*/qt6/plugins -path '*kdecoration*' -iname '*breeze*' 2>/dev/null)
+# Animazione d'avvio (Plymouth): restano ForkOS e i temi di testo di emergenza
+for d in /usr/share/plymouth/themes/*/; do
+    d="${d%/}"
+    case "$(basename "$d")" in
+        forkos|details|text|ubuntu-text) ;;
+        *) remove_theme "$d" ;;
+    esac
+done
+drop_alternatives default.plymouth
+update-alternatives --set default.plymouth /usr/share/plymouth/themes/forkos/forkos.plymouth
+# Schermate di accesso (SDDM): resta solo quella usata da ForkOS
+for d in /usr/share/sddm/themes/*/; do
+    d="${d%/}"
+    case "$(basename "$d")" in breeze) ;; *) remove_theme "$d" ;; esac
+done
+# Puntatori e icone: i temi di soli puntatori vengono tolti; i temi di icone che
+# servono come riserva (Brezza, Adwaita) restano ma vengono nascosti.
+for d in /usr/share/icons/*/; do
+    d="${d%/}"
+    n="$(basename "$d")"
+    case "$n" in WhiteSur*|hicolor|default|locolor) continue ;; esac
+    others="$(find "$d" -mindepth 1 -maxdepth 1 ! -name cursors ! -name index.theme ! -name cursor.theme ! -name icon-theme.cache -print -quit)"
+    if [ -d "$d/cursors" ] && [ -z "$others" ]; then
+        remove_theme "$d"
+    elif [ -f "$d/index.theme" ]; then
+        hide_icon_theme "$d"
+    fi
+done
+drop_alternatives x-cursor-theme
+update-alternatives --set x-cursor-theme /usr/share/icons/WhiteSur-cursors/index.theme || true
+echo "Temi rimasti:"
+ls /usr/share/plasma/look-and-feel /usr/share/plasma/desktoptheme /usr/share/color-schemes \
+   /usr/share/aurorae/themes /usr/share/plymouth/themes /usr/share/sddm/themes /usr/share/icons
+
+log "Avvio senza notifiche di arresti anomali"
+# kaccess (tasti permanenti e simili) si chiude per errore nelle macchine virtuali
+# a ogni accesso: non lo avviamo in automatico.
+while IFS= read -r f; do
+    if ! grep -q '^Hidden=true' "$f"; then echo "Hidden=true" >> "$f"; fi
+    echo "Avvio automatico disattivato: $f"
+done < <(grep -l 'kaccess' /etc/xdg/autostart/*.desktop 2>/dev/null || true)
+# niente rapporti di errore rimasti dalla costruzione dell'immagine
+rm -rf /var/crash/* /var/lib/systemd/coredump/* 2>/dev/null || true
+
 log "Lingua, tastiera e fuso orario predefiniti (italiano)"
 locale-gen it_IT.UTF-8 en_US.UTF-8
 update-locale LANG=it_IT.UTF-8 LANGUAGE=it_IT:it

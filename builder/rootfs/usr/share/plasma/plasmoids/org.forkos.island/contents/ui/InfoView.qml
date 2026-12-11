@@ -34,6 +34,12 @@ ColumnLayout {
 
     RowLayout {
         spacing: 8
+        Text { text: "Stile"; color: info.island.subColor; font.pixelSize: 12; Layout.rightMargin: 4 }
+        CircleButton { label: "macOS (dock)"; onClicked: info.island.runCommand("forkos-style mac") }
+        CircleButton { label: "Windows (taskbar)"; onClicked: info.island.runCommand("forkos-style windows") }
+    }
+    RowLayout {
+        spacing: 8
         Text { text: "Timer"; color: info.island.subColor; font.pixelSize: 12; Layout.rightMargin: 4 }
         Repeater {
             model: [1, 5, 10, 25]
