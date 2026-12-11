@@ -15,4 +15,5 @@ forkosTasks(bar);
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemtray");
 forkosClock(bar);
+bar.addWidget("org.forkos.island");
 bar.addWidget("org.kde.plasma.showdesktop");

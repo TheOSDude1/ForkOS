@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Category": "System Information",
+        "Description": "L'isola di ForkOS: musica, timer e stato del sistema nella barra",
+        "FormFactors": [ "panel", "desktop" ],
+        "Icon": "forkos-symbolic",
+        "Id": "org.forkos.island",
+        "License": "GPL-3.0-or-later",
+        "Name": "Fork Island",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

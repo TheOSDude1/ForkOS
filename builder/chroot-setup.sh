@@ -123,6 +123,13 @@ for f in /usr/share/plymouth/themes/forkos/watermark.png /usr/share/plymouth/the
          /usr/share/plasma/desktoptheme/ForkOS/widgets/tasks.svg; do
     if [ ! -e "$f" ]; then echo "ERRORE: manca $f"; exit 1; fi
 done
+# Moduli QML usati da Fork Island
+QML=/usr/lib/x86_64-linux-gnu/qt6/qml
+if [ "$ARCH" = arm64 ]; then QML=/usr/lib/aarch64-linux-gnu/qt6/qml; fi
+for m in org/kde/notification org/kde/ksysguard/sensors org/kde/plasma/private/mpris org/kde/plasma/plasma5support; do
+    if [ -d "$QML/$m" ]; then echo "QML ok: $m"; else echo "::warning::Modulo QML mancante per Fork Island: $m"; fi
+done
+test -f /usr/share/plasma/plasmoids/org.forkos.island/contents/ui/main.qml
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)
 for f in "${KUBUNTU_FILES[@]}"; do

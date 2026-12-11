@@ -49,3 +49,10 @@ open-vm-tools
 open-vm-tools-desktop
 spice-vdagent
 qemu-guest-agent
+
+# Fase 5: componenti usati da Fork Island (notifiche, sensori, musica, suoni)
+qml6-module-org-kde-notifications
+qml6-module-org-kde-ksysguard
+qml6-module-org-kde-plasma-plasma5support
+ocean-sound-theme
+pipewire-bin

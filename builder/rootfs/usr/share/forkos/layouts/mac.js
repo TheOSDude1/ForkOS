@@ -13,6 +13,7 @@ bar.addWidget("org.kde.plasma.appmenu");
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemtray");
 forkosClock(bar);
+bar.addWidget("org.forkos.island");
 
 var dock = new Panel;
 dock.location = "bottom";
