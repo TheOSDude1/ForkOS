@@ -1,0 +1,54 @@
+[Plymouth Theme]
+Name=ForkOS
+Description=Avvio di ForkOS: logo con scritta e barra di caricamento continua
+ModuleName=two-step
+
+[two-step]
+Font=Inter 11
+TitleFont=Inter Light 24
+ImageDir=/usr/share/plymouth/themes/forkos
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.62
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.38
+HorizontalAlignment=.5
+VerticalAlignment=.62
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.45
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x0b0d11
+BackgroundEndColor=0x0b0d11
+UseFirmwareBackground=false
+DialogClearsFirmwareBackground=true
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Aggiornamento di ForkOS in corso
+SubTitle=Non spegnere il computer
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Aggiornamento di ForkOS in corso
+SubTitle=Non spegnere il computer
+
+[firmware-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Aggiornamento del firmware in corso
+SubTitle=Non spegnere il computer

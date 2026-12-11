@@ -9,3 +9,6 @@ BorderSizeAuto=false
 [Plugins]
 magiclampEnabled=true
 squashEnabled=false
+forkos_springEnabled=true
+scaleEnabled=false
+glideEnabled=false

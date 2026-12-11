@@ -1,0 +1,44 @@
+# ForkOS: aspetto e testi dell'installer
+---
+componentName: forkos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 960px,620px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         ForkOS
+    shortProductName:    ForkOS
+    version:             1.0.0
+    shortVersion:        1.0.0
+    versionedName:       ForkOS 1.0.0
+    shortVersionedName:  ForkOS 1.0.0
+    bootloaderEntryName: ForkOS
+    productUrl:          https://github.com/TheOSDude1/ForkOS
+    supportUrl:          https://github.com/TheOSDude1/ForkOS/blob/main/docs/testing.md
+    knownIssuesUrl:      https://github.com/TheOSDude1/ForkOS/issues
+    releaseNotesUrl:     https://github.com/TheOSDude1/ForkOS
+    donateUrl:           ""
+
+images:
+    productLogo:    "logo.png"
+    productIcon:    "icon.png"
+    productWelcome: "welcome.png"
+
+slideshow:    "show.qml"
+slideshowAPI: 2
+
+# Colori della barra laterale (nomi delle chiavi in entrambe le forme usate da Calamares 3.x)
+style:
+    SidebarBackground:        "#0f1115"
+    SidebarText:              "#cfd3dc"
+    SidebarTextCurrent:       "#ffffff"
+    SidebarBackgroundCurrent: "#2563EB"
+    sidebarBackground:        "#0f1115"
+    sidebarText:              "#cfd3dc"
+    sidebarTextCurrent:       "#ffffff"
+    sidebarBackgroundCurrent: "#2563EB"

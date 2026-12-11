@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Category": "Window Open/Close Animation",
+        "Description": "Le finestre si aprono ingrandendosi con un leggero rimbalzo e si chiudono rimpicciolendosi",
+        "EnabledByDefault": false,
+        "Id": "forkos_spring",
+        "License": "GPL-3.0-or-later",
+        "Name": "ForkOS: apertura a molla"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript"
+}

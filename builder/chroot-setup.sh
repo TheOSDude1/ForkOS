@@ -95,6 +95,31 @@ if [ "${#AUTO_PKGS[@]}" -gt 0 ]; then apt-mark manual "${AUTO_PKGS[@]}" >/dev/nu
 apt-get purge -y kubuntu-wallpapers
 if [ -d /usr/share/wallpapers ]; then ls /usr/share/wallpapers; fi
 
+log "Avvio (Plymouth), installer e nomi ForkOS"
+# Immagini del campo password: quelle standard del tema Ubuntu "spinner"
+for f in entry bullet lock capslock keyboard keymap-render; do
+    if [ -f "/usr/share/plymouth/themes/spinner/$f.png" ]; then
+        cp "/usr/share/plymouth/themes/spinner/$f.png" /usr/share/plymouth/themes/forkos/
+    fi
+done
+update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+    /usr/share/plymouth/themes/forkos/forkos.plymouth 300
+update-alternatives --set default.plymouth /usr/share/plymouth/themes/forkos/forkos.plymouth
+for f in /usr/share/plymouth/themes/forkos/watermark.png /usr/share/plymouth/themes/forkos/throbber-0001.png \
+         /usr/share/calamares/branding/forkos/branding.desc /usr/share/calamares/branding/forkos/welcome.png \
+         /usr/share/wallpapers/ForkOS/contents/images/3840x2160.png \
+         /usr/share/wallpapers/ForkOS/contents/images_dark/3840x2160.png \
+         /usr/share/kwin/effects/forkos_spring/contents/code/main.js \
+         /usr/share/plasma/desktoptheme/ForkOS/widgets/tasks.svg; do
+    if [ ! -e "$f" ]; then echo "ERRORE: manca $f"; exit 1; fi
+done
+# Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
+mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)
+for f in "${KUBUNTU_FILES[@]}"; do
+    echo "Rinomino Kubuntu -> ForkOS in $f"
+    sed -i 's/Kubuntu/ForkOS/g' "$f"
+done
+
 log "Lingua, tastiera e fuso orario predefiniti (italiano)"
 locale-gen it_IT.UTF-8 en_US.UTF-8
 update-locale LANG=it_IT.UTF-8 LANGUAGE=it_IT:it

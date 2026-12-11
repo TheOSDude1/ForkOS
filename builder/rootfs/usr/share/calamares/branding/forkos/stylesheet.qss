@@ -1,0 +1,27 @@
+/* ForkOS: pulsanti arrotondati e accento blu nell'installer */
+QPushButton {
+    border-radius: 15px;
+    padding: 6px 18px;
+    min-height: 18px;
+    background-color: #e3e7ee;
+    color: #15171c;
+    border: none;
+    font-weight: 600;
+}
+QPushButton:hover { background-color: #d5dae3; }
+QPushButton:disabled { color: #9aa1ae; }
+#view-button-next, #view-button-install {
+    background-color: #2563EB;
+    color: #ffffff;
+}
+#view-button-next:hover, #view-button-install:hover { background-color: #1d4ed8; }
+#sidebarMenuApp { padding: 10px; }
+#sidebarMenuApp QLabel { padding: 6px 10px; border-radius: 10px; }
+QProgressBar {
+    border: none;
+    border-radius: 3px;
+    background: #e3e7ee;
+    max-height: 6px;
+    text-align: center;
+}
+QProgressBar::chunk { border-radius: 3px; background: #2563EB; }
