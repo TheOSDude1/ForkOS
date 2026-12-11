@@ -331,3 +331,68 @@ inactiveForeground={c(s['wm_inactive_ink'])}
     write(ROOT / "color-schemes" / f"{sid}.colors", text)
 
 print("Tema Aurorae e schemi colore generati in", ROOT)
+
+# ------------------------------------------------- stile Plasma: indicatori del dock
+# Tema Plasma "ForkOS": sostituisce solo widgets/tasks.svg di Breeze (il resto
+# viene dal tema predefinito). Le app aperte hanno un pallino/pillola centrato
+# sotto l'icona al posto della linea di Kubuntu/Breeze.
+# Limite di Plasma: i bordi di una cornice si ripetono, quindi la forma è fatta
+# da due semicerchi negli angoli inferiori + un tratto centrale che si allunga
+# quanto serve (su icone strette è un pallino, su icone larghe una pillola corta).
+CW, TH, BH, PILL_Y, PILL_H = 22, 6, 9, 2, 5
+STYLE = ('<defs><style id="current-color-scheme" type="text/css">'
+         '.ColorScheme-Text{color:#15171c;}.ColorScheme-Highlight{color:#2563eb;}'
+         '.ColorScheme-NeutralText{color:#f59e0b;}</style></defs>')
+
+
+def tasks_pieces(prefix, dot_class, dot_op, hover_bg):
+    r = PILL_H / 2
+    cy = PILL_Y + r
+    bg = lambda shape: (f'{shape} class="ColorScheme-Text" fill="currentColor" fill-opacity="0.10"/>'
+                        if hover_bg else "")
+    dot = lambda shape: f'{shape} class="{dot_class}" fill="currentColor" fill-opacity="{dot_op}"/>'
+    R2 = 10
+    p = []
+    p.append(("topleft", CW, TH, [bg(f'<path d="M{CW} 0 L{R2} 0 A{R2} {R2} 0 0 0 0 {R2} L0 {TH} L{CW} {TH} Z"') if TH >= R2 else bg(f'<path d="M{CW} 0 L{R2} 0 Q0 0 0 {TH} L{CW} {TH} Z"')]))
+    p.append(("top", 1, TH, [bg(f'<rect x="0" y="0" width="1" height="{TH}"')]))
+    p.append(("topright", CW, TH, [bg(f'<path d="M0 0 L{CW-R2} 0 Q{CW} 0 {CW} {TH} L0 {TH} Z"')]))
+    p.append(("left", CW, 1, [bg(f'<rect x="0" y="0" width="{CW}" height="1"')]))
+    p.append(("center", 1, 1, [bg('<rect x="0" y="0" width="1" height="1"')]))
+    p.append(("right", CW, 1, [bg(f'<rect x="0" y="0" width="{CW}" height="1"')]))
+    p.append(("bottomleft", CW, BH, [bg(f'<path d="M0 0 L{CW} 0 L{CW} {BH} L{R2} {BH} Q0 {BH} 0 0 Z"'),
+                                      dot(f'<path d="M{CW} {PILL_Y} A{r} {r} 0 0 0 {CW} {PILL_Y+PILL_H} Z"')]))
+    p.append(("bottom", 1, BH, [bg(f'<rect x="0" y="0" width="1" height="{BH}"'),
+                                dot(f'<rect x="0" y="{PILL_Y}" width="1" height="{PILL_H}"')]))
+    p.append(("bottomright", CW, BH, [bg(f'<path d="M0 0 L{CW} 0 Q{CW} {BH} {CW-R2} {BH} L0 {BH} Z"'),
+                                       dot(f'<path d="M0 {PILL_Y} A{r} {r} 0 0 1 0 {PILL_Y+PILL_H} Z"')]))
+    p.append(("hint-left-margin", 4, 1, []))
+    p.append(("hint-right-margin", 4, 1, []))
+    p.append(("hint-top-margin", 1, 4, []))
+    p.append(("hint-bottom-margin", 1, BH, []))
+    return [(f"{prefix}-{n}", w, h, [x for x in c if x]) for n, w, h, c in p]
+
+
+groups = []
+groups += tasks_pieces("normal", "ColorScheme-Text", 0.55, False)
+groups += tasks_pieces("focus", "ColorScheme-Highlight", 1, False)
+groups += tasks_pieces("hover", "ColorScheme-Text", 0.55, True)
+groups += tasks_pieces("minimized", "ColorScheme-Text", 0.28, False)
+groups += tasks_pieces("attention", "ColorScheme-NeutralText", 1, False)
+doc = svg_doc(groups).replace('viewBox', 'xmlns:xlink="http://www.w3.org/1999/xlink" viewBox', 1)
+doc = doc.replace("\n<g ", "\n" + STYLE + "\n<g ", 1)
+PT = ROOT / "plasma" / "desktoptheme" / "ForkOS"
+write(PT / "widgets" / "tasks.svg", doc)
+write(PT / "metadata.json", """{
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Description": "Stile Plasma di ForkOS (basato su Breeze)",
+        "Id": "ForkOS",
+        "License": "GPL-3.0-or-later",
+        "Name": "ForkOS",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
+""")
+write(PT / "plasmarc", "[Settings]\nFallbackTheme=default\n")
+print("Stile Plasma ForkOS generato")

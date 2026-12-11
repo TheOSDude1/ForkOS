@@ -75,6 +75,26 @@ echo "Impostazioni Kubuntu che potrebbero prevalere (solo informativo):"
 grep -rls 'LookAndFeelPackage\|ColorScheme\|kdecoration2' /etc/xdg /usr/share/kubuntu-default-settings 2>/dev/null || true
 ls /etc/xdg/plasma-workspace/env/ 2>/dev/null || true
 
+log "Nome ForkOS al posto di Kubuntu/Ubuntu"
+VERSION="$(cat "$SRC/VERSION")"
+# os-release è di base-files: lo deviamo così gli aggiornamenti non lo sovrascrivono.
+# ID resta "ubuntu" perché driver e strumenti Ubuntu lo usano per riconoscere il sistema.
+dpkg-divert --local --rename --add /usr/lib/os-release
+sed "s/@VERSION@/$VERSION/g" /usr/share/forkos/os-release > /usr/lib/os-release
+ln -sf ../usr/lib/os-release /etc/os-release
+sed -i "s/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"ForkOS $VERSION\"/" /etc/lsb-release
+printf 'ForkOS %s \\n \\l\n\n' "$VERSION" > /etc/issue
+printf 'ForkOS %s\n' "$VERSION" > /etc/issue.net
+cat /usr/lib/os-release
+
+log "Rimozione degli sfondi Kubuntu"
+# Prima segniamo tutto come installato manualmente: togliendo un pacchetto
+# non deve partire la rimozione automatica delle sue dipendenze.
+mapfile -t AUTO_PKGS < <(apt-mark showauto)
+if [ "${#AUTO_PKGS[@]}" -gt 0 ]; then apt-mark manual "${AUTO_PKGS[@]}" >/dev/null; fi
+apt-get purge -y kubuntu-wallpapers
+if [ -d /usr/share/wallpapers ]; then ls /usr/share/wallpapers; fi
+
 log "Lingua, tastiera e fuso orario predefiniti (italiano)"
 locale-gen it_IT.UTF-8 en_US.UTF-8
 update-locale LANG=it_IT.UTF-8 LANGUAGE=it_IT:it

@@ -8,7 +8,7 @@ ColorScheme=ForkOSLight
 Theme=WhiteSur
 
 [plasmarc][Theme]
-name=default
+name=ForkOS
 
 [kcminputrc][Mouse]
 cursorTheme=WhiteSur-cursors

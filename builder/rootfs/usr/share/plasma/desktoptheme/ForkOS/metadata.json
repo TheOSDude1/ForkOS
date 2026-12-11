@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Description": "Stile Plasma di ForkOS (basato su Breeze)",
+        "Id": "ForkOS",
+        "License": "GPL-3.0-or-later",
+        "Name": "ForkOS",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

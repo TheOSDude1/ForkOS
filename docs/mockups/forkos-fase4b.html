@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS — anteprime: animazioni, avvio, installer, sfondi</title>
+<style>
+:root{--ink:#14161b;--ink2:#5b6270;--line:rgba(15,20,30,.10);--card:#f4f5f8;--acc:#2563EB;--cy:#22D3EE}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:#fff}
+main{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:21px;margin:56px 0 4px;letter-spacing:-.01em}
+.sub{color:var(--ink2);margin:0 0 18px;max-width:780px;line-height:1.5}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:#e8efff;color:var(--acc);margin-right:6px}
+.grid{display:grid;gap:18px}
+.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+@media(max-width:900px){.g3,.g2{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:20px;padding:16px;border:1px solid var(--line)}
+.card h3{margin:2px 0 4px;font-size:16px}.card p{margin:0 0 12px;color:var(--ink2);font-size:13.5px;line-height:1.45}
+.letter{font-weight:700;color:var(--acc)}
+/* --- animazioni */
+.stage{height:230px;border-radius:14px;position:relative;overflow:hidden;background:linear-gradient(135deg,#7aa7d9,#9fd3e6)}
+.mini{position:absolute;left:50%;top:50%;width:62%;height:62%;margin:-19% 0 0 -31%;border-radius:12px;background:#fff;box-shadow:0 18px 40px rgba(10,20,40,.25);overflow:hidden;opacity:0;pointer-events:none}
+.mini .tb{height:24px;background:#f1f3f6;border-bottom:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center;gap:5px;padding-right:8px;font-size:10px;font-weight:600}
+.mini .tb i{width:9px;height:9px;border-radius:50%;display:block}
+.mini .tb span{position:absolute;left:0;right:0;text-align:center}
+.btn{font:inherit;font-size:13px;font-weight:600;border:0;border-radius:99px;padding:8px 16px;background:var(--acc);color:#fff;cursor:pointer;margin-top:12px}
+.btn.ghost{background:#e3e7ee;color:var(--ink)}
+.mini.open.a{animation:aOpen .42s linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 19.4%,1.067,1.099 24.3%,1.108 26%,1.104,1.087 31.1%,1.024 39.3%,.997 46.1%,.99 52.4%,1.001 66.1%,1) forwards}
+.mini.close.a{animation:aClose .2s cubic-bezier(.4,0,1,1) forwards}
+@keyframes aOpen{0%{opacity:0;transform:scale(.86)}25%{opacity:1}100%{opacity:1;transform:scale(1)}}
+@keyframes aClose{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.9)}}
+.mini.open.b{animation:bOpen .32s cubic-bezier(.2,0,0,1) forwards}
+.mini.close.b{animation:bClose .2s cubic-bezier(.4,0,1,1) forwards}
+@keyframes bOpen{0%{opacity:0;transform:translateY(28px)}100%{opacity:1;transform:none}}
+@keyframes bClose{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(20px)}}
+.mini.open.c{animation:cOpen .22s ease-out forwards}
+.mini.close.c{animation:cClose .18s ease-in forwards}
+@keyframes cOpen{from{opacity:0}to{opacity:1}}
+@keyframes cClose{from{opacity:1}to{opacity:0}}
+/* --- avvio */
+.boot{aspect-ratio:16/9;border-radius:14px;background:#0b0d11;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;position:relative;overflow:hidden}
+.boot svg.logo{width:26%}
+.spin{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.14);border-top-color:#fff;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.boot .hint{position:absolute;bottom:18px;color:rgba(255,255,255,.45);font-size:12px}
+.pw{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:99px;padding:9px 16px;width:44%;font-size:12.5px;display:flex;justify-content:space-between}
+/* --- installer */
+.cal{border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 24px 60px rgba(10,20,40,.18),0 2px 8px rgba(10,20,40,.08);border:1px solid var(--line)}
+.cal .tb{height:34px;background:#f1f3f6;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;position:relative}
+.cal .tb .l{position:absolute;right:12px;display:flex;gap:7px}.cal .tb .l i{width:12px;height:12px;border-radius:50%;display:block}
+.cal .body{display:flex;height:400px}
+.side{width:200px;background:#0f1115;color:#cfd3dc;padding:22px 16px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.side svg{width:120px;margin:0 0 22px 4px}
+.side .s{padding:7px 10px;border-radius:10px;display:flex;gap:9px;align-items:center}
+.side .s b{width:18px;height:18px;border-radius:50%;border:1.5px solid #4a4f5a;display:grid;place-items:center;font-size:10px;font-weight:600}
+.side .s.on{background:rgba(37,99,235,.22);color:#fff}.side .s.on b{border-color:var(--acc);background:var(--acc)}
+.side .s.ok b{border-color:#29C840;background:#29C840;color:#0f1115}
+.pane{flex:1;padding:28px 30px;display:flex;flex-direction:column}
+.pane h4{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}.pane p{color:var(--ink2);font-size:13.5px;margin:0 0 16px;line-height:1.5}
+.hero{flex:1;border-radius:16px;background:radial-gradient(120% 140% at 0% 100%,#22D3EE 0,transparent 55%),radial-gradient(120% 120% at 100% 0,#2563EB 0,transparent 60%),#0f1115;display:grid;place-items:center}
+.hero svg{width:34%}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.sel{border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;background:#f4f5f8}
+.nav{display:flex;gap:8px}.nav span{font-size:13px;font-weight:600;border-radius:99px;padding:8px 18px;background:#e3e7ee}.nav span.p{background:var(--acc);color:#fff}
+.slide{flex:1;border-radius:16px;padding:26px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden}
+.slide h5{font-size:22px;margin:0 0 6px}.slide p{margin:0;font-size:13.5px;color:rgba(255,255,255,.85);max-width:420px;line-height:1.5}
+.bar{height:6px;border-radius:99px;background:#e3e7ee;margin-top:16px;overflow:hidden}.bar i{display:block;height:100%;width:62%;background:var(--acc);border-radius:99px}
+.prog{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:6px}
+/* --- sfondi */
+.wp{aspect-ratio:16/9;border-radius:14px;overflow:hidden;position:relative}
+.wp svg{width:100%;height:100%;display:block}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cap{font-size:12px;color:var(--ink2);margin-top:6px}
+.note{margin-top:14px;font-size:13px;color:var(--ink2);line-height:1.5;background:#fff8e6;border:1px solid #f5d98a;border-radius:14px;padding:12px 14px}
+</style>
+</head>
+<body>
+<main>
+<h1>ForkOS — anteprime da approvare</h1>
+<p class="sub">Quattro parti grafiche nuove. Per ciascuna scegli un'opzione (o chiedi modifiche): le realizzo solo dopo la tua approvazione.</p>
+
+<!-- ============================== ANIMAZIONI -->
+<h2>1 · Apertura e chiusura delle finestre</h2>
+<p class="sub">Oggi è l'effetto "Scala" di KDE/Kubuntu. Al suo posto un effetto ForkOS (piccolo script per KWin, il compositore di KDE). Premi i pulsanti per vederle.</p>
+<div class="grid g3">
+ <div class="card"><h3><span class="letter">A</span> · Molla (consigliata)</h3><p>La finestra si apre ingrandendosi con un leggerissimo rimbalzo, come le icone del dock nel mockup. Chiusura rapida che si rimpicciolisce e svanisce.</p>
+  <div class="stage" data-k="a"></div><button class="btn" data-k="a">Apri / chiudi</button></div>
+ <div class="card"><h3><span class="letter">B</span> · Scivola dal basso</h3><p>La finestra sale di qualche pixel mentre appare (stile Material You). Chiusura che scende e svanisce.</p>
+  <div class="stage" data-k="b"></div><button class="btn" data-k="b">Apri / chiudi</button></div>
+ <div class="card"><h3><span class="letter">C</span> · Dissolvenza</h3><p>Solo comparsa e scomparsa graduale: la più sobria e leggera.</p>
+  <div class="stage" data-k="c"></div><button class="btn" data-k="c">Apri / chiudi</button></div>
+</div>
+<p class="note">La riduzione a icona resta l'effetto genio (Lampada magica) già attivo.</p>
+
+<!-- ============================== AVVIO -->
+<h2>2 · Schermata di avvio</h2>
+<p class="sub">Sostituisce il logo Kubuntu (Plymouth). Sfondo quasi nero, logo ForkOS al centro e un indicatore di caricamento. La stessa grafica è usata per la richiesta della password del disco cifrato.</p>
+<div class="grid g2">
+ <div><div class="boot"><svg class="logo" viewBox="30 40 375 230"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M48 58 L148 150 L48 242" stroke="#F5F7FA" stroke-width="34"/><path d="M186 242 H356" stroke="#22D3EE" stroke-width="34"/><path d="M246 242 C306 242 296 110 356 110" stroke="#22D3EE" stroke-width="34"/><circle cx="372" cy="242" r="30" fill="#22D3EE"/><circle cx="372" cy="110" r="24" stroke="#F5F7FA" stroke-width="16"/></g></svg><div class="spin"></div></div><div class="cap">Avvio normale</div></div>
+ <div><div class="boot"><svg class="logo" viewBox="30 40 375 230"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M48 58 L148 150 L48 242" stroke="#F5F7FA" stroke-width="34"/><path d="M186 242 H356" stroke="#22D3EE" stroke-width="34"/><path d="M246 242 C306 242 296 110 356 110" stroke="#22D3EE" stroke-width="34"/><circle cx="372" cy="242" r="30" fill="#22D3EE"/><circle cx="372" cy="110" r="24" stroke="#F5F7FA" stroke-width="16"/></g></svg><div class="pw"><span>Password del disco</span><span>●●●●●</span></div><div class="hint">Premi Esc per vedere i messaggi di avvio</div></div><div class="cap">Disco cifrato</div></div>
+</div>
+
+<!-- ============================== INSTALLER -->
+<h2>3 · Installer (Calamares)</h2>
+<p class="sub">Tutto il testo dice "ForkOS". Barra laterale scura con il logo e i passaggi; pulsanti blu arrotondati; durante la copia dei file scorrono alcune schede che presentano ForkOS.</p>
+<div class="grid g2">
+ <div class="cal"><div class="tb">Installa ForkOS<div class="l"><i style="background:#FDBC2F"></i><i style="background:#29C840"></i><i style="background:#FF5F57"></i></div></div>
+  <div class="body"><div class="side"><svg viewBox="30 40 375 230"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M48 58 L148 150 L48 242" stroke="#F5F7FA" stroke-width="34"/><path d="M186 242 H356" stroke="#22D3EE" stroke-width="34"/><path d="M246 242 C306 242 296 110 356 110" stroke="#22D3EE" stroke-width="34"/><circle cx="372" cy="242" r="30" fill="#22D3EE"/><circle cx="372" cy="110" r="24" stroke="#F5F7FA" stroke-width="16"/></g></svg>
+   <div class="s on"><b>1</b>Benvenuto</div><div class="s"><b>2</b>Posizione</div><div class="s"><b>3</b>Tastiera</div><div class="s"><b>4</b>Partizioni</div><div class="s"><b>5</b>Utente</div><div class="s"><b>6</b>Riepilogo</div><div class="s"><b>7</b>Installazione</div><div class="s"><b>8</b>Fine</div></div>
+   <div class="pane"><h4>Benvenuto in ForkOS 1.0.0</h4><p>Questo programma installerà ForkOS sul computer. Puoi installarlo accanto a Windows o al suo posto.</p><div class="hero"><svg viewBox="30 40 375 230"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M48 58 L148 150 L48 242" stroke="#F5F7FA" stroke-width="34"/><path d="M186 242 H356" stroke="#22D3EE" stroke-width="34"/><path d="M246 242 C306 242 296 110 356 110" stroke="#22D3EE" stroke-width="34"/><circle cx="372" cy="242" r="30" fill="#22D3EE"/><circle cx="372" cy="110" r="24" stroke="#F5F7FA" stroke-width="16"/></g></svg></div>
+   <div class="row"><span class="sel">Lingua: Italiano ▾</span><div class="nav"><span>Annulla</span><span class="p">Avanti</span></div></div></div></div></div>
+ <div class="cal"><div class="tb">Installa ForkOS<div class="l"><i style="background:#FDBC2F"></i><i style="background:#29C840"></i><i style="background:#FF5F57"></i></div></div>
+  <div class="body"><div class="side"><svg viewBox="30 40 375 230"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M48 58 L148 150 L48 242" stroke="#F5F7FA" stroke-width="34"/><path d="M186 242 H356" stroke="#22D3EE" stroke-width="34"/><path d="M246 242 C306 242 296 110 356 110" stroke="#22D3EE" stroke-width="34"/><circle cx="372" cy="242" r="30" fill="#22D3EE"/><circle cx="372" cy="110" r="24" stroke="#F5F7FA" stroke-width="16"/></g></svg>
+   <div class="s ok"><b>✓</b>Benvenuto</div><div class="s ok"><b>✓</b>Posizione</div><div class="s ok"><b>✓</b>Tastiera</div><div class="s ok"><b>✓</b>Partizioni</div><div class="s ok"><b>✓</b>Utente</div><div class="s ok"><b>✓</b>Riepilogo</div><div class="s on"><b>7</b>Installazione</div><div class="s"><b>8</b>Fine</div></div>
+   <div class="pane"><div class="slide" id="slide"></div><div class="bar"><i></i></div><div class="prog"><span>Copia dei file…</span><span>62%</span></div></div></div></div>
+</div>
+
+<!-- ============================== SFONDI -->
+<h2>4 · Sfondi ForkOS (chiaro e scuro, 4K)</h2>
+<p class="sub">Gli sfondi Kubuntu vengono tolti. Due proposte originali, ognuna in versione chiara e scura (il sistema usa quella giusta in base all'aspetto). Saranno prodotte a 3840×2160 a partire da questi disegni vettoriali.</p>
+<div class="grid g2">
+ <div class="card"><h3><span class="letter">A</span> · Biforcazione</h3><p>Due grandi curve morbide che si separano come i rebbi del logo, nei colori blu e ciano del marchio.</p>
+  <div class="pair">
+   <div class="wp"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="la" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#d9e6ff"/></linearGradient><linearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs><rect width="1600" height="900" fill="url(#la)"/><path d="M-100 760 C 400 760 560 640 820 560 C 1080 480 1200 300 1700 240" stroke="url(#lb)" stroke-width="150" fill="none" stroke-linecap="round" opacity=".85"/><path d="M-100 760 C 400 760 640 720 900 740 C 1160 760 1300 820 1700 860" stroke="url(#lb)" stroke-width="110" fill="none" stroke-linecap="round" opacity=".45"/></svg></div>
+   <div class="wp"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="da" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0f1a"/><stop offset="1" stop-color="#101a33"/></linearGradient><linearGradient id="db" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs><rect width="1600" height="900" fill="url(#da)"/><path d="M-100 760 C 400 760 560 640 820 560 C 1080 480 1200 300 1700 240" stroke="url(#db)" stroke-width="150" fill="none" stroke-linecap="round" opacity=".8"/><path d="M-100 760 C 400 760 640 720 900 740 C 1160 760 1300 820 1700 860" stroke="url(#db)" stroke-width="110" fill="none" stroke-linecap="round" opacity=".35"/></svg></div>
+  </div><div class="cap">Chiaro · Scuro</div></div>
+ <div class="card"><h3><span class="letter">B</span> · Aurora</h3><p>Grandi aloni di colore sfumati e morbidi, stile "vetro" del design system: più calmo, lascia leggere bene le finestre.</p>
+  <div class="pair">
+   <div class="wp"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="110"/></filter></defs><rect width="1600" height="900" fill="#f3f6fb"/><g filter="url(#bl)"><circle cx="300" cy="760" r="360" fill="#22D3EE" opacity=".55"/><circle cx="1250" cy="180" r="380" fill="#2563EB" opacity=".45"/><circle cx="900" cy="650" r="260" fill="#a78bfa" opacity=".30"/></g></svg></div>
+   <div class="wp"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><filter id="bl2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="110"/></filter></defs><rect width="1600" height="900" fill="#0b0d12"/><g filter="url(#bl2)"><circle cx="300" cy="760" r="360" fill="#0891b2" opacity=".55"/><circle cx="1250" cy="180" r="380" fill="#1d4ed8" opacity=".55"/><circle cx="900" cy="650" r="260" fill="#6d28d9" opacity=".35"/></g></svg></div>
+  </div><div class="cap">Chiaro · Scuro</div></div>
+</div>
+<p class="note">La schermata di login (SDDM) userà lo sfondo scelto e il logo ForkOS: arriva insieme agli sfondi.</p>
+</main>
+<script>
+document.querySelectorAll('.stage').forEach(st=>{st.innerHTML='<div class="mini '+st.dataset.k+'"><div class="tb"><span>Dolphin — Home</span><i style="background:#FDBC2F"></i><i style="background:#29C840"></i><i style="background:#FF5F57"></i></div></div>'});
+document.querySelectorAll('.btn[data-k]').forEach(b=>{let open=false;const w=document.querySelector('.stage[data-k="'+b.dataset.k+'"] .mini');b.onclick=()=>{open=!open;w.classList.remove('open','close');void w.offsetWidth;w.classList.add(open?'open':'close')}});
+const slides=[["Due stili, un clic","Barra in alto e dock come su macOS, oppure taskbar e Start come su Windows: si cambia all'istante, senza riavviare.","linear-gradient(135deg,#2563EB,#22D3EE)"],["Le tue app di sempre","Firefox, VLC, macchine virtuali e i programmi Windows con Bottles: tutto pronto dal primo avvio.","linear-gradient(135deg,#0f1115,#1d4ed8)"],["Fatto per i tuoi colori","Scegli chiaro o scuro e il colore d'accento, anche preso dallo sfondo.","linear-gradient(135deg,#7c3aed,#22D3EE)"]];
+let si=0;const sl=document.getElementById('slide');function show(){const s=slides[si%slides.length];sl.style.background=s[2];sl.innerHTML='<h5>'+s[0]+'</h5><p>'+s[1]+'</p>';si++}show();setInterval(show,3500);
+</script>
+</body>
+</html>

@@ -93,6 +93,11 @@ ls -d "$CHROOT"/usr/share/icons/WhiteSur*
 test -f "$CHROOT/usr/share/icons/WhiteSur/index.theme"
 test -f "$CHROOT/usr/share/icons/WhiteSur-cursors/index.theme"
 
+mkdir -p "$CHROOT/usr/share/forkos/logos"
+cp "$REPO"/branding/logos/*.svg "$CHROOT/usr/share/forkos/logos/"
+mkdir -p "$CHROOT/usr/share/icons/hicolor/scalable/apps"
+cp "$REPO/branding/logos/forkos-icon-dark.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/forkos.svg"
+
 log "Configurazione del sistema nel chroot"
 mount --bind /dev "$CHROOT/dev"
 mount -t devpts devpts "$CHROOT/dev/pts"

@@ -1,0 +1,5 @@
+[General]
+LogoPath=/usr/share/forkos/logos/forkos-icon-dark.svg
+Website=https://github.com/TheOSDude1/ForkOS
+Variant=basato su Ubuntu 26.04 LTS e KDE Plasma
+UseOSReleaseVersion=false
