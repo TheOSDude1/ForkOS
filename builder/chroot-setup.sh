@@ -93,6 +93,16 @@ log "Rimozione degli sfondi Kubuntu"
 mapfile -t AUTO_PKGS < <(apt-mark showauto)
 if [ "${#AUTO_PKGS[@]}" -gt 0 ]; then apt-mark manual "${AUTO_PKGS[@]}" >/dev/null; fi
 apt-get purge -y kubuntu-wallpapers
+
+log "Rimozione del centro di benvenuto (si apriva all'avvio della sessione live)"
+for pkg in plasma-welcome kubuntu-welcome; do
+    status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
+    if [ "$status" = "install ok installed" ]; then
+        apt-get purge -y "$pkg"
+    fi
+done
+find /etc/xdg/autostart /usr/share/autostart -iname '*welcome*' -print -delete 2>/dev/null || true
+gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 if [ -d /usr/share/wallpapers ]; then ls /usr/share/wallpapers; fi
 
 log "Avvio (Plymouth), installer e nomi ForkOS"

@@ -10,7 +10,7 @@ bar.lengthMode = "fill";
 bar.addWidget("org.kde.plasma.panelspacer");
 var start = bar.addWidget("org.kde.plasma.kickoff");
 start.currentConfigGroup = ["General"];
-start.writeConfig("icon", "start-here-kde-symbolic");
+start.writeConfig("icon", "forkos-symbolic");
 forkosTasks(bar);
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemtray");

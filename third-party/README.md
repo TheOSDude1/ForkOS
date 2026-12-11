@@ -12,7 +12,9 @@ Il log della build stampa anche lo SHA-256 dell'archivio dei file.
 | WhiteSur cursors | github.com/vinceliuice/WhiteSur-cursors | `e190baf618ed95ee217d2fd45589bd309b37672b` (2025-04-05) | `283038576426ac9149bdad3b49da9e8068f4ab04` | GPL-3.0 | Cursore (cartella `dist`, nessuno script eseguito) |
 
 **Modifiche:** l'opzione `-p` dell'installer delle icone sostituisce il logo Apple
-con quello di KDE: ForkOS non usa marchi di terzi.
+con quello di KDE: ForkOS non usa marchi di terzi. Le icone del cestino
+(`places/scalable/user-trash*.svg`) sono sostituite da quelle di ForkOS
+(`branding/icons/`).
 
 Nel sistema i testi delle licenze sono in `/usr/share/doc/forkos-third-party/`.
 Questi componenti **non** sono coperti dall'esclusione di `TRADEMARKS.md`.

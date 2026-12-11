@@ -89,6 +89,13 @@ for c in icons cursors; do
     mkdir -p "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c"
     cp "$TP/$c"/{COPYING,LICENSE} "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c/" 2>/dev/null || true
 done
+# Cestino ForkOS (disegno originale, simile a macOS) al posto di quello WhiteSur
+for t in WhiteSur WhiteSur-dark; do
+    for n in user-trash user-trash-full; do
+        cp --remove-destination "$REPO/branding/icons/$n.svg" "$CHROOT/usr/share/icons/$t/places/scalable/$n.svg"
+    done
+    gtk-update-icon-cache -f "$CHROOT/usr/share/icons/$t" >/dev/null 2>&1 || true
+done
 ls -d "$CHROOT"/usr/share/icons/WhiteSur*
 test -f "$CHROOT/usr/share/icons/WhiteSur/index.theme"
 test -f "$CHROOT/usr/share/icons/WhiteSur-cursors/index.theme"

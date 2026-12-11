@@ -8,7 +8,7 @@ bar.height = Math.round(gridUnit * 1.6);
 bar.floating = false;
 var menu = bar.addWidget("org.kde.plasma.kickoff");
 menu.currentConfigGroup = ["General"];
-menu.writeConfig("icon", "start-here-kde-symbolic");
+menu.writeConfig("icon", "forkos-symbolic");
 bar.addWidget("org.kde.plasma.appmenu");
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemtray");

@@ -1,8 +1,8 @@
 /* ForkOS: pulsanti arrotondati e accento blu nell'installer */
 QPushButton {
-    border-radius: 15px;
-    padding: 6px 18px;
-    min-height: 18px;
+    border-radius: 8px;
+    padding: 7px 16px;
+    min-height: 16px;
     background-color: #e3e7ee;
     color: #15171c;
     border: none;
