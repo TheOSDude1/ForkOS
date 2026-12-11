@@ -1,8 +1,10 @@
-/* ForkOS: pulsanti arrotondati e accento blu nell'installer */
+/* ForkOS: pulsanti tondi (a pillola) e accento blu nell'installer.
+ * L'altezza minima (6+18+6 = 30 px) è almeno il doppio del raggio (15 px),
+ * così la pillola si disegna sempre pulita. */
 QPushButton {
-    border-radius: 8px;
-    padding: 7px 16px;
-    min-height: 16px;
+    border-radius: 15px;
+    padding: 6px 18px;
+    min-height: 18px;
     background-color: #e3e7ee;
     color: #15171c;
     border: none;
@@ -15,8 +17,25 @@ QPushButton:disabled { color: #9aa1ae; }
     color: #ffffff;
 }
 #view-button-next:hover, #view-button-install:hover { background-color: #1d4ed8; }
-#sidebarMenuApp { padding: 10px; }
+
+/* Pulsanti nella barra laterale scura ("Informazioni", "Debug"): pillole scure.
+ * Con lo sfondo chiaro gli angoli mostravano il nero della barra ai lati. */
+#sidebarApp, #sidebarMenuApp { background-color: #0f1115; }
+#sidebarApp QPushButton, #sidebarMenuApp QPushButton,
+#sidebarApp QToolButton, #sidebarMenuApp QToolButton,
+QPushButton#aboutButton, QPushButton#debugButton {
+    background-color: #23262e;
+    color: #e6e8ee;
+    border: 1px solid #2e323c;
+    border-radius: 15px;
+    padding: 6px 16px;
+    min-height: 18px;
+}
+#sidebarApp QPushButton:hover, #sidebarMenuApp QPushButton:hover,
+#sidebarApp QToolButton:hover, #sidebarMenuApp QToolButton:hover,
+QPushButton#aboutButton:hover, QPushButton#debugButton:hover { background-color: #2e323c; }
 #sidebarMenuApp QLabel { padding: 6px 10px; border-radius: 10px; }
+
 QProgressBar {
     border: none;
     border-radius: 3px;
