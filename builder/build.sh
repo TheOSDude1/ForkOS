@@ -93,20 +93,30 @@ for c in icons cursors; do
     mkdir -p "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c"
     cp "$TP/$c"/{COPYING,LICENSE} "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c/" 2>/dev/null || true
 done
-# Cestino ForkOS (disegno originale, simile a macOS) al posto di quello WhiteSur,
-# in tutte le cartelle e dimensioni dove WhiteSur ha un'icona del cestino
-# (la dock prende la versione della sua dimensione, non solo quella "scalable").
+# Cestino ForkOS (disegno originale, simile a macOS) solo per la dock: il widget
+# Cestino di Plasma, quando sta in un pannello, usa le icone "-symbolic".
+# Il file manager (icone normali "user-trash") tiene il cestino di WhiteSur.
 trash_n=0
 while IFS= read -r f; do
     case "$(basename "$f")" in
-        *full*|*Full*) src="$REPO/branding/icons/user-trash-full.svg" ;;
+        *full*) src="$REPO/branding/icons/user-trash-full.svg" ;;
         *) src="$REPO/branding/icons/user-trash.svg" ;;
     esac
     cp --remove-destination "$src" "$f"
     trash_n=$((trash_n + 1))
 done < <(find "$CHROOT"/usr/share/icons/WhiteSur* \( -type f -o -type l \) \
-           \( -name 'user-trash.svg' -o -name 'user-trash-full.svg' -o -name 'trashcan_empty.svg' \
-              -o -name 'trashcan_full.svg' \) )
+           \( -name 'user-trash-symbolic.svg' -o -name 'user-trash-full-symbolic.svg' \) )
+# se WhiteSur non ha la versione per i pannelli, la aggiungiamo
+for t in "$CHROOT"/usr/share/icons/WhiteSur "$CHROOT"/usr/share/icons/WhiteSur-dark; do
+    for n in user-trash user-trash-full; do
+        found="$(find "$t" -name "$n-symbolic.svg" -print -quit)"
+        if [ -z "$found" ]; then
+            mkdir -p "$t/places/scalable"
+            cp "$REPO/branding/icons/$n.svg" "$t/places/scalable/$n-symbolic.svg"
+            trash_n=$((trash_n + 1))
+        fi
+    done
+done
 echo "Icone del cestino sostituite: $trash_n"
 for t in "$CHROOT"/usr/share/icons/WhiteSur*; do
     if [ -f "$t/index.theme" ]; then gtk-update-icon-cache -f "$t" >/dev/null 2>&1 || true; fi
