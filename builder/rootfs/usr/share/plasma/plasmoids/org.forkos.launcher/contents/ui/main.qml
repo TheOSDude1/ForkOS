@@ -60,7 +60,7 @@ PlasmoidItem {
         Rectangle {
             visible: Plasmoid.configuration.icon !== "forkos-symbolic"
             anchors.centerIn: parent
-            width: Math.round(parent.height * 0.78); height: width
+            width: Math.round(parent.height * 0.6); height: width
             radius: width * 0.24
             gradient: Gradient {
                 GradientStop { position: 0; color: "#64748b" }

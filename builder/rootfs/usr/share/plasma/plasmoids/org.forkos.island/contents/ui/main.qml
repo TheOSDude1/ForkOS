@@ -55,7 +55,7 @@ PlasmoidItem {
     Timer {
         // aggiorna la posizione del brano mentre l'isola grande è aperta
         interval: 500; repeat: true
-        running: root.islandOpen && root.hasMusic
+        running: (root.islandOpen || root.expanded) && root.hasMusic
         onTriggered: if (root.music) root.music.refresh()
     }
 
@@ -75,7 +75,7 @@ PlasmoidItem {
     }
     function startTimer(minutes) {
         timerTotal = minutes * 60; timerLeft = timerTotal; timerRunning = true;
-        root.expanded = true;
+        root.openIsland();
     }
     function addMinute() { timerTotal += 60; timerLeft += 60; }
     function toggleTimer() { timerRunning = !timerRunning; }
@@ -97,30 +97,38 @@ PlasmoidItem {
     // ------------------------------------------------------------------ stato
     // "rest" | "music" | "timer": il timer ha la precedenza sulla musica
     readonly property string mode: timerActive ? "timer" : (hasMusic ? "music" : "rest")
-    readonly property bool islandOpen: root.expanded
+    property bool islandOpen: false
 
     // ------------------------------------------------------------------ pillola nella barra
     compactRepresentation: Item {
         id: compact
         readonly property real pillH: Math.max(14, Math.min(height - 4, 26))
-        readonly property real pillW: root.mode === "rest" ? 12
+        readonly property real baseW: root.mode === "rest" ? 12
                                     : root.mode === "timer" ? 150 : 232
-        Layout.minimumWidth: pillW + Kirigami.Units.smallSpacing * 2
+        // al passaggio del mouse l'isola si gonfia un po', come la Dynamic Island
+        readonly property bool hot: area.containsMouse || root.islandOpen || root.expanded
+        readonly property real targetW: baseW + (hot ? (root.mode === "rest" ? 6 : 12) : 0)
+        // larghezza animata a molla: anche gli altri elementi della barra
+        // scorrono insieme all'isola invece di scattare
+        property real animW: targetW
+        Behavior on animW { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }
+        Layout.minimumWidth: Math.ceil(animW) + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
 
         Rectangle {
             id: pill
             anchors.centerIn: parent
-            width: compact.pillW
-            height: root.mode === "rest" ? 12 : compact.pillH
+            width: compact.animW
+            height: (root.mode === "rest" ? 12 : compact.pillH) + (compact.hot ? (root.mode === "rest" ? 6 : 2) : 0)
             radius: height / 2
             color: root.islandColor
+            scale: area.pressed ? 0.94 : 1
+            Behavior on scale { SpringAnimation { spring: 4; damping: 0.35; epsilon: 0.005 } }
+            Behavior on height { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }
             border.width: root.mode === "rest" ? 2 : 0
             border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.7)
             clip: true
-            Behavior on width { SpringAnimation { spring: 3.2; damping: 0.28; epsilon: 0.25 } }
-            Behavior on height { SpringAnimation { spring: 3.2; damping: 0.28; epsilon: 0.25 } }
 
             // musica compatta
             RowLayout {
@@ -150,46 +158,47 @@ PlasmoidItem {
             }
         }
         MouseArea {
+            id: area
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.expanded = !root.expanded
+            onClicked: root.toggleIsland()
         }
     }
 
     // ------------------------------------------------------------------ isola grande
-    // Usa il popup standard di Plasma (più affidabile di una finestra propria).
-    fullRepresentation: Item {
-        id: full
-        readonly property string view: root.mode === "timer" ? "timer" : (root.mode === "music" ? "music" : "info")
-        Layout.preferredWidth: view === "music" ? 390 : view === "timer" ? 340 : 380
-        Layout.preferredHeight: view === "music" ? 190 : view === "timer" ? 176 : 280
-        Layout.minimumWidth: Layout.preferredWidth
-        Layout.minimumHeight: Layout.preferredHeight
-        Layout.maximumWidth: Layout.preferredWidth
-        Layout.maximumHeight: Layout.preferredHeight
-
-        Rectangle {
-            id: big
-            anchors.fill: parent
-            radius: 26
-            color: root.islandColor
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.06)
-
-            // Ogni vista è caricata a parte: se una non si carica, le altre funzionano
-            // e al suo posto compare il motivo (utile per segnalare l'errore).
-            Loader {
-                id: viewLoader
-                anchors.fill: parent; anchors.margins: 18
-                source: full.view === "music" ? "MusicView.qml" : full.view === "timer" ? "TimerView.qml" : "InfoView.qml"
-                onLoaded: item.island = root
-            }
-            Text {
-                anchors.fill: parent; anchors.margins: 18
-                visible: viewLoader.status === Loader.Error
-                text: "Questa vista di Fork Island non si è caricata.\nApri Konsole e scrivi: forkos-diagnostica"
-                color: root.subColor; wrapMode: Text.Wrap; font.pixelSize: 12
-            }
+    // Di norma una finestra senza cornice (IslandWindow.qml). Se non si carica,
+    // si usa il popup standard di Plasma (fullRepresentation qui sotto).
+    Loader {
+        id: islandWindow
+        source: "IslandWindow.qml"
+        onLoaded: {
+            item.island = root;
+            item.edge = Qt.binding(() => Plasmoid.location);
+            item.visualParent = Qt.binding(() => root.compactRepresentationItem);
         }
+    }
+    readonly property bool useWindow: islandWindow.status === Loader.Ready
+    property double lastClosed: 0
+    onIslandOpenChanged: if (!islandOpen) lastClosed = Date.now()
+    function toggleIsland() {
+        // il clic sulla pillola chiude l'isola già aperta: non riaprirla subito
+        if (useWindow && !islandOpen && Date.now() - lastClosed < 300) return;
+        if (useWindow) islandOpen = !islandOpen;
+        else root.expanded = !root.expanded;
+    }
+    function openIsland() {
+        if (useWindow) islandOpen = true;
+        else root.expanded = true;
+    }
+
+    fullRepresentation: Item {
+        Layout.preferredWidth: card.fullW
+        Layout.preferredHeight: card.fullH
+        Layout.minimumWidth: card.fullW
+        Layout.minimumHeight: card.fullH
+        Layout.maximumWidth: card.fullW
+        Layout.maximumHeight: card.fullH
+        IslandCard { id: card; island: root; open: true }
     }
 }

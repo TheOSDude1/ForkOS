@@ -86,7 +86,7 @@ def frame_pieces(m, prefix, shadow_op, maximized=False):
     # angolo in alto a sinistra
     c = shadow_layers(shadow_op, "topleft", W, H)
     c.append(f'<path d="M{W} {P} A{R} {R} 0 0 0 {P} {P+R} L{P} {H} L{W} {H} Z" fill="{side}"/>')
-    c.append(f'<path d="M{W} {P+0.5} A{R-0.5} {R-0.5} 0 0 0 {P+0.5} {P+R} L{P+0.5} {H}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    c.append(f'<path d="M{W} {P} A{R} {R} 0 0 0 {P} {P+R} L{P} {H} L{P+1} {H} L{P+1} {P+R} A{R-1} {R-1} 0 0 1 {W} {P+1} Z" fill="{line}" fill-opacity="{lop}"/>')
     c.append(f'<rect x="{P}" y="{sep_y}" width="{R}" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("topleft", W, H, c))
     # bordo superiore (barra del titolo)
@@ -98,7 +98,7 @@ def frame_pieces(m, prefix, shadow_op, maximized=False):
     # angolo in alto a destra
     c = shadow_layers(shadow_op, "topright", W, H)
     c.append(f'<path d="M0 {P} A{R} {R} 0 0 1 {R} {P+R} L{R} {H} L0 {H} Z" fill="{side}"/>')
-    c.append(f'<path d="M0 {P+0.5} A{R-0.5} {R-0.5} 0 0 1 {R-0.5} {P+R} L{R-0.5} {H}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    c.append(f'<path d="M0 {P} A{R} {R} 0 0 1 {R} {P+R} L{R} {H} L{R-1} {H} L{R-1} {P+R} A{R-1} {R-1} 0 0 0 0 {P+1} Z" fill="{line}" fill-opacity="{lop}"/>')
     c.append(f'<rect x="0" y="{sep_y}" width="{R}" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("topright", W, H, c))
     # lati
@@ -114,7 +114,7 @@ def frame_pieces(m, prefix, shadow_op, maximized=False):
     # riga inferiore
     c = shadow_layers(shadow_op, "bottomleft", W, HB)
     c.append(f'<path d="M{P} 0 A{B} {B} 0 0 0 {P+B} {B} L{W} {B} L{W} 0 Z" fill="{win}"/>')
-    c.append(f'<path d="M{P+0.5} 0 A{B-0.5} {B-0.5} 0 0 0 {P+B} {B-0.5} L{W} {B-0.5}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    c.append(f'<path d="M{P} 0 A{B} {B} 0 0 0 {P+B} {B} L{W} {B} L{W} {B-1} L{P+B} {B-1} A{B-1} {B-1} 0 0 1 {P+1} 0 Z" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("bottomleft", W, HB, c))
     c = shadow_layers(shadow_op, "bottom", 1, HB)
     c.append(f'<rect x="0" y="0" width="1" height="{B}" fill="{win}"/>')
@@ -122,7 +122,7 @@ def frame_pieces(m, prefix, shadow_op, maximized=False):
     pieces.append(("bottom", 1, HB, c))
     c = shadow_layers(shadow_op, "bottomright", W, HB)
     c.append(f'<path d="M{R} 0 A{B} {B} 0 0 1 {R-B} {B} L0 {B} L0 0 Z" fill="{win}"/>')
-    c.append(f'<path d="M{R-0.5} 0 A{B-0.5} {B-0.5} 0 0 1 {R-B} {B-0.5} L0 {B-0.5}" fill="none" stroke="{line}" stroke-opacity="{lop}" stroke-width="1"/>')
+    c.append(f'<path d="M{R} 0 A{B} {B} 0 0 1 {R-B} {B} L0 {B} L0 {B-1} L{R-B} {B-1} A{B-1} {B-1} 0 0 0 {R-1} 0 Z" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("bottomright", W, HB, c))
     return [(f"{prefix}-{n}", w, h, c) for n, w, h, c in pieces]
 
