@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Category": "Application Launchers",
+        "Description": "Tutte le app di ForkOS, con ricerca",
+        "FormFactors": [ "panel", "desktop" ],
+        "Icon": "view-app-grid-symbolic",
+        "Id": "org.forkos.launcher",
+        "License": "GPL-3.0-or-later",
+        "Name": "Applicazioni ForkOS",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [ "org.kde.plasma.launchermenu" ]
+}

@@ -39,7 +39,7 @@ if ! flatpak install --system -y --noninteractive flathub org.mozilla.firefox; t
 fi
 
 log "File di configurazione ForkOS"
-cp -a "$SRC/rootfs/." /
+cp -a --no-preserve=ownership "$SRC/rootfs/." /
 
 log "Calamares: configurazione usata dall'installer"
 for f in /etc/calamares/settings.conf /etc/calamares/modules/{bootloader,packages,initramfscfg,grubcfg,users,displaymanager}.conf; do
@@ -126,10 +126,14 @@ done
 # Moduli QML usati da Fork Island
 QML=/usr/lib/x86_64-linux-gnu/qt6/qml
 if [ "$ARCH" = arm64 ]; then QML=/usr/lib/aarch64-linux-gnu/qt6/qml; fi
-for m in org/kde/notification org/kde/ksysguard/sensors org/kde/plasma/private/mpris org/kde/plasma/plasma5support; do
+for m in org/kde/notification org/kde/ksysguard/sensors org/kde/plasma/private/mpris org/kde/plasma/plasma5support org/kde/coreaddons; do
     if [ -d "$QML/$m" ]; then echo "QML ok: $m"; else echo "::warning::Modulo QML mancante per Fork Island: $m"; fi
 done
-test -f /usr/share/plasma/plasmoids/org.forkos.island/contents/ui/main.qml
+for w in org.forkos.island org.forkos.logomenu org.forkos.launcher; do
+    test -f "/usr/share/plasma/plasmoids/$w/contents/ui/main.qml"
+done
+test -x /usr/libexec/forkos/forkos-apps
+echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)
 for f in "${KUBUNTU_FILES[@]}"; do
@@ -172,39 +176,28 @@ hide_icon_theme() {
     echo "Nascosto: $1"
 }
 
-# Temi globali e schermate d'avvio: resta Brezza come base nascosta (blocco schermo, uscita)
-for d in /usr/share/plasma/look-and-feel/*/; do
-    d="${d%/}"
-    case "$(basename "$d")" in
-        org.forkos.desktop) ;;
-        org.kde.breeze.desktop) hide_plasma_package "$d" ;;
-        *) remove_theme "$d" ;;
-    esac
+# Solo temi con nomi noti: niente che serva alla schermata di accesso o a KWin.
+# Temi globali e schermate d'avvio (Brezza resta: ForkOS ne usa blocco schermo e uscita)
+for n in org.kde.breezedark.desktop org.kde.breezetwilight.desktop org.kubuntu.desktop org.kubuntu.dark.desktop; do
+    if [ -d "/usr/share/plasma/look-and-feel/$n" ]; then remove_theme "/usr/share/plasma/look-and-feel/$n"; fi
 done
-# Stili di Plasma: "default" (Brezza) resta come base del tema ForkOS, nascosto
-for d in /usr/share/plasma/desktoptheme/*/; do
-    d="${d%/}"
-    case "$(basename "$d")" in
-        ForkOS) ;;
-        default) hide_plasma_package "$d" ;;
-        *) remove_theme "$d" ;;
-    esac
+# Stili di Plasma ("default"/Brezza resta: è la base dello stile ForkOS)
+for n in breeze-dark breeze-light oxygen kubuntu kubuntu-dark; do
+    if [ -d "/usr/share/plasma/desktoptheme/$n" ]; then remove_theme "/usr/share/plasma/desktoptheme/$n"; fi
 done
-# Colori
+# Colori: solo quelli ForkOS
 for f in /usr/share/color-schemes/*.colors; do
     case "$(basename "$f")" in
         ForkOS*) ;;
         *) echo "Tolgo: $f"; echo "path-exclude=$f" >> "$EXCL"; rm -f "$f" ;;
     esac
 done
-# Decorazioni delle finestre: solo ForkOS (Aurorae); via la decorazione Brezza
+# Decorazioni delle finestre (temi Aurorae): solo ForkOS.
+# Il modulo della decorazione Brezza resta: KWin lo usa come riserva.
 for d in /usr/share/aurorae/themes/*/; do
     d="${d%/}"
     case "$(basename "$d")" in ForkOS*) ;; *) remove_theme "$d" ;; esac
 done
-while IFS= read -r f; do
-    echo "Tolgo: $f"; echo "path-exclude=$f" >> "$EXCL"; rm -f "$f"
-done < <(find /usr/lib/*/qt6/plugins -path '*kdecoration*' -iname '*breeze*' 2>/dev/null)
 # Animazione d'avvio (Plymouth): restano ForkOS e i temi di testo di emergenza
 for d in /usr/share/plymouth/themes/*/; do
     d="${d%/}"
@@ -215,26 +208,13 @@ for d in /usr/share/plymouth/themes/*/; do
 done
 drop_alternatives default.plymouth
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/forkos/forkos.plymouth
-# Schermate di accesso (SDDM): resta solo quella usata da ForkOS
-for d in /usr/share/sddm/themes/*/; do
-    d="${d%/}"
-    case "$(basename "$d")" in breeze) ;; *) remove_theme "$d" ;; esac
-done
-# Puntatori e icone: i temi di soli puntatori vengono tolti; i temi di icone che
-# servono come riserva (Brezza, Adwaita) restano ma vengono nascosti.
+# Puntatori e icone: restano installati (servono come riserva al sistema e alla
+# schermata di accesso) ma vengono nascosti dalle Impostazioni.
 for d in /usr/share/icons/*/; do
     d="${d%/}"
-    n="$(basename "$d")"
-    case "$n" in WhiteSur*|hicolor|default|locolor) continue ;; esac
-    others="$(find "$d" -mindepth 1 -maxdepth 1 ! -name cursors ! -name index.theme ! -name cursor.theme ! -name icon-theme.cache -print -quit)"
-    if [ -d "$d/cursors" ] && [ -z "$others" ]; then
-        remove_theme "$d"
-    elif [ -f "$d/index.theme" ]; then
-        hide_icon_theme "$d"
-    fi
+    case "$(basename "$d")" in WhiteSur*|hicolor|default|locolor) continue ;; esac
+    if [ -f "$d/index.theme" ]; then hide_icon_theme "$d"; fi
 done
-drop_alternatives x-cursor-theme
-update-alternatives --set x-cursor-theme /usr/share/icons/WhiteSur-cursors/index.theme || true
 echo "Temi rimasti:"
 ls /usr/share/plasma/look-and-feel /usr/share/plasma/desktoptheme /usr/share/color-schemes \
    /usr/share/aurorae/themes /usr/share/plymouth/themes /usr/share/sddm/themes /usr/share/icons

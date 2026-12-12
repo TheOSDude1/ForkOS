@@ -75,7 +75,7 @@ PlasmoidItem {
     }
     function startTimer(minutes) {
         timerTotal = minutes * 60; timerLeft = timerTotal; timerRunning = true;
-        islandOpen = true;
+        root.expanded = true;
     }
     function addMinute() { timerTotal += 60; timerLeft += 60; }
     function toggleTimer() { timerRunning = !timerRunning; }
@@ -97,7 +97,7 @@ PlasmoidItem {
     // ------------------------------------------------------------------ stato
     // "rest" | "music" | "timer": il timer ha la precedenza sulla musica
     readonly property string mode: timerActive ? "timer" : (hasMusic ? "music" : "rest")
-    property bool islandOpen: false
+    readonly property bool islandOpen: root.expanded
 
     // ------------------------------------------------------------------ pillola nella barra
     compactRepresentation: Item {
@@ -152,46 +152,36 @@ PlasmoidItem {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.islandOpen = !root.islandOpen
+            onClicked: root.expanded = !root.expanded
         }
     }
 
     // ------------------------------------------------------------------ isola grande
-    PlasmaCore.Dialog {
-        id: island
-        visible: root.islandOpen
-        visualParent: root.compactRepresentationItem
-        location: Plasmoid.location
-        type: PlasmaCore.Dialog.PopupMenu
-        hideOnWindowDeactivate: true
-        flags: Qt.WindowStaysOnTopHint
-        onVisibleChanged: if (!visible) root.islandOpen = false
-        // Senza cornice di Plasma (l'isola ha il suo sfondo nero). Impostato da
-        // JavaScript: se la proprietà non esistesse, l'isola resta comunque usabile.
-        Component.onCompleted: {
-            try { island.backgroundHints = 0; } catch (e) { console.warn("Fork Island: backgroundHints non disponibile"); }
-        }
+    // Usa il popup standard di Plasma (più affidabile di una finestra propria).
+    fullRepresentation: Item {
+        id: full
+        readonly property string view: root.mode === "timer" ? "timer" : (root.mode === "music" ? "music" : "info")
+        Layout.preferredWidth: view === "music" ? 390 : view === "timer" ? 340 : 380
+        Layout.preferredHeight: view === "music" ? 190 : view === "timer" ? 176 : 280
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.minimumHeight: Layout.preferredHeight
+        Layout.maximumWidth: Layout.preferredWidth
+        Layout.maximumHeight: Layout.preferredHeight
 
-        mainItem: Rectangle {
+        Rectangle {
             id: big
-            readonly property string view: root.mode === "timer" ? "timer" : (root.mode === "music" ? "music" : "info")
-            width: view === "music" ? 390 : view === "timer" ? 340 : 360
-            height: view === "music" ? 190 : view === "timer" ? 160 : 280
-            radius: 30
+            anchors.fill: parent
+            radius: 26
             color: root.islandColor
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.06)
-            scale: root.islandOpen ? 1 : 0.85
-            opacity: root.islandOpen ? 1 : 0
-            Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
-            Behavior on opacity { NumberAnimation { duration: 160 } }
 
             // Ogni vista è caricata a parte: se una non si carica, le altre funzionano
             // e al suo posto compare il motivo (utile per segnalare l'errore).
             Loader {
                 id: viewLoader
                 anchors.fill: parent; anchors.margins: 18
-                source: big.view === "music" ? "MusicView.qml" : big.view === "timer" ? "TimerView.qml" : "InfoView.qml"
+                source: full.view === "music" ? "MusicView.qml" : full.view === "timer" ? "TimerView.qml" : "InfoView.qml"
                 onLoaded: item.island = root
             }
             Text {

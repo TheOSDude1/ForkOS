@@ -56,3 +56,9 @@ qml6-module-org-kde-ksysguard
 qml6-module-org-kde-plasma-plasma5support
 ocean-sound-theme
 pipewire-bin
+# Menu ForkOS e Applicazioni ForkOS
+python3
+kinfocenter
+kde-cli-tools
+libglib2.0-bin
+qml6-module-org-kde-coreaddons

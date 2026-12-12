@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Category": "Utilities",
+        "Description": "Il menu del logo ForkOS: informazioni, impostazioni, sospensione, spegnimento",
+        "FormFactors": [ "panel" ],
+        "Icon": "forkos-symbolic",
+        "Id": "org.forkos.logomenu",
+        "License": "GPL-3.0-or-later",
+        "Name": "Menu ForkOS",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
