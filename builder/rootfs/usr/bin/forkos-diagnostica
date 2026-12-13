@@ -10,4 +10,4 @@ out="$HOME/forkos-diagnostica.txt"
     coredumpctl list --no-pager --since today 2>/dev/null | tail -n 30
 } > "$out" 2>&1
 echo "Fatto: $out"
-echo "Aprilo con Kate oppure fai una foto delle righe con 'forkos' o 'error'."
+echo "Aprilo dalla cartella Home (si apre con KWrite) oppure fai una foto delle righe con 'forkos' o 'error'."
