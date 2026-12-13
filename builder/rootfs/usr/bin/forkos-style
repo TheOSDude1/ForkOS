@@ -13,11 +13,21 @@ LAYOUTS=/usr/share/forkos/layouts
 get() { kreadconfig6 --file forkosrc --group Style --key "$1" --default "$2"; }
 set_() { kwriteconfig6 --file forkosrc --group Style --key "$1" "$2"; }
 
-apply_layout() {
-    script="$(cat "$LAYOUTS/common.js" "$LAYOUTS/$1.js")"
+run_script() {
     dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell \
-        org.kde.PlasmaShell.evaluateScript "string:$script" >/dev/null
+        org.kde.PlasmaShell.evaluateScript "string:$1" >/dev/null
+}
+
+apply_tray() {
+    # l'area di notifica appena creata ha bisogno di un attimo per esistere
+    sleep "${1:-0}"
+    run_script "$(cat "$LAYOUTS/tray.js")" || true
+}
+
+apply_layout() {
+    run_script "$(cat "$LAYOUTS/common.js" "$LAYOUTS/$1.js")"
     set_ Mode "$1"
+    ( apply_tray 3 & )
 }
 
 apply_appearance() {
@@ -37,6 +47,7 @@ apply_appearance() {
 
 case "${1:-}" in
     mac|windows) apply_layout "$1" ;;
+    tray) apply_tray "${2:-0}" ;;
     toggle) if [ "$(get Mode mac)" = mac ]; then apply_layout windows; else apply_layout mac; fi ;;
     light|dark) apply_appearance "$1" ;;
     status) echo "Stile: $(get Mode mac) · Aspetto: $(get Appearance light)" ;;

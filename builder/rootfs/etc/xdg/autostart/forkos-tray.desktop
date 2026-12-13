@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ForkOS: area di notifica
+Comment=Nasconde le icone già presenti nel Pannello rapido
+Exec=forkos-style tray 8
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

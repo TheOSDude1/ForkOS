@@ -98,4 +98,8 @@ for (var d = 0; d < forkosDesktops.length; d++) {
 var forkosDesktops = desktops();
 for (var i = 0; i < forkosDesktops.length; i++) {
     forkosDesktops[i].addWidget("org.forkos.widgets", 20, 20, 300, 640);
+    // icone del desktop (es. "Installa ForkOS") a destra, lontano dai widget
+    forkosDesktops[i].currentConfigGroup = ["General"];
+    forkosDesktops[i].writeConfig("alignment", 1);
+    forkosDesktops[i].writeConfig("arrangement", 1);
 }

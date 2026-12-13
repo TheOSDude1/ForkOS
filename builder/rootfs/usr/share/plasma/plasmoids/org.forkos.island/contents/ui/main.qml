@@ -172,6 +172,10 @@ PlasmoidItem {
     Loader {
         id: islandWindow
         source: "IslandWindow.qml"
+        onStatusChanged: {
+            if (status === Loader.Error) console.warn("forkos-island: finestra senza cornice non caricata, uso il popup standard");
+            if (status === Loader.Ready) console.log("forkos-island: finestra senza cornice pronta");
+        }
         onLoaded: {
             item.island = root;
             item.edge = Qt.binding(() => Plasmoid.location);
