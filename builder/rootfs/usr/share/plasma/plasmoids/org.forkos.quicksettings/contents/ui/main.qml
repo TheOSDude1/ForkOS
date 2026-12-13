@@ -100,11 +100,7 @@ PlasmoidItem {
             anchors.centerIn: parent
             spacing: 8
             readonly property int s: Math.min(16, Math.round(btn.height * 0.6))
-            Kirigami.Icon {
-                width: icons.s; height: icons.s
-                source: root.st.wifi && root.st.wifi.name !== "" ? (root.st.wifi.name.indexOf("Cavo") === 0 ? "network-wired-symbolic" : "network-wireless-symbolic")
-                        : "network-wireless-disconnected-symbolic"
-            }
+            // l'icona di rete ora è un menu a sé (org.forkos.barmenu, tipo "network")
             Kirigami.Icon {
                 width: icons.s; height: icons.s
                 source: !root.st.volume ? "audio-volume-medium-symbolic"

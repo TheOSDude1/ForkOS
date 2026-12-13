@@ -15,19 +15,16 @@ function forkosClearPanels() {
     }
 }
 
+// Orologio ForkOS: cliccandolo si apre il calendario nello stile del Centro di controllo.
 function forkosClock(panel) {
-    var clock = panel.addWidget("org.kde.plasma.digitalclock");
-    clock.currentConfigGroup = ["Appearance"];
-    clock.writeConfig("showDate", true);
-    clock.writeConfig("dateDisplayFormat", "BesideTime");
-    clock.writeConfig("dateFormat", "custom");
-    clock.writeConfig("customDateFormat", "ddd d MMM");
-    // dimensione fissa come nel mockup (non segue l'altezza della barra)
-    clock.writeConfig("autoFontAndSize", false);
-    clock.writeConfig("fontFamily", "Inter");
-    clock.writeConfig("fontWeight", 500);
-    clock.writeConfig("fontSize", 10);
-    return clock;
+    return forkosBarMenu(panel, "calendar");
+}
+
+function forkosBarMenu(panel, kind) {
+    var w = panel.addWidget("org.forkos.barmenu");
+    w.currentConfigGroup = ["General"];
+    w.writeConfig("kind", kind);
+    return w;
 }
 
 function forkosTasks(panel) {
@@ -39,8 +36,17 @@ function forkosTasks(panel) {
     return tasks;
 }
 
-// Area di notifica: le icone che il Pannello rapido ForkOS già mostra
-// (rete, volume, batteria, Bluetooth, luminosità) finiscono sotto la freccia.
+// Area di notifica: le icone che ForkOS già mostra nella barra (rete, volume,
+// batteria, Bluetooth, luminosità, dischi, notifiche) finiscono sotto la freccia.
+var forkosTrayHidden = [
+    "org.kde.plasma.networkmanagement",
+    "org.kde.plasma.volume",
+    "org.kde.plasma.battery",
+    "org.kde.plasma.bluetooth",
+    "org.kde.plasma.brightness",
+    "org.kde.plasma.devicenotifier",
+    "org.kde.plasma.notifications"
+];
 function forkosTray(panel) {
     var tray = panel.addWidget("org.kde.plasma.systemtray");
     var trayId = tray.readConfig("SystrayContainmentId");
@@ -48,15 +54,13 @@ function forkosTray(panel) {
         var tc = desktopById(trayId);
         if (tc) {
             tc.currentConfigGroup = ["General"];
-            tc.writeConfig("hiddenItems", [
-                "org.kde.plasma.networkmanagement",
-                "org.kde.plasma.volume",
-                "org.kde.plasma.battery",
-                "org.kde.plasma.bluetooth",
-                "org.kde.plasma.brightness"
-            ]);
+            tc.writeConfig("hiddenItems", forkosTrayHidden);
         }
     }
+    // menu ForkOS: dischi (solo se collegati), notifiche, reti, poi il Centro di controllo
+    forkosBarMenu(panel, "devices");
+    forkosBarMenu(panel, "notifications");
+    forkosBarMenu(panel, "network");
     panel.addWidget("org.forkos.quicksettings");
     return tray;
 }

@@ -69,3 +69,10 @@ wireplumber
 power-profiles-daemon
 bluez
 network-manager
+# Menu della barra: dischi, reti
+udisks2
+eject
+rfkill
+xdg-utils
+# Gestore di password (al posto di KWallet Manager)
+keepassxc

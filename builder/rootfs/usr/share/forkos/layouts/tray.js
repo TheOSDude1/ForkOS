@@ -3,7 +3,8 @@
 // quando l'area di notifica esiste già (al primo avvio non è ancora pronta).
 var forkosHide = ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
                   "org.kde.plasma.battery", "org.kde.plasma.bluetooth",
-                  "org.kde.plasma.brightness"];
+                  "org.kde.plasma.brightness", "org.kde.plasma.devicenotifier",
+                  "org.kde.plasma.notifications"];
 var forkosPanels = panels();
 for (var i = 0; i < forkosPanels.length; i++) {
     var ws = forkosPanels[i].widgets("org.kde.plasma.systemtray");

@@ -125,12 +125,13 @@ PlasmoidItem {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            cellWidth: Math.floor(width / 6)
+            // le celle lasciano libero lo spazio della barra di scorrimento
+            cellWidth: Math.floor((width - gridBar.width - 6) / 6)
             cellHeight: 96
             model: root.shown
             keyNavigationEnabled: true
             boundsBehavior: Flickable.StopAtBounds
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: gridBar }
             Keys.onReturnPressed: if (currentIndex >= 0) root.launch(root.shown[currentIndex].file)
             delegate: MouseArea {
                 id: cell

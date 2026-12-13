@@ -27,8 +27,6 @@ Item {
         radius: card.open ? 26 : 14
         opacity: card.open ? 1 : 0
         color: "#0a0b0e"
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.06)
         clip: true
         Behavior on width { SpringAnimation { spring: card.open ? 2.6 : 4.5; damping: card.open ? 0.26 : 0.5; epsilon: 0.25 } }
         Behavior on height { SpringAnimation { spring: card.open ? 2.6 : 4.5; damping: card.open ? 0.26 : 0.5; epsilon: 0.25 } }

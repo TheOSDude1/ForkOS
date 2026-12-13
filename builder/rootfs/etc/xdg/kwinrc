@@ -1,0 +1,29 @@
+# ForkOS: nessuna azione quando il mouse tocca bordi o angoli dello schermo
+# (resta l'aggancio delle finestre trascinate ai lati).
+[ElectricBorders]
+Bottom=None
+BottomLeft=None
+BottomRight=None
+Left=None
+Right=None
+Top=None
+TopLeft=None
+TopRight=None
+
+[TouchEdges]
+Bottom=None
+Left=None
+Right=None
+Top=None
+
+[Effect-overview]
+BorderActivate=9
+TouchBorderActivate=9
+
+[Effect-windowview]
+BorderActivate=9
+BorderActivateAll=9
+BorderActivateClass=9
+TouchBorderActivate=9
+TouchBorderActivateAll=9
+TouchBorderActivateClass=9

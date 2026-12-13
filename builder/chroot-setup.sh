@@ -105,6 +105,54 @@ find /etc/xdg/autostart /usr/share/autostart -iname '*welcome*' -print -delete 2
 gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 if [ -d /usr/share/wallpapers ]; then ls /usr/share/wallpapers; fi
 
+log "App tolte da ForkOS"
+# Richiesta dell'utente: al loro posto KeePassXC (password), KWrite (testo),
+# VLC (video) e Firefox (PDF). KWallet resta: conserva le password Wi-Fi.
+FORKOS_TOLTE="kwalletmanager remmina remmina-common remmina-plugin-rdp remmina-plugin-vnc remmina-plugin-secret
+ remmina-plugin-kwallet vim vim-gtk3 kmines ksudoku kmahjongg kate haruna khelpcenter okular neochat"
+for pkg in $FORKOS_TOLTE; do
+    status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
+    if [ "$status" = "install ok installed" ]; then
+        apt-get purge -y "$pkg"
+    fi
+done
+# non reinstallarle con gli aggiornamenti
+{
+    echo "# ForkOS: app tolte dall'utente"
+    for pkg in $FORKOS_TOLTE; do
+        printf 'Package: %s\nPin: release *\nPin-Priority: -1\n\n' "$pkg"
+    done
+} > /etc/apt/preferences.d/90-forkos-app-tolte
+# voci rimaste nel menu da pacchetti condivisi (es. vim.desktop di vim-common)
+mkdir -p /usr/local/share/applications
+for d in vim.desktop gvim.desktop org.kde.kate.desktop org.kde.khelpcenter.desktop; do
+    if [ -f "/usr/share/applications/$d" ]; then
+        printf '[Desktop Entry]\nType=Application\nName=%s\nNoDisplay=true\nHidden=true\n' "$d" > "/usr/local/share/applications/$d"
+    fi
+done
+for pkg in $FORKOS_TOLTE; do
+    status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
+    [ "$status" != "install ok installed" ] || echo "::warning::$pkg è ancora installato"
+done
+
+log "Nomi delle app: Konsole -> Terminale, KSystemLog -> SystemLog"
+# copia in /usr/local (ha la precedenza su /usr/share e non viene toccata dagli aggiornamenti)
+forkos_rename_app() {
+    src="/usr/share/applications/$1"
+    if [ ! -f "$src" ]; then echo "::warning::$1 non trovato"; return; fi
+    # cambia solo il nome principale (non quello delle azioni come "Nuova finestra")
+    awk -v n="$2" '
+        /^\[/ { main = ($0 == "[Desktop Entry]") }
+        main && /^(Name|GenericName)(\[[^]]*\])?=/ { next }
+        { print }
+        $0 == "[Desktop Entry]" { print "Name=" n; print "GenericName=" n }
+    ' "$src" > "/usr/local/share/applications/$1"
+    grep -n '^Name=' "/usr/local/share/applications/$1"
+}
+forkos_rename_app org.kde.konsole.desktop Terminale
+forkos_rename_app org.kde.ksystemlog.desktop SystemLog
+update-desktop-database /usr/local/share/applications 2>/dev/null || true
+
 log "Avvio (Plymouth), installer e nomi ForkOS"
 # Immagini del campo password: quelle standard del tema Ubuntu "spinner"
 for f in entry bullet lock capslock keyboard keymap-render; do
@@ -129,12 +177,14 @@ if [ "$ARCH" = arm64 ]; then QML=/usr/lib/aarch64-linux-gnu/qt6/qml; fi
 for m in org/kde/notification org/kde/ksysguard/sensors org/kde/plasma/private/mpris org/kde/plasma/plasma5support org/kde/coreaddons org/kde/notificationmanager QtQuick/Effects; do
     if [ -d "$QML/$m" ]; then echo "QML ok: $m"; else echo "::warning::Modulo QML mancante per Fork Island: $m"; fi
 done
-for w in org.forkos.island org.forkos.logomenu org.forkos.launcher org.forkos.quicksettings org.forkos.widgets; do
+for w in org.forkos.island org.forkos.logomenu org.forkos.launcher org.forkos.quicksettings org.forkos.widgets org.forkos.barmenu; do
     test -f "/usr/share/plasma/plasmoids/$w/contents/ui/main.qml"
 done
 test -x /usr/libexec/forkos/forkos-apps
 test -x /usr/libexec/forkos/forkos-qs
 test -x /usr/libexec/forkos/forkos-meteo
+test -x /usr/libexec/forkos/forkos-bar
+test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)

@@ -1,0 +1,222 @@
+#!/usr/bin/python3
+# ForkOS (GPL-3.0-or-later): dati e comandi per i menu della barra
+# (Reti, Dischi e dispositivi, promemoria nel Calendario).
+# Stampa sempre JSON su una riga. Usa solo nmcli, lsblk, udisksctl, rfkill.
+import configparser
+import json
+import os
+import subprocess
+import sys
+
+
+def run(*args, timeout=12):
+    try:
+        env = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8")   # risposte non tradotte
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, "", str(e)
+
+
+def split_nm(line):
+    """Divide una riga di 'nmcli -t -e yes' (i ':' nei valori sono '\\:')."""
+    out, cur, esc = [], "", False
+    for ch in line:
+        if esc:
+            cur += ch
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    return out
+
+
+def bt_blocked():
+    rc, out, _ = run("rfkill", "list", "bluetooth")
+    if rc != 0 or "Soft blocked" not in out:
+        return None
+    return "Soft blocked: no" not in out
+
+
+def net():
+    rc, out, _ = run("nmcli", "-t", "radio", "wifi")
+    wifi_on = out.strip() == "enabled"
+    devices = []
+    rc, out, _ = run("nmcli", "-t", "-e", "yes", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device")
+    for line in out.splitlines():
+        f = split_nm(line)
+        if len(f) >= 4:
+            devices.append({"device": f[0], "type": f[1], "state": f[2], "connection": f[3]})
+    has_wifi = any(d["type"] == "wifi" for d in devices)
+    eth = [d for d in devices if d["type"] == "ethernet"]
+    ethernet = None
+    if eth:
+        e = eth[0]
+        ethernet = {"connected": e["state"].startswith("connected") or e["state"].startswith("connesso"),
+                    "unavailable": "unavailable" in e["state"] or "non disponibile" in e["state"],
+                    "name": e["connection"]}
+    known = set()
+    rc, out, _ = run("nmcli", "-t", "-e", "yes", "-f", "NAME,TYPE", "connection", "show")
+    for line in out.splitlines():
+        f = split_nm(line)
+        if len(f) >= 2 and f[1] in ("802-11-wireless", "wifi"):
+            known.add(f[0])
+    nets = {}
+    if has_wifi and wifi_on:
+        rc, out, _ = run("nmcli", "-t", "-e", "yes", "-f", "IN-USE,SSID,SIGNAL,SECURITY",
+                         "device", "wifi", "list", "--rescan", "auto")
+        for line in out.splitlines():
+            f = split_nm(line)
+            if len(f) < 4 or not f[1]:
+                continue
+            ssid = f[1]
+            item = {"ssid": ssid, "active": f[0].strip() == "*",
+                    "signal": int(f[2]) if f[2].isdigit() else 0,
+                    "secure": f[3] not in ("", "--"), "known": ssid in known}
+            old = nets.get(ssid)
+            if old is None or item["active"] or (not old["active"] and item["signal"] > old["signal"]):
+                nets[ssid] = item
+    lst = sorted(nets.values(), key=lambda n: (not n["active"], not n["known"], -n["signal"]))[:12]
+    bt = bt_blocked()
+    return {"wifiDevice": has_wifi, "wifiOn": wifi_on, "networks": lst, "ethernet": ethernet,
+            "airplane": (not wifi_on) and (bt is None or bt)}
+
+
+def connect(ssid, password=None):
+    rc, out, _ = run("nmcli", "-t", "-e", "yes", "-f", "NAME,TYPE", "connection", "show")
+    known = [split_nm(l)[0] for l in out.splitlines()
+             if len(split_nm(l)) >= 2 and split_nm(l)[1] in ("802-11-wireless", "wifi")]
+    if ssid in known and not password:
+        rc, out, err = run("nmcli", "connection", "up", "id", ssid, timeout=45)
+    else:
+        args = ["nmcli", "device", "wifi", "connect", ssid]
+        if password:
+            args += ["password", password]
+        rc, out, err = run(*args, timeout=45)
+    if rc == 0:
+        return {"ok": True}
+    need = "Secrets were required" in err or "password" in err.lower() or "segret" in err.lower()
+    return {"ok": False, "needPassword": need, "error": (err or out).strip().splitlines()[-1:] or ["Errore"]}
+
+
+def disconnect(ssid):
+    rc, out, err = run("nmcli", "connection", "down", "id", ssid)
+    return {"ok": rc == 0}
+
+
+def human(n):
+    n = float(n or 0)
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000 or u == "TB":
+            return (f"{n:.1f}".replace(".", ",") if u in ("GB", "TB") else f"{n:.0f}") + " " + u
+        n /= 1000
+
+
+def devices():
+    rc, out, _ = run("lsblk", "-J", "-b", "-o",
+                     "NAME,PATH,LABEL,SIZE,FSAVAIL,FSSIZE,MOUNTPOINTS,RM,HOTPLUG,TYPE,FSTYPE,MODEL,TRAN,PKNAME")
+    try:
+        data = json.loads(out)["blockdevices"]
+    except (ValueError, KeyError):
+        return {"devices": []}
+    res = []
+
+    def walk(dev, parent):
+        removable = dev.get("rm") or dev.get("hotplug") or (parent and (parent.get("rm") or parent.get("hotplug")))
+        typ = dev.get("type")
+        if removable and dev.get("fstype") and typ in ("part", "rom", "disk"):
+            mps = [m for m in (dev.get("mountpoints") or []) if m]
+            name = dev.get("label") or (parent or dev).get("model") or dev.get("name")
+            item = {"path": dev.get("path"), "disk": (parent or dev).get("path"), "name": (name or "").strip(),
+                    "optical": typ == "rom", "mounted": bool(mps), "mountpoint": mps[0] if mps else "",
+                    "size": human(dev.get("fssize") or dev.get("size")), "free": "", "used": 0}
+            if mps and dev.get("fssize"):
+                size, avail = int(dev["fssize"]), int(dev.get("fsavail") or 0)
+                item["free"] = human(avail)
+                item["used"] = round(100 * (size - avail) / size) if size else 0
+            res.append(item)
+        for ch in dev.get("children") or []:
+            walk(ch, dev if typ == "disk" else parent)
+
+    for d in data:
+        walk(d, None)
+    return {"devices": res}
+
+
+def mount(path):
+    rc, out, err = run("udisksctl", "mount", "-b", path, "--no-user-interaction", timeout=30)
+    for d in devices()["devices"]:
+        if d["path"] == path and d["mountpoint"]:
+            return {"ok": True, "mountpoint": d["mountpoint"]}
+    return {"ok": False, "error": err.strip()}
+
+
+def eject(disk):
+    info = [d for d in devices()["devices"] if d["disk"] == disk or d["path"] == disk]
+    for d in info:
+        if d["mounted"]:
+            rc, out, err = run("udisksctl", "unmount", "-b", d["path"], "--no-user-interaction", timeout=30)
+            if rc != 0:
+                return {"ok": False, "error": "Il dispositivo è in uso: chiudi i file aperti e riprova."}
+    if info and info[0]["optical"]:
+        run("eject", disk, timeout=20)
+    else:
+        run("udisksctl", "power-off", "-b", disk, "--no-user-interaction", timeout=20)
+    return {"ok": True}
+
+
+def reminders():
+    path = os.path.expanduser("~/.config/plasma-org.kde.plasma.desktop-appletsrc")
+    cp = configparser.RawConfigParser(strict=False, interpolation=None)
+    cp.optionxform = str
+    try:
+        cp.read(path, encoding="utf-8")
+    except (configparser.Error, OSError):
+        return {"reminders": []}
+    out = []
+    for sec in cp.sections():
+        if sec.endswith("[Configuration][General]") and cp.has_option(sec, "reminders"):
+            try:
+                out += [r for r in json.loads(cp.get(sec, "reminders")) if not r.get("done")]
+            except ValueError:
+                pass
+    return {"reminders": out[:4]}
+
+
+def main(a):
+    cmd = a[0] if a else ""
+    if cmd == "net":
+        r = net()
+    elif cmd == "wifi" and len(a) > 1:
+        run("nmcli", "radio", "wifi", "on" if a[1] == "on" else "off")
+        r = {"ok": True}
+    elif cmd == "airplane" and len(a) > 1:
+        on = a[1] == "on"
+        run("nmcli", "radio", "all", "off" if on else "on")
+        run("rfkill", "block" if on else "unblock", "bluetooth")
+        r = {"ok": True}
+    elif cmd == "connect" and len(a) > 1:
+        r = connect(a[1], a[2] if len(a) > 2 and a[2] else None)
+    elif cmd == "disconnect" and len(a) > 1:
+        r = disconnect(a[1])
+    elif cmd == "devices":
+        r = devices()
+    elif cmd == "mount" and len(a) > 1:
+        r = mount(a[1])
+    elif cmd == "eject" and len(a) > 1:
+        r = eject(a[1])
+    elif cmd == "reminders":
+        r = reminders()
+    else:
+        r = {"error": "uso: forkos-bar net|wifi on/off|airplane on/off|connect SSID [password]|"
+                      "disconnect SSID|devices|mount DEV|eject DISCO|reminders"}
+    print(json.dumps(r, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
