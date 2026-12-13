@@ -1,6 +1,6 @@
 #!/bin/sh
 # ForkOS: raccoglie in un file gli errori utili per le segnalazioni.
-# Uso: forkos-diagnostica   ->   crea ~/forkos-diagnostica.txt
+# Uso: forkos-diagnostica [--apri]   ->   crea ~/forkos-diagnostica.txt (e lo apre)
 out="$HOME/forkos-diagnostica.txt"
 {
     echo "== ForkOS"; cat /etc/forkos-release 2>/dev/null
@@ -10,4 +10,5 @@ out="$HOME/forkos-diagnostica.txt"
     coredumpctl list --no-pager --since today 2>/dev/null | tail -n 30
 } > "$out" 2>&1
 echo "Fatto: $out"
+if [ "${1:-}" = "--apri" ]; then exec xdg-open "$out"; fi
 echo "Aprilo dalla cartella Home (si apre con KWrite) oppure fai una foto delle righe con 'forkos' o 'error'."

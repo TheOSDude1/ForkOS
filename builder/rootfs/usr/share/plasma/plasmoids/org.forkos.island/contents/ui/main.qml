@@ -183,6 +183,8 @@ PlasmoidItem {
         }
     }
     readonly property bool useWindow: islandWindow.status === Loader.Ready
+    // se Plasma prova ad aprire il suo popup (con la cornice), si apre la nostra finestra
+    onExpandedChanged: if (expanded && useWindow) { expanded = false; islandOpen = true; }
     property double lastClosed: 0
     onIslandOpenChanged: if (!islandOpen) lastClosed = Date.now()
     function toggleIsland() {

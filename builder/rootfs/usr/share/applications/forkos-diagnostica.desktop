@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Diagnostica ForkOS
+Comment=Raccoglie gli errori in un file da allegare alle segnalazioni
+Exec=forkos-diagnostica --apri
+Icon=dialog-information
+Terminal=false
+Categories=System;Utility;
+Keywords=errori;log;segnalazione;diagnostica;

@@ -109,7 +109,8 @@ log "App tolte da ForkOS"
 # Richiesta dell'utente: al loro posto KeePassXC (password), KWrite (testo),
 # VLC (video) e Firefox (PDF). KWallet resta: conserva le password Wi-Fi.
 FORKOS_TOLTE="kwalletmanager remmina remmina-common remmina-plugin-rdp remmina-plugin-vnc remmina-plugin-secret
- remmina-plugin-kwallet vim vim-gtk3 kmines ksudoku kmahjongg kate haruna khelpcenter okular neochat"
+ remmina-plugin-kwallet vim vim-gtk3 kmines ksudoku kmahjongg kate haruna khelpcenter okular neochat
+ kcalc kpat"
 for pkg in $FORKOS_TOLTE; do
     status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
     if [ "$status" = "install ok installed" ]; then
@@ -125,7 +126,7 @@ done
 } > /etc/apt/preferences.d/90-forkos-app-tolte
 # voci rimaste nel menu da pacchetti condivisi (es. vim.desktop di vim-common)
 mkdir -p /usr/local/share/applications
-for d in vim.desktop gvim.desktop org.kde.kate.desktop org.kde.khelpcenter.desktop; do
+for d in vim.desktop gvim.desktop org.kde.kate.desktop org.kde.khelpcenter.desktop org.kde.kcalc.desktop org.kde.kpat.desktop; do
     if [ -f "/usr/share/applications/$d" ]; then
         printf '[Desktop Entry]\nType=Application\nName=%s\nNoDisplay=true\nHidden=true\n' "$d" > "/usr/local/share/applications/$d"
     fi
@@ -135,7 +136,7 @@ for pkg in $FORKOS_TOLTE; do
     [ "$status" != "install ok installed" ] || echo "::warning::$pkg è ancora installato"
 done
 
-log "Nomi delle app: Konsole -> Terminale, KSystemLog -> SystemLog"
+log "Nomi delle app: Konsole -> Terminale, KSystemLog -> SystemLog, KCharSelect -> CharSelect, Skanpage -> ScanPage"
 # copia in /usr/local (ha la precedenza su /usr/share e non viene toccata dagli aggiornamenti)
 forkos_rename_app() {
     src="/usr/share/applications/$1"
@@ -151,6 +152,8 @@ forkos_rename_app() {
 }
 forkos_rename_app org.kde.konsole.desktop Terminale
 forkos_rename_app org.kde.ksystemlog.desktop SystemLog
+forkos_rename_app org.kde.kcharselect.desktop CharSelect
+forkos_rename_app org.kde.skanpage.desktop ScanPage
 update-desktop-database /usr/local/share/applications 2>/dev/null || true
 
 log "Avvio (Plymouth), installer e nomi ForkOS"

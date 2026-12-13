@@ -18,7 +18,7 @@ PlasmoidItem {
     property var st: ({})
     property bool panelOpen: false
     property double lastClosed: 0
-    onPanelOpenChanged: { if (!panelOpen) lastClosed = Date.now(); else refresh(); }
+    onPanelOpenChanged: { if (!panelOpen) { lastClosed = Date.now(); page = "main"; } else refresh(); }
 
     readonly property string helper: "/usr/libexec/forkos/forkos-qs"
     Loader { id: runner; source: "Runner.qml" }
@@ -27,6 +27,8 @@ PlasmoidItem {
         function onOutput(cmd, out) {
             if (cmd === root.helper + " status") {
                 try { root.st = JSON.parse(out); } catch (e) { console.warn("ForkOS: stato non valido", e); }
+            } else if (cmd.indexOf(root.barHelper + " ") === 0) {
+                root.handleNet(cmd.substring(root.barHelper.length + 1), out);
             }
         }
     }
@@ -57,6 +59,45 @@ PlasmoidItem {
         pendingKind = kind; pendingValue = Math.round(v);
         if (!levelTimer.running) levelTimer.start();
     }
+    // ---------- pagina Wi-Fi (tenendo premuto la tessera) ----------
+    readonly property string barHelper: "/usr/libexec/forkos/forkos-bar"
+    property string page: "main"
+    property var net: ({})
+    property string netMessage: ""
+    property string busy: ""
+    property string askFor: ""
+    function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+    function bar(args) { run(barHelper + " " + args); }
+    function refreshNet() { bar("net"); }
+    function openWifiPage() { page = "wifi"; netMessage = ""; askFor = ""; refreshNet(); }
+    Timer { interval: 3000; running: root.page === "wifi" && (root.panelOpen || root.expanded); repeat: true; onTriggered: root.refreshNet() }
+    function handleNet(a, out) {
+        var r = null;
+        try { r = JSON.parse(out); } catch (e) {}
+        if (a === "net") { if (r) net = r; return; }
+        if (a.indexOf("connect ") === 0) {
+            busy = "";
+            if (r && r.ok) { netMessage = ""; askFor = ""; }
+            else if (r && r.needPassword) netMessage = "Password errata o mancante.";
+            else netMessage = "Connessione non riuscita.";
+        }
+        refreshNet(); refresh();
+    }
+    function setWifi(on) {
+        var n = JSON.parse(JSON.stringify(net)); n.wifiOn = on; if (!on) n.networks = []; net = n;
+        toggle("wifi", on); later2.restart();
+    }
+    Timer { id: later2; interval: 2500; onTriggered: root.refreshNet() }
+    function setAirplane(on) { var n = JSON.parse(JSON.stringify(net)); n.airplane = on; net = n; bar("airplane " + (on ? "on" : "off")); }
+    function connectTo(n, password) {
+        netMessage = "";
+        if (n.active) { bar("disconnect " + q(n.ssid)); return; }
+        if (n.secure && !n.known && (password === undefined || password === "")) { askFor = n.ssid; return; }
+        busy = n.ssid;
+        bar("connect " + q(n.ssid) + (password ? " " + q(password) : ""));
+    }
+    function openApp(cmd) { panelOpen = false; root.expanded = false; run(cmd); }
+
     function openSettings() { panelOpen = false; root.expanded = false; run("systemsettings"); }
 
     // Non disturbare
@@ -100,7 +141,11 @@ PlasmoidItem {
             anchors.centerIn: parent
             spacing: 8
             readonly property int s: Math.min(16, Math.round(btn.height * 0.6))
-            // l'icona di rete ora è un menu a sé (org.forkos.barmenu, tipo "network")
+            Kirigami.Icon {
+                width: icons.s; height: icons.s
+                source: root.st.wifi && root.st.wifi.name !== "" ? (root.st.wifi.name.indexOf("Cavo") === 0 ? "network-wired-symbolic" : "network-wireless-symbolic")
+                        : "network-wireless-disconnected-symbolic"
+            }
             Kirigami.Icon {
                 width: icons.s; height: icons.s
                 source: !root.st.volume ? "audio-volume-medium-symbolic"

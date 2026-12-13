@@ -13,10 +13,12 @@ Rectangle {
     readonly property color ink2: dark ? "#99a0ad" : "#5d6472"
     readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
     readonly property color panel: dark ? "#20232b" : "#fcfcfe"
+    readonly property color field: dark ? "#16181e" : "#ffffff"
     readonly property var st: ctl ? ctl.st : ({})
+    readonly property bool wifiPage: !!(ctl && ctl.page === "wifi")
 
     implicitWidth: 360
-    implicitHeight: col.implicitHeight + 32
+    implicitHeight: (wifiPage ? wifiCol.implicitHeight : col.implicitHeight) + 32
     width: implicitWidth
     height: implicitHeight
     radius: framed ? 28 : 0
@@ -24,8 +26,26 @@ Rectangle {
     border.width: framed ? 1 : 0
     border.color: dark ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(0.06, 0.08, 0.12, 0.10)
 
+    // pagina delle reti (tenendo premuto il Wi-Fi)
+    ColumnLayout {
+        id: wifiCol
+        visible: qs.wifiPage
+        x: 16; y: 16; width: qs.width - 32
+        spacing: 6
+        opacity: visible ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 160 } }
+        Text {
+            text: "‹ Centro di controllo"
+            font.pixelSize: 12; color: backArea.containsMouse ? qs.accent : qs.ink2
+            Layout.leftMargin: 4
+            MouseArea { id: backArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctl.page = "main" }
+        }
+        NetworkView { th: qs; ctl: qs.ctl; Layout.fillWidth: true }
+    }
+
     ColumnLayout {
         id: col
+        visible: !qs.wifiPage
         anchors.fill: parent
         anchors.margins: 16
         spacing: 10
@@ -39,7 +59,9 @@ Rectangle {
                 title: "Wi‑Fi"
                 on: !!(st.wifi && st.wifi.on)
                 subtitle: !st.wifi ? "" : (st.wifi.name !== "" ? st.wifi.name : (!st.wifi.device ? "Nessuna scheda" : (st.wifi.on ? "Non connesso" : "Disattivo")))
+                more: true
                 onClicked: ctl.toggle("wifi", !on)
+                onHeld: ctl.openWifiPage()
             }
             Tile {
                 th: qs

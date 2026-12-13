@@ -11,7 +11,9 @@ Rectangle {
     property string subtitle
     property bool on: false
     property bool enabledTile: true
+    property bool more: false          // ha una pagina di dettaglio (tieni premuto)
     signal clicked()
+    signal held()
     Layout.fillWidth: true
     implicitHeight: 56
     radius: 22
@@ -36,6 +38,19 @@ Rectangle {
             Text { text: tile.title; font.pixelSize: 13; font.weight: Font.DemiBold; color: tile.on ? "white" : th.ink; elide: Text.ElideRight; Layout.fillWidth: true }
             Text { text: tile.subtitle; font.pixelSize: 11; color: tile.on ? "white" : th.ink; opacity: 0.75; elide: Text.ElideRight; Layout.fillWidth: true; visible: text !== "" }
         }
+        Text {
+            visible: tile.more
+            text: "›"; font.pixelSize: 18
+            color: tile.on ? "white" : th.ink; opacity: 0.6
+            MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: tile.held() }
+        }
     }
-    MouseArea { id: area; anchors.fill: parent; enabled: tile.enabledTile; cursorShape: Qt.PointingHandCursor; onClicked: tile.clicked() }
+    MouseArea {
+        id: area; anchors.fill: parent; enabled: tile.enabledTile; cursorShape: Qt.PointingHandCursor
+        pressAndHoldInterval: 450
+        property bool wasHeld: false
+        onPressed: wasHeld = false
+        onPressAndHold: { wasHeld = true; tile.held(); }
+        onClicked: if (!wasHeld) tile.clicked()
+    }
 }
