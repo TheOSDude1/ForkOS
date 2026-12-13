@@ -382,6 +382,70 @@ doc = svg_doc(groups).replace('viewBox', 'xmlns:xlink="http://www.w3.org/1999/xl
 doc = doc.replace("\n<g ", "\n" + STYLE + "\n<g ", 1)
 PT = ROOT / "plasma" / "desktoptheme" / "ForkOS"
 write(PT / "widgets" / "tasks.svg", doc)
+
+# Contorno dei menu e dei suggerimenti di Plasma (approvato: docs/mockups/forkos-menu-barra.html):
+# angoli arrotondati, vetro (versione "translucent"), bordo sottile, ombra leggera.
+# Tutte le forme restano dentro il proprio pezzo (niente bordi a mezzo pixel).
+FSTYLE = ('<defs><style id="current-color-scheme" type="text/css">'
+          '.ColorScheme-Background{color:#fcfcfe;}.ColorScheme-Text{color:#15171c;}</style></defs>')
+
+
+def menu_frame(R, HM, bg_op, line_op, S, sh_op, layers=8):
+    bg = lambda d: f'<path d="{d}" class="ColorScheme-Background" fill="currentColor" fill-opacity="{bg_op}"/>'
+    ln = lambda d: f'<path d="{d}" class="ColorScheme-Text" fill="currentColor" fill-opacity="{line_op}"/>'
+    p = []
+    p.append(("topleft", R, R, [bg(f"M{R} 0 A{R} {R} 0 0 0 0 {R} L{R} {R} Z"),
+                                ln(f"M{R} 0 A{R} {R} 0 0 0 0 {R} L1 {R} A{R-1} {R-1} 0 0 1 {R} 1 Z")]))
+    p.append(("topright", R, R, [bg(f"M0 0 A{R} {R} 0 0 1 {R} {R} L0 {R} Z"),
+                                 ln(f"M0 0 A{R} {R} 0 0 1 {R} {R} L{R-1} {R} A{R-1} {R-1} 0 0 0 0 1 Z")]))
+    p.append(("bottomleft", R, R, [bg(f"M0 0 A{R} {R} 0 0 0 {R} {R} L{R} 0 Z"),
+                                   ln(f"M0 0 A{R} {R} 0 0 0 {R} {R} L{R} {R-1} A{R-1} {R-1} 0 0 1 1 0 Z")]))
+    p.append(("bottomright", R, R, [bg(f"M{R} 0 A{R} {R} 0 0 1 0 {R} L0 0 Z"),
+                                    ln(f"M{R} 0 A{R} {R} 0 0 1 0 {R} L0 {R-1} A{R-1} {R-1} 0 0 0 {R-1} 0 Z")]))
+    p.append(("top", 1, R, [bg(f"M0 0 H1 V{R} H0 Z"), ln("M0 0 H1 V1 H0 Z")]))
+    p.append(("bottom", 1, R, [bg(f"M0 0 H1 V{R} H0 Z"), ln(f"M0 {R-1} H1 V{R} H0 Z")]))
+    p.append(("left", R, 1, [bg(f"M0 0 H{R} V1 H0 Z"), ln("M0 0 H1 V1 H0 Z")]))
+    p.append(("right", R, 1, [bg(f"M0 0 H{R} V1 H0 Z"), ln(f"M{R-1} 0 H{R} V1 H{R-1} Z")]))
+    p.append(("center", 1, 1, [bg("M0 0 H1 V1 H0 Z")]))
+    for n in ("top", "bottom"):
+        p.append((f"hint-{n}-margin", 1, HM, []))
+    for n in ("left", "right"):
+        p.append((f"hint-{n}-margin", HM, 1, []))
+    # ombra: strati sempre più larghi attorno alla forma arrotondata, solo all'esterno
+    if S:
+        T = S + R
+        a = round(sh_op / layers, 4)
+        corner = []
+        for i in range(1, layers + 1):
+            d = S * i / layers
+            rr = R + d
+            corner.append(f'<path d="M{f(T-rr)} {T} A{f(rr)} {f(rr)} 0 0 1 {T} {f(T-rr)} L{T} {S} '
+                          f'A{R} {R} 0 0 0 {S} {T} Z" fill="#000" fill-opacity="{a}"/>')
+        edge_v = [f'<rect x="0" y="{f(S - S*i/layers)}" width="1" height="{f(S*i/layers)}" fill="#000" fill-opacity="{a}"/>'
+                  for i in range(1, layers + 1)]
+        edge_h = [f'<rect x="{f(S - S*i/layers)}" y="0" width="{f(S*i/layers)}" height="1" fill="#000" fill-opacity="{a}"/>'
+                  for i in range(1, layers + 1)]
+        flip = {"topleft": "", "topright": f"matrix(-1 0 0 1 {T} 0)",
+                "bottomleft": f"matrix(1 0 0 -1 0 {T})", "bottomright": f"matrix(-1 0 0 -1 {T} {T})"}
+        for n, m in flip.items():
+            inner = "".join(corner)
+            p.append((f"shadow-{n}", T, T, [f'<g transform="{m}">{inner}</g>' if m else inner]))
+        p.append(("shadow-top", 1, S, edge_v))
+        p.append(("shadow-bottom", 1, S, [f'<g transform="matrix(1 0 0 -1 0 {S})">{"".join(edge_v)}</g>']))
+        p.append(("shadow-left", S, 1, edge_h))
+        p.append(("shadow-right", S, 1, [f'<g transform="matrix(-1 0 0 1 {S} 0)">{"".join(edge_h)}</g>']))
+        for n in ("top", "bottom"):
+            p.append((f"shadow-hint-{n}-margin", 1, S, []))
+        for n in ("left", "right"):
+            p.append((f"shadow-hint-{n}-margin", S, 1, []))
+    d = svg_doc(p).replace('viewBox', 'xmlns:xlink="http://www.w3.org/1999/xlink" viewBox', 1)
+    return d.replace("\n<g ", "\n" + FSTYLE + "\n<g ", 1)
+
+
+write(PT / "dialogs" / "background.svg", menu_frame(20, 12, 0.97, 0.10, 14, 0.16))
+write(PT / "translucent" / "dialogs" / "background.svg", menu_frame(20, 12, 0.80, 0.10, 14, 0.16))
+write(PT / "widgets" / "tooltip.svg", menu_frame(10, 6, 0.97, 0.10, 6, 0.10, 5))
+write(PT / "translucent" / "widgets" / "tooltip.svg", menu_frame(10, 6, 0.86, 0.10, 6, 0.10, 5))
 write(PT / "metadata.json", """{
     "KPlugin": {
         "Authors": [ { "Name": "TheOSDude1" } ],
