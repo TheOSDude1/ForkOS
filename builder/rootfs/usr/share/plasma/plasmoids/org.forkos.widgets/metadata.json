@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Category": "Date and Time",
+        "Description": "Colonna di widget ForkOS: orologio, meteo, calendario, sistema e promemoria",
+        "FormFactors": [ "desktop" ],
+        "Icon": "view-calendar-symbolic",
+        "Id": "org.forkos.widgets",
+        "License": "GPL-3.0-or-later",
+        "Name": "Widget ForkOS",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

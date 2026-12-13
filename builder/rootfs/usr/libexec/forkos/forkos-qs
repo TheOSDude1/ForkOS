@@ -1,0 +1,84 @@
+#!/bin/sh
+# ForkOS: comandi del pannello rapido.
+#   forkos-qs status            stato di tutto, in JSON
+#   forkos-qs wifi on|off       Wi-Fi
+#   forkos-qs bt on|off         Bluetooth
+#   forkos-qs dark on|off       tema scuro
+#   forkos-qs saver on|off      risparmio energetico
+#   forkos-qs style mac|windows stile del desktop
+#   forkos-qs volume 0-100      volume
+#   forkos-qs brightness 0-100  luminosità dello schermo
+LC_ALL=C; export LC_ALL
+
+b() { if [ "$1" = 1 ]; then echo true; else echo false; fi; }
+esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+disp=/org/kde/ScreenBrightness/display0
+bget() { busctl --user get-property org.kde.ScreenBrightness "$disp" org.kde.ScreenBrightness.Display "$1" 2>/dev/null | awk '{print $2}'; }
+
+status() {
+    # Wi-Fi
+    wifi_on=0; ssid=""; wifi_dev=0
+    if command -v nmcli >/dev/null; then
+        [ "$(nmcli -t -f WIFI general 2>/dev/null)" = enabled ] && wifi_on=1
+        nmcli -t -f TYPE device 2>/dev/null | grep -qx wifi && wifi_dev=1
+        ssid="$(nmcli -t -f ACTIVE,SSID device wifi 2>/dev/null | sed -n 's/^yes://p' | head -n 1)"
+        [ -z "$ssid" ] && ssid="$(nmcli -t -f TYPE,STATE,CONNECTION device 2>/dev/null | awk -F: '$1=="ethernet" && $2=="connected" {print "Cavo: " $3; exit}')"
+    fi
+    # Bluetooth
+    bt_av=0; bt_on=0
+    if command -v bluetoothctl >/dev/null; then
+        out="$(timeout 2 bluetoothctl show 2>/dev/null)"
+        if [ -n "$out" ]; then bt_av=1; printf '%s' "$out" | grep -q 'Powered: yes' && bt_on=1; fi
+    fi
+    # aspetto e stile
+    dark=0; [ "$(kreadconfig6 --file forkosrc --group Style --key Appearance --default light)" = dark ] && dark=1
+    mode="$(kreadconfig6 --file forkosrc --group Style --key Mode --default mac)"
+    # risparmio energetico
+    saver_av=0; saver=0
+    if command -v powerprofilesctl >/dev/null; then
+        p="$(powerprofilesctl get 2>/dev/null)"
+        if [ -n "$p" ]; then saver_av=1; [ "$p" = power-saver ] && saver=1; fi
+    fi
+    # luminosità
+    br_av=0; br=0
+    cur="$(bget Brightness)"; max="$(bget MaxBrightness)"
+    if [ -n "$cur" ] && [ -n "$max" ] && [ "$max" -gt 0 ] 2>/dev/null; then br_av=1; br=$((cur * 100 / max)); fi
+    # volume
+    vol=0; muted=0
+    v="$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)"
+    if [ -n "$v" ]; then
+        vol="$(printf '%s' "$v" | awk '{printf "%d", $2 * 100 + 0.5}')"
+        case "$v" in *MUTED*) muted=1 ;; esac
+    fi
+    # batteria
+    bat_av=0; bat=0; charging=0
+    for d in /sys/class/power_supply/BAT*; do
+        if [ -r "$d/capacity" ]; then
+            bat_av=1; bat="$(cat "$d/capacity")"
+            [ "$(cat "$d/status" 2>/dev/null)" = Charging ] && charging=1
+            break
+        fi
+    done
+    printf '{"wifi":{"device":%s,"on":%s,"name":"%s"},"bt":{"available":%s,"on":%s},"dark":%s,"mode":"%s","saver":{"available":%s,"on":%s},"brightness":{"available":%s,"value":%s},"volume":{"value":%s,"muted":%s},"battery":{"available":%s,"value":%s,"charging":%s}}\n' \
+        "$(b $wifi_dev)" "$(b $wifi_on)" "$(esc "$ssid")" "$(b $bt_av)" "$(b $bt_on)" "$(b $dark)" "$(esc "$mode")" \
+        "$(b $saver_av)" "$(b $saver)" "$(b $br_av)" "$br" "$vol" "$(b $muted)" "$(b $bat_av)" "$bat" "$(b $charging)"
+}
+
+pct() { case "$1" in ''|*[!0-9]*) echo 0 ;; *) if [ "$1" -gt 100 ]; then echo 100; else echo "$1"; fi ;; esac; }
+
+case "${1:-status}" in
+    status) status ;;
+    wifi) nmcli radio wifi "$2" ;;
+    bt) bluetoothctl power "$2" >/dev/null ;;
+    dark) if [ "$2" = on ]; then forkos-style dark; else forkos-style light; fi ;;
+    saver) if [ "$2" = on ]; then powerprofilesctl set power-saver; else powerprofilesctl set balanced; fi ;;
+    style) forkos-style "$2" ;;
+    volume) wpctl set-volume @DEFAULT_AUDIO_SINK@ "$(pct "$2")%"; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 ;;
+    brightness)
+        max="$(bget MaxBrightness)"
+        if [ -n "$max" ]; then
+            busctl --user call org.kde.ScreenBrightness "$disp" org.kde.ScreenBrightness.Display SetBrightness iu "$(( $(pct "$2") * max / 100 ))" 0
+        fi ;;
+    *) echo "uso: forkos-qs status|wifi|bt|dark|saver|style|volume|brightness" >&2; exit 2 ;;
+esac

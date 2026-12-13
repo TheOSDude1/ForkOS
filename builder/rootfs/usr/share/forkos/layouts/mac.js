@@ -9,7 +9,7 @@ bar.floating = false;
 bar.addWidget("org.forkos.logomenu");
 bar.addWidget("org.kde.plasma.appmenu");
 bar.addWidget("org.kde.plasma.panelspacer");
-bar.addWidget("org.kde.plasma.systemtray");
+forkosTray(bar);
 forkosClock(bar);
 bar.addWidget("org.forkos.island");
 

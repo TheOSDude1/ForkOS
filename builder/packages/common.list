@@ -62,3 +62,10 @@ kinfocenter
 kde-cli-tools
 libglib2.0-bin
 qml6-module-org-kde-coreaddons
+# Fase 5 (blocco 2): pannello rapido e widget del desktop
+qml6-module-qtquick-effects
+qml6-module-qtquick-controls
+wireplumber
+power-profiles-daemon
+bluez
+network-manager

@@ -38,3 +38,25 @@ function forkosTasks(panel) {
     tasks.writeConfig("showOnlyCurrentDesktop", false);
     return tasks;
 }
+
+// Area di notifica: le icone che il Pannello rapido ForkOS già mostra
+// (rete, volume, batteria, Bluetooth, luminosità) finiscono sotto la freccia.
+function forkosTray(panel) {
+    var tray = panel.addWidget("org.kde.plasma.systemtray");
+    var trayId = tray.readConfig("SystrayContainmentId");
+    if (trayId) {
+        var tc = desktopById(trayId);
+        if (tc) {
+            tc.currentConfigGroup = ["General"];
+            tc.writeConfig("hiddenItems", [
+                "org.kde.plasma.networkmanagement",
+                "org.kde.plasma.volume",
+                "org.kde.plasma.battery",
+                "org.kde.plasma.bluetooth",
+                "org.kde.plasma.brightness"
+            ]);
+        }
+    }
+    panel.addWidget("org.forkos.quicksettings");
+    return tray;
+}

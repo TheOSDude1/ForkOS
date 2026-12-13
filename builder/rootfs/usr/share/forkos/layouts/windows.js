@@ -14,7 +14,7 @@ start.writeConfig("icon", "forkos-symbolic");
 start.globalShortcut = "Alt+F1";
 forkosTasks(bar);
 bar.addWidget("org.kde.plasma.panelspacer");
-bar.addWidget("org.kde.plasma.systemtray");
+forkosTray(bar);
 forkosClock(bar);
 bar.addWidget("org.forkos.island");
 bar.addWidget("org.kde.plasma.showdesktop");

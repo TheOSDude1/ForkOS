@@ -126,13 +126,15 @@ done
 # Moduli QML usati da Fork Island
 QML=/usr/lib/x86_64-linux-gnu/qt6/qml
 if [ "$ARCH" = arm64 ]; then QML=/usr/lib/aarch64-linux-gnu/qt6/qml; fi
-for m in org/kde/notification org/kde/ksysguard/sensors org/kde/plasma/private/mpris org/kde/plasma/plasma5support org/kde/coreaddons; do
+for m in org/kde/notification org/kde/ksysguard/sensors org/kde/plasma/private/mpris org/kde/plasma/plasma5support org/kde/coreaddons org/kde/notificationmanager QtQuick/Effects; do
     if [ -d "$QML/$m" ]; then echo "QML ok: $m"; else echo "::warning::Modulo QML mancante per Fork Island: $m"; fi
 done
-for w in org.forkos.island org.forkos.logomenu org.forkos.launcher; do
+for w in org.forkos.island org.forkos.logomenu org.forkos.launcher org.forkos.quicksettings org.forkos.widgets; do
     test -f "/usr/share/plasma/plasmoids/$w/contents/ui/main.qml"
 done
 test -x /usr/libexec/forkos/forkos-apps
+test -x /usr/libexec/forkos/forkos-qs
+test -x /usr/libexec/forkos/forkos-meteo
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)

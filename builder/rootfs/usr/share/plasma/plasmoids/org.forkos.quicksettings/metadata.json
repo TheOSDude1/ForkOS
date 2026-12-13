@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "TheOSDude1" } ],
+        "Category": "System Information",
+        "Description": "Pannello rapido ForkOS: Wi-Fi, Bluetooth, tema scuro, volume, luminosità",
+        "FormFactors": [ "panel" ],
+        "Icon": "preferences-system-symbolic",
+        "Id": "org.forkos.quicksettings",
+        "License": "GPL-3.0-or-later",
+        "Name": "Pannello rapido ForkOS",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,67 @@
+#!/usr/bin/python3
+# ForkOS: meteo per i widget del desktop, da Open-Meteo (open-meteo.com, dati
+# aperti, nessun account). Viene inviato solo il nome della città.
+# Uso: forkos-meteo "Roma"   ->   JSON con città, temperatura, condizioni, max/min
+import json, os, sys, time, urllib.parse, urllib.request
+
+city = (sys.argv[1] if len(sys.argv) > 1 else "Roma").strip() or "Roma"
+cache_dir = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "forkos")
+cache = os.path.join(cache_dir, "meteo.json")
+
+CODES = {
+    0: ("Sereno", "weather-clear"), 1: ("Poco nuvoloso", "weather-few-clouds"),
+    2: ("Parz. nuvoloso", "weather-few-clouds"), 3: ("Coperto", "weather-overcast"),
+    45: ("Nebbia", "weather-fog"), 48: ("Nebbia", "weather-fog"),
+    51: ("Pioviggine", "weather-showers-scattered"), 53: ("Pioviggine", "weather-showers-scattered"),
+    55: ("Pioviggine", "weather-showers-scattered"), 56: ("Pioggia gelata", "weather-freezing-rain"),
+    57: ("Pioggia gelata", "weather-freezing-rain"), 61: ("Pioggia debole", "weather-showers-scattered"),
+    63: ("Pioggia", "weather-showers"), 65: ("Pioggia forte", "weather-showers"),
+    66: ("Pioggia gelata", "weather-freezing-rain"), 67: ("Pioggia gelata", "weather-freezing-rain"),
+    71: ("Neve debole", "weather-snow-scattered"), 73: ("Neve", "weather-snow"), 75: ("Neve forte", "weather-snow"),
+    77: ("Nevischio", "weather-snow-scattered"), 80: ("Rovesci", "weather-showers"), 81: ("Rovesci", "weather-showers"),
+    82: ("Rovesci forti", "weather-showers"), 85: ("Neve", "weather-snow"), 86: ("Neve", "weather-snow"),
+    95: ("Temporale", "weather-storm"), 96: ("Temporale", "weather-storm"), 99: ("Temporale", "weather-storm"),
+}
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "ForkOS-meteo/1.0"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
+
+try:
+    with open(cache) as f:
+        old = json.load(f)
+    if old.get("query") == city and time.time() - old.get("time", 0) < 20 * 60:
+        print(json.dumps(old, ensure_ascii=False)); sys.exit(0)
+except Exception:
+    old = None
+
+try:
+    g = get("https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode(
+        {"name": city, "count": 1, "language": "it", "format": "json"}))
+    if not g.get("results"):
+        print(json.dumps({"error": "Città non trovata", "query": city}, ensure_ascii=False)); sys.exit(0)
+    p = g["results"][0]
+    w = get("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+        "latitude": p["latitude"], "longitude": p["longitude"],
+        "current": "temperature_2m,weather_code,is_day",
+        "daily": "temperature_2m_max,temperature_2m_min",
+        "timezone": "auto", "forecast_days": 1}))
+    code = int(w["current"]["weather_code"])
+    text, icon = CODES.get(code, ("—", "weather-none-available"))
+    if not w["current"].get("is_day", 1) and icon in ("weather-clear", "weather-few-clouds"):
+        icon += "-night"
+    out = {"query": city, "city": p.get("name", city), "temp": round(w["current"]["temperature_2m"]),
+           "text": text, "icon": icon,
+           "max": round(w["daily"]["temperature_2m_max"][0]), "min": round(w["daily"]["temperature_2m_min"][0]),
+           "time": time.time()}
+    os.makedirs(cache_dir, exist_ok=True)
+    with open(cache, "w") as f:
+        json.dump(out, f, ensure_ascii=False)
+    print(json.dumps(out, ensure_ascii=False))
+except Exception as e:
+    if old and old.get("query") == city:
+        old["stale"] = True
+        print(json.dumps(old, ensure_ascii=False))
+    else:
+        print(json.dumps({"error": "Meteo non disponibile (connessione?)", "query": city}, ensure_ascii=False))
