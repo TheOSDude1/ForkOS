@@ -63,18 +63,13 @@ function forkosTrayClean(tc, ids) {
     for (var h = 0; h < forkosTrayKeepHidden.length; h++) if (hidden.indexOf(forkosTrayKeepHidden[h]) < 0) hidden.push(forkosTrayKeepHidden[h]);
     tc.writeConfig("hiddenItems", hidden);
     tc.writeConfig("shownItems", list(tc.readConfig("shownItems", [])).filter(function (x) { return ids.indexOf(x) < 0 && forkosTrayKeepHidden.indexOf(x) < 0; }));
-    tc.reloadConfig();
+    if (tc.reloadConfig) tc.reloadConfig();
 }
 
 function forkosTray(panel) {
+    // In Plasma 6 l'area di notifica è essa stessa il contenitore: si configura direttamente.
     var tray = panel.addWidget("org.kde.plasma.systemtray");
-    var trayId = tray.readConfig("SystrayContainmentId");
-    if (trayId) {
-        var tc = desktopById(trayId);
-        if (tc) {
-            forkosTrayClean(tc, forkosTrayHidden);
-        }
-    }
+    forkosTrayClean(tray, forkosTrayHidden);
     // menu ForkOS: dischi (solo se collegati), notifiche, poi il Centro di controllo
     // (Wi-Fi, volume, batteria; tenendo premuto il Wi-Fi si scelgono le reti)
     forkosBarMenu(panel, "devices");

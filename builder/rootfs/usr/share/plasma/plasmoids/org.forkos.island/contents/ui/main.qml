@@ -22,6 +22,8 @@ PlasmoidItem {
     id: root
 
     preferredRepresentation: compactRepresentation
+    // niente popup di Plasma (con la cornice): l'isola ha sempre la sua finestra
+    activationTogglesExpanded: false
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     toolTipMainText: "Fork Island"
     toolTipSubText: root.timerActive ? "Timer: " + root.fmt(root.timerLeft)
@@ -173,8 +175,11 @@ PlasmoidItem {
         id: islandWindow
         source: "IslandWindow.qml"
         onStatusChanged: {
-            if (status === Loader.Error) console.warn("forkos-island: finestra senza cornice non caricata, uso il popup standard");
-            if (status === Loader.Ready) console.log("forkos-island: finestra senza cornice pronta");
+            if (status === Loader.Error && source.toString().indexOf("IslandWindow") >= 0) {
+                console.warn("forkos-island: IslandWindow non caricata, uso IslandPopup");
+                source = "IslandPopup.qml";
+            }
+            if (status === Loader.Ready) console.log("forkos-island: finestra pronta:", source);
         }
         onLoaded: {
             item.island = root;
@@ -184,27 +189,17 @@ PlasmoidItem {
     }
     readonly property bool useWindow: islandWindow.status === Loader.Ready
     // se Plasma prova ad aprire il suo popup (con la cornice), si apre la nostra finestra
-    onExpandedChanged: if (expanded && useWindow) { expanded = false; islandOpen = true; }
+    onExpandedChanged: if (expanded) { expanded = false; if (useWindow) islandOpen = true; }
     property double lastClosed: 0
     onIslandOpenChanged: if (!islandOpen) lastClosed = Date.now()
     function toggleIsland() {
         // il clic sulla pillola chiude l'isola già aperta: non riaprirla subito
         if (useWindow && !islandOpen && Date.now() - lastClosed < 300) return;
         if (useWindow) islandOpen = !islandOpen;
-        else root.expanded = !root.expanded;
+        else console.warn("forkos-island: nessuna finestra disponibile");
     }
     function openIsland() {
         if (useWindow) islandOpen = true;
-        else root.expanded = true;
     }
 
-    fullRepresentation: Item {
-        Layout.preferredWidth: card.fullW
-        Layout.preferredHeight: card.fullH
-        Layout.minimumWidth: card.fullW
-        Layout.minimumHeight: card.fullH
-        Layout.maximumWidth: card.fullW
-        Layout.maximumHeight: card.fullH
-        IslandCard { id: card; island: root; open: true }
-    }
 }

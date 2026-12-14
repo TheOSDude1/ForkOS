@@ -60,9 +60,11 @@ Window {
             if (history.count > 50) history.remove(50);
             expr = Calc.toExpr(v);
             justEvaluated = true;
+            popAnim.restart(); slideUp.restart(); fadeIn.restart();
         } catch (e) {
             error = e.message === "divisione per zero" ? "Impossibile dividere per zero"
                   : e.message === "sintassi" ? "Calcolo non completo" : "Errore: " + e.message;
+            shakeAnim.restart();
         }
     }
     readonly property string bigText: error !== "" ? error
@@ -95,18 +97,37 @@ Window {
         anchors.topMargin: 8
         spacing: 0
 
-        // Base / Scientifica
-        Row {
+        // Base / Scientifica: la pillola chiara scorre sotto la scheda scelta
+        Item {
             Layout.alignment: Qt.AlignHCenter
-            spacing: 6
-            Repeater {
-                model: ["Base", "Scientifica"]
-                Rectangle {
-                    readonly property bool on: (index === 1) === win.scientific
-                    width: tabText.implicitWidth + 24; height: 26; radius: 13
-                    color: on ? win.keyBg : "transparent"
-                    Text { id: tabText; anchors.centerIn: parent; text: modelData; font.pixelSize: 12; font.weight: Font.Medium; color: parent.on ? win.ink : win.ink2 }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.scientific = index === 1 }
+            implicitWidth: tabRow.implicitWidth
+            implicitHeight: 26
+            Rectangle {
+                id: tabPill
+                readonly property Item target: tabRow.children[win.scientific ? 1 : 0]
+                x: target ? target.x : 0
+                width: target ? target.width : 0
+                height: 26; radius: 13
+                color: win.keyBg
+                Behavior on x { SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.3 } }
+                Behavior on width { SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.3 } }
+            }
+            Row {
+                id: tabRow
+                spacing: 6
+                Repeater {
+                    model: ["Base", "Scientifica"]
+                    Item {
+                        readonly property bool on: (index === 1) === win.scientific
+                        width: tabText.implicitWidth + 24; height: 26
+                        Text {
+                            id: tabText; anchors.centerIn: parent; text: modelData
+                            font.pixelSize: 12; font.weight: Font.Medium
+                            color: parent.on ? win.ink : win.ink2
+                            Behavior on color { ColorAnimation { duration: 180 } }
+                        }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.scientific = index === 1 }
+                    }
                 }
             }
         }
@@ -119,8 +140,12 @@ Window {
             spacing: 2
             Item { Layout.fillHeight: true }
             Text {
+                id: small
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
+                transform: Translate { id: smallT }
+                NumberAnimation { id: slideUp; target: smallT; property: "y"; from: 26; to: 0; duration: 320; easing.type: Easing.OutCubic }
+                NumberAnimation { id: fadeIn; target: small; property: "opacity"; from: 0; to: 1; duration: 320 }
                 text: win.lastExpr !== "" ? win.lastExpr : (history.count ? "Cronologia" : " ")
                 font.pixelSize: 15; color: histArea.containsMouse ? win.accent : win.ink2
                 elide: Text.ElideLeft
@@ -128,6 +153,22 @@ Window {
             }
             Text {
                 id: big
+                transformOrigin: Item.Right
+                SequentialAnimation {
+                    id: popAnim
+                    NumberAnimation { target: big; property: "scale"; from: 0.82; to: 1.06; duration: 170; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: big; property: "scale"; to: 1; duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2 }
+                }
+                SequentialAnimation {
+                    id: shakeAnim
+                    loops: 1
+                    NumberAnimation { target: shakeT; property: "x"; to: -10; duration: 50 }
+                    NumberAnimation { target: shakeT; property: "x"; to: 9; duration: 70 }
+                    NumberAnimation { target: shakeT; property: "x"; to: -6; duration: 60 }
+                    NumberAnimation { target: shakeT; property: "x"; to: 3; duration: 50 }
+                    NumberAnimation { target: shakeT; property: "x"; to: 0; duration: 50 }
+                }
+                transform: Translate { id: shakeT }
                 Layout.fillWidth: true
                 Layout.preferredHeight: 70
                 horizontalAlignment: Text.AlignRight
@@ -175,10 +216,8 @@ Window {
                     Layout.preferredHeight: win.scientific ? 54 : 64
                     radius: 22
                     color: kind === "eq" ? win.accent : kind === "op" ? win.opBg : kind === "f" ? win.fnBg : win.keyBg
-                    opacity: keyArea.pressed ? 0.75 : (keyArea.containsMouse ? 0.9 : 1)
-                    scale: keyArea.pressed ? 0.95 : 1
-                    Behavior on scale { SpringAnimation { spring: 5; damping: 0.4; epsilon: 0.005 } }
-                    Behavior on opacity { NumberAnimation { duration: 90 } }
+                    scale: keyArea.pressed ? 0.93 : (keyArea.containsMouse ? 1.02 : 1)
+                    Behavior on scale { SpringAnimation { spring: 5; damping: 0.32; epsilon: 0.004 } }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.horizontalCenter: key.kind === "z" ? undefined : parent.horizontalCenter
@@ -188,7 +227,45 @@ Window {
                         font.pixelSize: key.kind === "f" ? 19 : (key.kind === "op" ? 24 : 22)
                         color: key.kind === "eq" ? "white" : key.kind === "op" ? win.opInk : win.ink
                     }
-                    MouseArea { id: keyArea; anchors.fill: parent; hoverEnabled: true; onClicked: win.press(modelData[1]) }
+                    // comparsa a cascata (cambio Base/Scientifica)
+                    opacity: 0
+                    transform: Translate { id: keyT; y: 14 }
+                    Component.onCompleted: appear.start()
+                    ParallelAnimation {
+                        id: appear
+                        SequentialAnimation {
+                            PauseAnimation { duration: index * 14 }
+                            ParallelAnimation {
+                                NumberAnimation { target: key; property: "opacity"; to: 1; duration: 220 }
+                                NumberAnimation { target: keyT; property: "y"; to: 0; duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+                            }
+                        }
+                    }
+                    // onda che parte dal punto premuto
+                    Item {
+                        anchors.fill: parent
+                        clip: true
+                        Rectangle {
+                            id: ripple
+                            width: 0; height: width; radius: width / 2
+                            color: key.kind === "eq" ? "white" : win.accent
+                            opacity: 0
+                            ParallelAnimation {
+                                id: rippleAnim
+                                NumberAnimation { target: ripple; property: "width"; from: 10; to: key.width * 2.4; duration: 420; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: ripple; property: "opacity"; from: 0.28; to: 0; duration: 480; easing.type: Easing.OutQuad }
+                            }
+                            x: rippleX - width / 2
+                            y: rippleY - width / 2
+                            property real rippleX: 0
+                            property real rippleY: 0
+                        }
+                    }
+                    MouseArea {
+                        id: keyArea; anchors.fill: parent; hoverEnabled: true
+                        onPressed: (m) => { ripple.rippleX = m.x; ripple.rippleY = m.y; rippleAnim.restart(); }
+                        onClicked: win.press(modelData[1])
+                    }
                 }
             }
         }

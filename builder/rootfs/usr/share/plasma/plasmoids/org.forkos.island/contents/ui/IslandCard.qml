@@ -31,8 +31,8 @@ Item {
         color: "#0a0b0e"
         antialiasing: true
         // apertura: molla morbida con rimbalzo; chiusura: rapida, senza rimbalzo
-        Behavior on width { SpringAnimation { spring: card.open ? 3.2 : 6; damping: card.open ? 0.22 : 0.6; epsilon: 0.25 } }
-        Behavior on height { SpringAnimation { spring: card.open ? 2.8 : 6; damping: card.open ? 0.24 : 0.6; epsilon: 0.25 } }
+        Behavior on width { SpringAnimation { spring: card.open ? 3.0 : 6; damping: card.open ? 0.17 : 0.6; epsilon: 0.25 } }
+        Behavior on height { SpringAnimation { spring: card.open ? 2.6 : 6; damping: card.open ? 0.19 : 0.6; epsilon: 0.25 } }
         Behavior on radius { NumberAnimation { duration: card.open ? 260 : 200; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: card.open ? 60 : 220; easing.type: card.open ? Easing.Linear : Easing.InCubic } }
 

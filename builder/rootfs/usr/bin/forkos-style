@@ -35,6 +35,7 @@ apply_appearance() {
         light) scheme=ForkOSLight; deco=ForkOS;      icons=WhiteSur ;;
         dark)  scheme=ForkOSDark;  deco=ForkOS-Dark; icons=WhiteSur-dark ;;
     esac
+    set_ Appearance "$1"      # subito: il Centro di controllo legge da qui
     plasma-apply-colorscheme "$scheme" >/dev/null 2>&1 || true
     for changeicons in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
         if [ -x "$changeicons" ]; then "$changeicons" "$icons" >/dev/null 2>&1 || true; break; fi
@@ -42,7 +43,6 @@ apply_appearance() {
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$deco"
     dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure || true
-    set_ Appearance "$1"
 }
 
 case "${1:-}" in

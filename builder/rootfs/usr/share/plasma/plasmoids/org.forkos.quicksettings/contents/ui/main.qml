@@ -26,7 +26,15 @@ PlasmoidItem {
         target: runner.item
         function onOutput(cmd, out) {
             if (cmd === root.helper + " status") {
-                try { root.st = JSON.parse(out); } catch (e) { console.warn("ForkOS: stato non valido", e); }
+                try {
+                    var n = JSON.parse(out);
+                    // finché il cambio richiesto non è applicato, la tessera resta come l'hai messa
+                    for (var k in root.pending) {
+                        if (Date.now() > root.pending[k].until || root.valueOf(n, k) === root.pending[k].value) delete root.pending[k];
+                        else root.setValue(n, k, root.pending[k].value);
+                    }
+                    root.st = n;
+                } catch (e) { console.warn("ForkOS: stato non valido", e); }
             } else if (cmd.indexOf(root.barHelper + " ") === 0) {
                 root.handleNet(cmd.substring(root.barHelper.length + 1), out);
             }
@@ -37,11 +45,14 @@ PlasmoidItem {
     Timer { interval: (root.panelOpen || root.expanded) ? 2500 : 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh() }
     Timer { id: later; interval: 1200; onTriggered: root.refresh() }
 
+    property var pending: ({})
+    function valueOf(s, what) { return what === "dark" ? !!s.dark : !!(s[what] && s[what].on); }
+    function setValue(s, what, v) { if (what === "dark") s.dark = v; else if (s[what]) s[what].on = v; }
     function toggle(what, on) {
         // aggiorna subito la tessera, poi chiede lo stato vero
         var s = JSON.parse(JSON.stringify(st));
-        if (what === "dark") s.dark = on;
-        else if (s[what]) s[what].on = on;
+        setValue(s, what, on);
+        pending[what] = { value: on, until: Date.now() + 10000 };
         st = s;
         run(helper + " " + what + " " + (on ? "on" : "off"));
         later.restart();

@@ -20,15 +20,11 @@ function forkosTrayClean(tc, ids) {
     for (var h = 0; h < forkosTrayKeepHidden.length; h++) if (hidden.indexOf(forkosTrayKeepHidden[h]) < 0) hidden.push(forkosTrayKeepHidden[h]);
     tc.writeConfig("hiddenItems", hidden);
     tc.writeConfig("shownItems", list(tc.readConfig("shownItems", [])).filter(function (x) { return ids.indexOf(x) < 0 && forkosTrayKeepHidden.indexOf(x) < 0; }));
-    tc.reloadConfig();
+    if (tc.reloadConfig) tc.reloadConfig();
 }
 
 var forkosPanels = panels();
 for (var i = 0; i < forkosPanels.length; i++) {
     var ws = forkosPanels[i].widgets("org.kde.plasma.systemtray");
-    for (var j = 0; j < ws.length; j++) {
-        var trayId = ws[j].readConfig("SystrayContainmentId");
-        var tc = trayId ? desktopById(trayId) : null;
-        if (tc) forkosTrayClean(tc, forkosTrayHidden);
-    }
+    for (var j = 0; j < ws.length; j++) forkosTrayClean(ws[j], forkosTrayHidden);
 }

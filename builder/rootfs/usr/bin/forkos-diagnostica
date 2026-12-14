@@ -5,7 +5,12 @@ out="$HOME/forkos-diagnostica.txt"
 {
     echo "== ForkOS"; cat /etc/forkos-release 2>/dev/null
     echo; echo "== Errori di Plasma e dei widget ForkOS (questa sessione)"
-    journalctl --user -b --no-pager 2>/dev/null | grep -iE 'forkos|qml|plasmashell.*(error|warn)|file:///' | tail -n 150
+    # solo i messaggi di Plasma, KWin e dei widget ForkOS (non quelli di Dolphin & co.)
+    journalctl --user -b --no-pager -o cat _COMM=plasmashell _COMM=kwin_wayland _COMM=ksmserver-logout-greeter 2>/dev/null \
+        | grep -iE 'qml|forkos-|file:///|error|warn' | grep -v 'kf.kio' | tail -n 120
+    echo; echo "== Configurazione della barra (area di notifica)"
+    grep -A12 'plugin=org.kde.plasma.systemtray' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null | head -n 40
+    grep -E '^(extraItems|knownItems|hiddenItems)=' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null
     echo; echo "== Programmi chiusi per errore (questo avvio)"
     coredumpctl list --no-pager --since today 2>/dev/null | tail -n 30
 } > "$out" 2>&1
