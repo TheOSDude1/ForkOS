@@ -1,13 +1,14 @@
-# ForkOS: bordi dello schermo del tutto spenti: nessuna azione su bordi e angoli,
-# niente aggancio/massimizzazione trascinando le finestre ai lati, nessuna
-# "resistenza" del puntatore sul bordo.
+# ForkOS: nessuna azione su bordi e angoli dello schermo e nessun "quadratino"
+# luminoso quando il puntatore li tocca (effetto screenedge spento).
+# Restano: trascinare una finestra in alto per massimizzarla e ai lati per
+# affiancarla.
 [Windows]
 ElectricBorders=0
-ElectricBorderDelay=0
-ElectricBorderCooldown=0
-ElectricBorderPushbackPixels=0
-ElectricBorderMaximize=false
-ElectricBorderTiling=false
+ElectricBorderMaximize=true
+ElectricBorderTiling=true
+
+[Plugins]
+screenedgeEnabled=false
 
 [ElectricBorders]
 Bottom=None
