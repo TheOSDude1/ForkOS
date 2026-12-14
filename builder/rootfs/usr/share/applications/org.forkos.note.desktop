@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Note
+GenericName=Note
+Comment=Appunti, idee e liste di controllo
+Exec=forkos-note
+Icon=accessories-text-editor
+Terminal=false
+Categories=Qt;Utility;TextEditor;
+Keywords=note;appunti;idee;liste;notes;
+StartupWMClass=org.forkos.note

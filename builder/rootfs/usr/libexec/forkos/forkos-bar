@@ -171,21 +171,17 @@ def eject(disk):
 
 
 def reminders():
-    path = os.path.expanduser("~/.config/plasma-org.kde.plasma.desktop-appletsrc")
-    cp = configparser.RawConfigParser(strict=False, interpolation=None)
-    cp.optionxform = str
+    """Promemoria da fare (gli stessi dell'app Promemoria), i più vicini prima."""
+    path = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "forkos", "promemoria.json")
     try:
-        cp.read(path, encoding="utf-8")
-    except (configparser.Error, OSError):
+        with open(path, encoding="utf-8") as f:
+            items = json.load(f).get("items", [])
+    except (OSError, ValueError, AttributeError):
         return {"reminders": []}
-    out = []
-    for sec in cp.sections():
-        if sec.endswith("[Configuration][General]") and cp.has_option(sec, "reminders"):
-            try:
-                out += [r for r in json.loads(cp.get(sec, "reminders")) if not r.get("done")]
-            except ValueError:
-                pass
-    return {"reminders": out[:4]}
+    out = [it for it in items if isinstance(it, dict) and not it.get("done")]
+    out.sort(key=lambda it: ((it.get("due") or "9"), (it.get("time") or "99")))
+    return {"reminders": [{"text": it.get("text", ""), "done": False, "due": it.get("due", ""), "time": it.get("time", "")}
+                          for it in out[:4]]}
 
 
 def main(a):

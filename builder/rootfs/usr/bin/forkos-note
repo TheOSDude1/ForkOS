@@ -1,0 +1,247 @@
+#!/usr/bin/python3
+# Note ForkOS (GPL-3.0-or-later): interfaccia QML + salvataggio e formattazione.
+# I dati stanno in ~/.local/share/forkos/note.json (solo sul computer).
+import datetime
+import json
+import os
+import sys
+import tempfile
+import uuid
+
+from PySide6.QtCore import QObject, QUrl, Slot
+from PySide6.QtGui import (QFont, QGuiApplication, QIcon, QTextBlockFormat, QTextCharFormat,
+                           QTextCursor, QTextFormat, QTextListFormat)
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickTextDocument
+
+DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "forkos")
+DATA = os.path.join(DATA_DIR, "note.json")
+PURGE_DAYS = 30                       # "Eliminate di recente" si svuota da sola dopo 30 giorni
+
+UNCHECKED, CHECKED = "☐", "☑"
+SIZE = {"title": 22, "heading": 16, "body": None}     # punti tipografici
+
+
+def empty():
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    return {"version": 1, "folders": [{"id": "personale", "name": "Personale"}],
+            "notes": [{"id": uuid.uuid4().hex[:12], "folder": "personale", "deleted": "",
+                       "modified": now, "title": "Benvenuto in Note",
+                       "preview": "Scrivi qui le tue idee.", "text": "",
+                       "html": "<p style='font-size:22pt; font-weight:700'>Benvenuto in Note</p>"
+                               "<p>Scrivi qui le tue idee. Usa i pulsanti in alto per <b>grassetto</b>, "
+                               "<i>corsivo</i>, titoli, elenchi e liste di controllo.</p>"
+                               "<p>☐ Prova una lista di controllo</p>"}]}
+
+
+class Store(QObject):
+    # ------------------------------------------------------------ file
+    @Slot(result=str)
+    def load(self):
+        try:
+            with open(DATA, encoding="utf-8") as f:
+                d = json.load(f)
+            if not isinstance(d.get("notes"), list):
+                raise ValueError
+        except (OSError, ValueError, AttributeError):
+            d = empty()
+        # via le note eliminate da più di 30 giorni
+        limit = (datetime.datetime.now() - datetime.timedelta(days=PURGE_DAYS)).isoformat()
+        d["notes"] = [n for n in d["notes"] if not n.get("deleted") or n["deleted"] > limit]
+        d.setdefault("folders", [])
+        return json.dumps(d, ensure_ascii=False)
+
+    @Slot(str)
+    def save(self, s):
+        d = json.loads(s)
+        os.makedirs(DATA_DIR, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=DATA_DIR, prefix=".note.")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.replace(tmp, DATA)
+
+    @Slot(result=str)
+    def newId(self):
+        return uuid.uuid4().hex[:12]
+
+    @Slot(result=str)
+    def now(self):
+        return datetime.datetime.now().isoformat(timespec="seconds")
+
+    # ------------------------------------------------------------ formattazione
+    def _cursor(self, qd, a, b):
+        doc = qd.textDocument()
+        c = QTextCursor(doc)
+        c.setPosition(max(0, min(a, b)))
+        c.setPosition(min(doc.characterCount() - 1, max(a, b)), QTextCursor.KeepAnchor)
+        return doc, c
+
+    def _blocks(self, doc, a, b):
+        blk = doc.findBlock(min(a, b))
+        end = doc.findBlock(max(a, b))
+        out = []
+        while blk.isValid():
+            out.append(blk)
+            if blk == end:
+                break
+            blk = blk.next()
+        return out
+
+    @Slot(QQuickTextDocument, int, int, str, result=bool)
+    def fmt(self, qd, a, b, op):
+        """op: bold | italic | title | heading | body | bullet | check. Restituisce True se ha cambiato qualcosa."""
+        doc, c = self._cursor(qd, a, b)
+        if op in ("bold", "italic", "underline", "strike"):
+            if not c.hasSelection():
+                c.select(QTextCursor.WordUnderCursor)
+                if not c.hasSelection():
+                    return False
+            # stato attuale: quello del primo carattere della selezione
+            probe = QTextCursor(doc)
+            probe.setPosition(c.selectionStart() + 1)
+            cur = probe.charFormat()
+            f = QTextCharFormat()
+            if op == "bold":
+                f.setFontWeight(QFont.Normal if cur.fontWeight() >= QFont.DemiBold else QFont.Bold)
+            elif op == "italic":
+                f.setFontItalic(not cur.fontItalic())
+            elif op == "underline":
+                f.setFontUnderline(not cur.fontUnderline())
+            else:
+                f.setFontStrikeOut(not cur.fontStrikeOut())
+            c.mergeCharFormat(f)
+            return True
+        blocks = self._blocks(doc, a, b)
+        c.beginEditBlock()
+        if op in SIZE:
+            for blk in blocks:
+                bc = QTextCursor(blk)
+                bc.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
+                f = QTextCharFormat()
+                if SIZE[op]:
+                    f.setFontPointSize(SIZE[op])
+                    f.setFontWeight(QFont.Bold if op == "title" else QFont.DemiBold)
+                    bc.mergeCharFormat(f)
+                else:
+                    # testo normale: via dimensione e grassetto del titolo
+                    it = blk.begin()
+                    while not it.atEnd():
+                        frag = it.fragment()
+                        cf = frag.charFormat()
+                        cf.clearProperty(QTextFormat.FontPointSize)
+                        cf.clearProperty(QTextFormat.FontPixelSize)
+                        cf.clearProperty(QTextFormat.FontWeight)
+                        fc = QTextCursor(doc)
+                        fc.setPosition(frag.position())
+                        fc.setPosition(frag.position() + frag.length(), QTextCursor.KeepAnchor)
+                        fc.setCharFormat(cf)
+                        it += 1
+                bf = QTextBlockFormat()
+                bf.setHeadingLevel(1 if op == "title" else 2 if op == "heading" else 0)
+                bc.mergeBlockFormat(bf)
+        elif op == "bullet":
+            lst = blocks[0].textList()
+            if lst and lst.format().style() == QTextListFormat.ListDisc:
+                for blk in blocks:
+                    if blk.textList():
+                        blk.textList().remove(blk)
+                    bc = QTextCursor(blk)
+                    bf = bc.blockFormat()
+                    bf.setIndent(0)
+                    bc.setBlockFormat(bf)
+            else:
+                lf = QTextListFormat()
+                lf.setStyle(QTextListFormat.ListDisc)
+                lf.setIndent(1)
+                c.createList(lf)
+        elif op == "check":
+            all_checks = all(blk.text()[:1] in (UNCHECKED, CHECKED) for blk in blocks)
+            for blk in blocks:
+                bc = QTextCursor(blk)
+                if all_checks:
+                    bc.movePosition(QTextCursor.Right, QTextCursor.KeepAnchor, min(2, blk.length() - 1))
+                    bc.removeSelectedText()
+                    self._strike(doc, blk, False)
+                elif blk.text()[:1] not in (UNCHECKED, CHECKED):
+                    bc.insertText(UNCHECKED + " ")
+        c.endEditBlock()
+        return True
+
+    def _strike(self, doc, blk, on):
+        bc = QTextCursor(doc)
+        bc.setPosition(blk.position() + (2 if blk.text()[:1] in (UNCHECKED, CHECKED) else 0))
+        bc.setPosition(blk.position() + blk.length() - 1, QTextCursor.KeepAnchor)
+        f = QTextCharFormat()
+        f.setFontStrikeOut(on)
+        f.setForeground(QGuiApplication.palette().placeholderText() if on else QGuiApplication.palette().text())
+        bc.mergeCharFormat(f)
+
+    @Slot(QQuickTextDocument, int, result=bool)
+    def toggleCheck(self, qd, pos):
+        """Clic sul quadratino di una riga di lista di controllo: spunta / togli spunta."""
+        doc = qd.textDocument()
+        blk = doc.findBlock(pos)
+        if not blk.isValid() or blk.text()[:1] not in (UNCHECKED, CHECKED) or pos - blk.position() > 1:
+            return False
+        on = blk.text()[0] == UNCHECKED
+        c = QTextCursor(doc)
+        c.beginEditBlock()
+        c.setPosition(blk.position())
+        c.setPosition(blk.position() + 1, QTextCursor.KeepAnchor)
+        fmt = c.charFormat()
+        c.insertText(CHECKED if on else UNCHECKED, fmt)
+        self._strike(doc, blk, on)
+        c.endEditBlock()
+        return True
+
+    @Slot(QQuickTextDocument, int, result=int)
+    def continueList(self, qd, pos):
+        """Invio su una riga di lista di controllo: la riga nuova ha già il quadratino
+        (su una riga vuota, invece, la lista finisce). Restituisce dove mettere il
+        cursore, oppure -1 se la riga non è di una lista di controllo."""
+        doc = qd.textDocument()
+        blk = doc.findBlock(pos)
+        t = blk.text()
+        if t[:1] not in (UNCHECKED, CHECKED):
+            return -1
+        c = QTextCursor(doc)
+        c.beginEditBlock()
+        if t.strip() in (UNCHECKED, CHECKED):
+            c.setPosition(blk.position())
+            c.setPosition(blk.position() + blk.length() - 1, QTextCursor.KeepAnchor)
+            c.removeSelectedText()
+            self._strike(doc, blk, False)
+        else:
+            c.setPosition(pos)
+            c.insertBlock()
+            plain = QTextCharFormat()
+            plain.setFontStrikeOut(False)
+            plain.setForeground(QGuiApplication.palette().text())
+            c.insertText(UNCHECKED + " ", plain)
+        c.endEditBlock()
+        return c.position()
+
+    @Slot(QQuickTextDocument, result=str)
+    def plain(self, qd):
+        return qd.textDocument().toPlainText()
+
+
+def main(hook=None):
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("Note")
+    app.setOrganizationName("ForkOS")
+    app.setDesktopFileName("org.forkos.note")
+    app.setWindowIcon(QIcon.fromTheme("accessories-text-editor"))
+    store = Store()
+    eng = QQmlApplicationEngine()
+    eng.rootContext().setContextProperty("store", store)
+    eng.load(QUrl.fromLocalFile(os.environ.get("FORKOS_QML", "/usr/share/forkos/note/Main.qml")))
+    if not eng.rootObjects():
+        sys.exit(1)
+    if hook:
+        hook(app, eng)
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

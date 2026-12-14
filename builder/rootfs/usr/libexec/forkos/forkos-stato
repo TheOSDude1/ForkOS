@@ -1,0 +1,413 @@
+#!/usr/bin/python3
+# Pannello "Stato" di ForkOS (GPL-3.0-or-later): app in background (icone
+# StatusNotifierItem), disposizione degli schermi e KDE Connect.
+# Ogni comando stampa una riga JSON.
+#
+#   daemon                      tiene registrato l'"host" delle icone di stato
+#                               (senza, molte app non mostrano l'icona e si chiudono)
+#   apps                        elenco delle app in background
+#   activate SERV PATH          apre l'app (clic)
+#   menu SERV MENUPATH          voci del suo menu (tasto destro)
+#   event SERV MENUPATH ID      sceglie una voce del menu
+#   screens                     schermi collegati e modalità attuale
+#   screenmode MODO             single | mirror | extend | external
+#   arrange NOME:X:Y ...        posizione degli schermi (coordinate logiche)
+#   phones                      telefoni associati in KDE Connect
+#   phone ID ring|clip|share|sms|app
+import json
+import os
+import subprocess
+import sys
+
+try:
+    import dbus
+except Exception:                      # senza python3-dbus restano solo gli schermi
+    dbus = None
+
+WATCHER = "org.kde.StatusNotifierWatcher"
+SNI = "org.kde.StatusNotifierItem"
+MENU = "com.canonical.dbusmenu"
+PROPS = "org.freedesktop.DBus.Properties"
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "forkos", "stato")
+
+
+def out(obj):
+    print(json.dumps(obj, ensure_ascii=False))
+
+
+def bus():
+    return dbus.SessionBus()
+
+
+def split_service(entry):
+    # "org.foo.App/StatusNotifierItem" oppure ":1.42/org/ayatana/NotificationItem/x"
+    i = entry.find("/")
+    if i < 0:
+        return entry, "/StatusNotifierItem"
+    return entry[:i], entry[i:]
+
+
+def pixmap_png(key, pixmaps):
+    """Salva l'icona (ARGB32 in ordine di rete) come PNG e ne restituisce il percorso."""
+    try:
+        best = max(pixmaps, key=lambda p: int(p[0]) * int(p[1]))
+        w, h, data = int(best[0]), int(best[1]), bytes(bytearray(best[2]))
+        if w <= 0 or h <= 0 or len(data) < w * h * 4:
+            return ""
+        from PySide6.QtGui import QImage
+        # ARGB big-endian -> BGRA in memoria (formato ARGB32 di Qt su x86/ARM little-endian)
+        conv = bytearray(len(data))
+        conv[0::4], conv[1::4], conv[2::4], conv[3::4] = data[3::4], data[2::4], data[1::4], data[0::4]
+        img = QImage(bytes(conv), w, h, w * 4, QImage.Format_ARGB32)
+        os.makedirs(CACHE, exist_ok=True)
+        safe = "".join(c if c.isalnum() else "_" for c in key)[:80]
+        path = os.path.join(CACHE, safe + ".png")
+        img.save(path)
+        return path
+    except Exception:
+        return ""
+
+
+def theme_icon(name, theme_path):
+    if not name:
+        return ""
+    if name.startswith("/"):
+        return name if os.path.exists(name) else ""
+    if theme_path:
+        for root, _dirs, files in os.walk(theme_path):
+            for ext in (".svg", ".png"):
+                if name + ext in files:
+                    return os.path.join(root, name + ext)
+    return name
+
+
+def apps():
+    if dbus is None:
+        return {"apps": [], "error": "python3-dbus mancante"}
+    b = bus()
+    try:
+        w = b.get_object(WATCHER, "/StatusNotifierWatcher")
+        entries = w.Get(WATCHER, "RegisteredStatusNotifierItems", dbus_interface=PROPS)
+    except Exception:
+        return {"apps": []}
+    res = []
+    for e in entries:
+        serv, path = split_service(str(e))
+        try:
+            o = b.get_object(serv, path)
+            p = o.GetAll(SNI, dbus_interface=PROPS, timeout=2)
+        except Exception:
+            continue
+        status = str(p.get("Status", "Active"))
+        title = str(p.get("Title", "") or p.get("Id", ""))
+        tooltip = p.get("ToolTip")
+        if not title and tooltip:
+            try:
+                title = str(tooltip[2])
+            except Exception:
+                pass
+        icon = theme_icon(str(p.get("IconName", "")), str(p.get("IconThemePath", "")))
+        if not icon and p.get("IconPixmap"):
+            icon = pixmap_png(serv + path, p.get("IconPixmap"))
+        res.append({
+            "service": serv, "path": path,
+            "id": str(p.get("Id", "")),
+            "title": title or "App",
+            "icon": icon or "application-x-executable",
+            "menu": str(p.get("Menu", "")) if p.get("Menu") else "",
+            "itemIsMenu": bool(p.get("ItemIsMenu", False)),
+            "attention": status == "NeedsAttention",
+            "passive": status == "Passive",
+        })
+    return {"apps": res}
+
+
+def activate(serv, path):
+    o = bus().get_object(serv, path)
+    try:
+        o.Activate(dbus.Int32(0), dbus.Int32(0), dbus_interface=SNI, timeout=3)
+        return {"ok": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def clean_label(s):
+    # "_File" -> "File" (il trattino basso indica la scorciatoia), "__" -> "_"
+    return s.replace("__", "\x00").replace("_", "").replace("\x00", "_")
+
+
+def walk(node):
+    ident, props, children = node
+    items = []
+    for ch in children:
+        cid, cp, cc = ch
+        if not bool(cp.get("visible", True)):
+            continue
+        t = str(cp.get("type", "standard"))
+        if t == "separator":
+            items.append({"sep": True})
+            continue
+        entry = {
+            "id": int(cid),
+            "label": clean_label(str(cp.get("label", ""))),
+            "enabled": bool(cp.get("enabled", True)),
+            "icon": str(cp.get("icon-name", "")),
+            "toggle": str(cp.get("toggle-type", "")),
+            "checked": int(cp.get("toggle-state", 0)) == 1,
+        }
+        if str(cp.get("children-display", "")) == "submenu" or len(cc):
+            entry["children"] = walk(ch)
+        items.append(entry)
+    # niente separatori all'inizio, alla fine o doppi
+    clean = []
+    for it in items:
+        if it.get("sep") and (not clean or clean[-1].get("sep")):
+            continue
+        clean.append(it)
+    while clean and clean[-1].get("sep"):
+        clean.pop()
+    return clean
+
+
+def menu(serv, mpath):
+    o = bus().get_object(serv, mpath)
+    try:
+        o.AboutToShow(dbus.Int32(0), dbus_interface=MENU, timeout=2)
+    except Exception:
+        pass
+    _rev, layout = o.GetLayout(dbus.Int32(0), dbus.Int32(-1), dbus.Array([], signature="s"),
+                               dbus_interface=MENU, timeout=3)
+    return {"items": walk(layout)}
+
+
+def event(serv, mpath, ident):
+    o = bus().get_object(serv, mpath)
+    o.Event(dbus.Int32(int(ident)), "clicked", dbus.Int32(0, variant_level=1), dbus.UInt32(0),
+            dbus_interface=MENU, timeout=3)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- schermi
+def kscreen():
+    r = subprocess.run(["kscreen-doctor", "-j"], capture_output=True, text=True, timeout=10)
+    return json.loads(r.stdout)
+
+
+def is_internal(o):
+    n = o.get("name", "")
+    return n.startswith(("eDP", "LVDS", "DSI")) or o.get("type") in (7, "Panel")
+
+
+def logical(o):
+    size = o.get("size") or {}
+    w, h = int(size.get("width", 0)), int(size.get("height", 0))
+    if not w:
+        mode = next((m for m in o.get("modes", []) if m.get("id") == o.get("currentModeId")), None)
+        if mode:
+            w, h = int(mode["size"]["width"]), int(mode["size"]["height"])
+    if int(o.get("rotation", 1)) in (2, 8):
+        w, h = h, w
+    sc = float(o.get("scale", 1) or 1)
+    return round(w / sc), round(h / sc)
+
+
+def screens():
+    try:
+        cfg = kscreen()
+    except Exception:
+        return {"outputs": [], "mode": ""}
+    outs = [o for o in cfg.get("outputs", []) if o.get("connected")]
+    # il "principale" è lo schermo interno; senza (es. VM) il primo
+    outs.sort(key=lambda o: (not is_internal(o), int(o.get("priority", 99) or 99), int(o.get("id", 0))))
+    res = []
+    for i, o in enumerate(outs):
+        w, h = logical(o)
+        res.append({
+            "name": o.get("name", ""),
+            "label": ("Questo schermo" if i == 0 else "Schermo esterno") if len(outs) <= 2 else o.get("name", ""),
+            "enabled": bool(o.get("enabled")),
+            "x": int((o.get("pos") or {}).get("x", 0)), "y": int((o.get("pos") or {}).get("y", 0)),
+            "w": w, "h": h,
+            "mirror": int(o.get("replicationSource", 0) or 0) != 0,
+        })
+    mode = ""
+    if len(res) >= 2:
+        on = [o for o in res if o["enabled"]]
+        if len(on) == 1:
+            mode = "single" if on[0] is res[0] else "external"
+        elif any(o["mirror"] for o in res) or all(o["x"] == res[0]["x"] and o["y"] == res[0]["y"] for o in on):
+            mode = "mirror"
+        else:
+            mode = "extend"
+    return {"outputs": res, "mode": mode}
+
+
+def doctor(args):
+    r = subprocess.run(["kscreen-doctor"] + args, capture_output=True, text=True, timeout=20)
+    return {"ok": r.returncode == 0, "error": (r.stderr or "").strip()[-200:]}
+
+
+def screenmode(mode):
+    s = screens()["outputs"]
+    if len(s) < 2:
+        return {"ok": False, "error": "Un solo schermo collegato"}
+    main, others = s[0], s[1:]
+    a = []
+    if mode == "single":
+        a.append(f"output.{main['name']}.enable")
+        for o in others:
+            a += [f"output.{o['name']}.mirror.none", f"output.{o['name']}.disable"]
+    elif mode == "external":
+        for o in others:
+            a += [f"output.{o['name']}.enable", f"output.{o['name']}.mirror.none", f"output.{o['name']}.position.0,0"]
+        a += [f"output.{main['name']}.disable", f"output.{others[0]['name']}.priority.1"]
+    elif mode == "mirror":
+        a.append(f"output.{main['name']}.enable")
+        for o in others:
+            a += [f"output.{o['name']}.enable", f"output.{o['name']}.mirror.{main['name']}"]
+    else:                                   # extend: gli esterni a destra, in fila
+        x = main["w"]
+        a += [f"output.{main['name']}.enable", f"output.{main['name']}.position.0,0"]
+        for o in others:
+            a += [f"output.{o['name']}.enable", f"output.{o['name']}.mirror.none", f"output.{o['name']}.position.{x},0"]
+            x += o["w"]
+    return doctor(a)
+
+
+def arrange(specs):
+    a = []
+    pts = []
+    for sp in specs:
+        name, x, y = sp.rsplit(":", 2)
+        pts.append((name, int(float(x)), int(float(y))))
+    # Plasma vuole lo schermo più in alto a sinistra in 0,0
+    mx = min(p[1] for p in pts)
+    my = min(p[2] for p in pts)
+    for name, x, y in pts:
+        a.append(f"output.{name}.position.{x - mx},{y - my}")
+    return doctor(a)
+
+
+# ---------------------------------------------------------------- KDE Connect
+KDC = "org.kde.kdeconnect"
+
+
+def kprop(o, iface, name, default=None):
+    try:
+        return o.Get(iface, name, dbus_interface=PROPS, timeout=2)
+    except Exception:
+        return default
+
+
+def phones():
+    if dbus is None:
+        return {"phones": []}
+    b = bus()
+    try:
+        d = b.get_object(KDC, "/modules/kdeconnect")
+        ids = d.devices(False, True, dbus_interface=KDC + ".daemon", timeout=3)
+    except Exception:
+        return {"phones": [], "running": False}
+    res = []
+    for i in ids:
+        i = str(i)
+        base = "/modules/kdeconnect/devices/" + i
+        try:
+            dev = b.get_object(KDC, base)
+        except Exception:
+            continue
+        entry = {
+            "id": i,
+            "name": str(kprop(dev, KDC + ".device", "name", "Telefono")),
+            "type": str(kprop(dev, KDC + ".device", "type", "phone")),
+            "reachable": bool(kprop(dev, KDC + ".device", "isReachable", False)),
+            "battery": -1, "charging": False,
+        }
+        if entry["reachable"]:
+            try:
+                bat = b.get_object(KDC, base + "/battery")
+                entry["battery"] = int(kprop(bat, KDC + ".device.battery", "charge", -1))
+                entry["charging"] = bool(kprop(bat, KDC + ".device.battery", "isCharging", False))
+            except Exception:
+                pass
+        res.append(entry)
+    return {"phones": res, "running": True}
+
+
+def phone(ident, action):
+    base = "/modules/kdeconnect/devices/" + ident
+    if action == "sms":
+        subprocess.Popen(["kdeconnect-sms", "--device", ident], start_new_session=True)
+        return {"ok": True}
+    if action == "app":
+        subprocess.Popen(["kdeconnect-app"], start_new_session=True)
+        return {"ok": True}
+    b = bus()
+    if action == "ring":
+        b.get_object(KDC, base + "/findmyphone").ring(dbus_interface=KDC + ".device.findmyphone", timeout=3)
+    elif action == "clip":
+        b.get_object(KDC, base + "/clipboard").sendClipboard(dbus_interface=KDC + ".device.clipboard", timeout=3)
+    elif action == "share":
+        r = subprocess.run(["kdialog", "--title", "Invia al telefono", "--getopenfilename", os.path.expanduser("~")],
+                           capture_output=True, text=True)
+        f = r.stdout.strip()
+        if r.returncode != 0 or not f:
+            return {"ok": False, "cancelled": True}
+        b.get_object(KDC, base + "/share").shareUrl("file://" + f, dbus_interface=KDC + ".device.share", timeout=5)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- host
+def daemon():
+    from dbus.mainloop.glib import DBusGMainLoop
+    from gi.repository import GLib
+    DBusGMainLoop(set_as_default=True)
+    b = dbus.SessionBus()
+    name = "org.kde.StatusNotifierHost-forkos-%d" % os.getpid()
+    import dbus.service
+    keep = dbus.service.BusName(name, b)  # noqa: F841  (il nome resta nostro finché il processo vive)
+
+    def register(*_a):
+        try:
+            b.get_object(WATCHER, "/StatusNotifierWatcher").RegisterStatusNotifierHost(
+                name, dbus_interface=WATCHER, timeout=5)
+        except Exception:
+            pass
+        return False
+
+    # se il watcher (kded) riparte, ci si registra di nuovo
+    b.watch_name_owner(WATCHER, lambda owner: owner and GLib.timeout_add(500, register))
+    GLib.MainLoop().run()
+
+
+def main(a):
+    cmd = a[0] if a else ""
+    try:
+        if cmd == "daemon":
+            daemon()
+        elif cmd == "apps":
+            out(apps())
+        elif cmd == "activate":
+            out(activate(a[1], a[2]))
+        elif cmd == "menu":
+            out(menu(a[1], a[2]))
+        elif cmd == "event":
+            out(event(a[1], a[2], a[3]))
+        elif cmd == "screens":
+            out(screens())
+        elif cmd == "screenmode":
+            out(screenmode(a[1]))
+        elif cmd == "arrange":
+            out(arrange(a[1:]))
+        elif cmd == "phones":
+            out(phones())
+        elif cmd == "phone":
+            out(phone(a[1], a[2]))
+        else:
+            out({"error": "uso: daemon|apps|activate|menu|event|screens|screenmode|arrange|phones|phone"})
+    except Exception as e:
+        out({"ok": False, "error": str(e)})
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

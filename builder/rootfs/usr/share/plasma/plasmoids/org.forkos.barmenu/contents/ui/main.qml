@@ -6,6 +6,8 @@
  *   network       icona di rete + Wi-Fi, reti, Ethernet, modalità aereo
  *   devices       icona dei dischi (solo se ce ne sono) + espelli / apri
  *   notifications campanella + elenco notifiche e Non disturbare
+ *                 (e le notifiche a comparsa ForkOS, vedi Popups.qml)
+ *   stato         freccetta + app in background, Schermi e KDE Connect
  * I comandi passano da /usr/libexec/forkos/forkos-bar; i moduli di Plasma più
  * delicati sono caricati con Loader, così il widget resta sempre visibile.
  */
@@ -22,7 +24,8 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
     toolTipMainText: kind === "calendar" ? Qt.formatDate(now, "dddd d MMMM yyyy")
-                   : kind === "network" ? "Reti" : kind === "devices" ? "Dischi e dispositivi" : "Notifiche"
+                   : kind === "network" ? "Reti" : kind === "devices" ? "Dischi e dispositivi"
+                   : kind === "stato" ? "Stato" : "Notifiche"
     toolTipSubText: kind === "network" ? netSummary
                   : kind === "notifications" ? (notifCount > 0 ? notifCount + " notifiche" : "Nessuna notifica nuova") : ""
 
@@ -45,8 +48,79 @@ PlasmoidItem {
     property string devMessage: ""
     property string busy: ""            // SSID o disco su cui si sta lavorando
 
+    // ---------- stato (app in background, schermi, KDE Connect) ----------
+    readonly property string statoHelper: "/usr/libexec/forkos/forkos-stato"
+    function stato(args) { run(statoHelper + " " + args); }
+    property var apps: []
+    property var screens: ({ outputs: [], mode: "" })
+    property var phones: []
+    property string statoPage: "main"
+    property string statoMessage: ""
+    property var menuApp: null
+    property var menuStack: []          // pila dei sottomenu aperti
+    readonly property var menuItems: menuStack.length ? menuStack[menuStack.length - 1] : []
+    property bool menuLoading: false
+    function refreshStato(all) { stato("apps"); stato("phones"); if (all) stato("screens"); }
+    function activateApp(a) { closePanel(); stato("activate " + q(a.service) + " " + q(a.path)); }
+    function openAppMenu(a) {
+        menuApp = a; menuStack = []; statoPage = "menu";
+        if (a.menu === "") return;
+        menuLoading = true;
+        stato("menu " + q(a.service) + " " + q(a.menu));
+    }
+    function menuBack() {
+        if (menuStack.length > 1) { var m = menuStack.slice(); m.pop(); menuStack = m; return; }
+        statoPage = "main";
+    }
+    function menuPick(it) {
+        if (it.children) { var m = menuStack.slice(); m.push(it.children); menuStack = m; return; }
+        stato("event " + q(menuApp.service) + " " + q(menuApp.menu) + " " + it.id);
+        closePanel();
+    }
+    function openScreens() { statoPage = "screens"; stato("screens"); }
+    function setScreenMode(m) {
+        var s = JSON.parse(JSON.stringify(screens)); s.mode = m; screens = s;      // subito acceso, poi conferma
+        stato("screenmode " + m);
+    }
+    // uno schermo lasciato nello schema: si attacca al bordo più vicino dell'altro
+    function dropScreen(outs, i, x, y) {
+        var me = outs[i], best = null, bd = 1e12;
+        for (var j = 0; j < outs.length; j++) {
+            if (j === i) continue;
+            var o = outs[j];
+            var cands = [[o.x - me.w, y], [o.x + o.w, y], [x, o.y - me.h], [x, o.y + o.h]];
+            for (var k = 0; k < cands.length; k++) {
+                var c = cands[k];
+                // lungo il bordo resta dov'è, ma senza staccarsi dall'altro schermo
+                if (k < 2) c[1] = Math.max(o.y - me.h + 40, Math.min(o.y + o.h - 40, c[1]));
+                else c[0] = Math.max(o.x - me.w + 40, Math.min(o.x + o.w - 40, c[0]));
+                var d = Math.pow(c[0] - x, 2) + Math.pow(c[1] - y, 2);
+                if (d < bd) { bd = d; best = c; }
+            }
+        }
+        if (!best) return;
+        // vicino all'allineamento in alto/a sinistra: si allinea
+        var ref = outs[i === 0 ? 1 : 0];
+        if (Math.abs(best[1] - ref.y) < 120) best[1] = ref.y;
+        if (Math.abs(best[0] - ref.x) < 120) best[0] = ref.x;
+        var s = JSON.parse(JSON.stringify(screens)), args = [];
+        for (var n = 0; n < s.outputs.length; n++) {
+            var oo = s.outputs[n];
+            if (oo.name === me.name) { oo.x = Math.round(best[0]); oo.y = Math.round(best[1]); }
+            if (oo.enabled) args.push(q(oo.name + ":" + oo.x + ":" + oo.y));
+        }
+        screens = s;
+        stato("arrange " + args.join(" "));
+    }
+    function phoneAction(id, action) {
+        statoMessage = "";
+        if (action === "app" || action === "sms" || action === "share") closePanel();
+        stato("phone " + q(id) + " " + action);
+    }
+
     function handle(cmd, out) {
         var r = parse(out);
+        if (cmd.indexOf(statoHelper) === 0) { handleStato(cmd.substring(statoHelper.length + 1), r); return; }
         var a = cmd.substring(helper.length + 1);
         if (a === "net") { if (r) net = r; }
         else if (a === "devices") { if (r) devs = r.devices || []; }
@@ -67,6 +141,23 @@ PlasmoidItem {
             busy = "";
             devMessage = r && r.ok ? "Ora puoi scollegare il dispositivo." : (r && r.error ? r.error : "Espulsione non riuscita.");
             refreshDevs();
+        }
+    }
+
+    function handleStato(a, r) {
+        if (a === "apps") { if (r) apps = r.apps || []; }
+        else if (a === "screens") { if (r) screens = r; }
+        else if (a === "phones") { if (r) phones = r.phones || []; }
+        else if (a.indexOf("menu ") === 0) { menuLoading = false; menuStack = r && r.items ? [r.items] : []; }
+        else if (a.indexOf("screenmode ") === 0 || a.indexOf("arrange ") === 0) {
+            statoMessage = r && r.ok ? "" : "Impossibile cambiare gli schermi.";
+            stato("screens");
+        } else if (a.indexOf("phone ") === 0) {
+            if (r && !r.ok && !r.cancelled) statoMessage = "Il telefono non risponde.";
+            else if (a.endsWith(" ring")) statoMessage = "Il telefono sta squillando.";
+            else if (a.endsWith(" clip")) statoMessage = "Appunti inviati al telefono.";
+        } else if (a.indexOf("activate ") === 0 && r && !r.ok) {
+            statoMessage = "L'app non risponde.";
         }
     }
 
@@ -109,6 +200,12 @@ PlasmoidItem {
 
     // ---------- notifiche ----------
     Loader { id: notif; source: root.kind === "notifications" ? "Notif.qml" : "" }
+    Loader {
+        id: popups
+        source: root.kind === "notifications" ? "Popups.qml" : ""
+        onLoaded: item.containment = Qt.binding(() => Plasmoid.containment)
+        onStatusChanged: if (status === Loader.Error) console.warn("forkos-barmenu: notifiche a comparsa non caricate")
+    }
     readonly property var notifItem: notif.item
     readonly property var notifModel: notif.item ? notif.item.model : null
     readonly property int notifCount: notif.item ? notif.item.count : 0
@@ -122,16 +219,17 @@ PlasmoidItem {
     // aggiornamenti: veloci a menu aperto, lenti a menu chiuso
     Timer {
         interval: root.panelOpen ? 3000 : (root.kind === "devices" ? 4000 : 20000)
-        running: root.kind === "network" || root.kind === "devices"
+        running: root.kind === "network" || root.kind === "devices" || (root.kind === "stato" && root.panelOpen)
         repeat: true; triggeredOnStart: true
-        onTriggered: root.kind === "network" ? root.refreshNet() : root.refreshDevs()
+        onTriggered: root.kind === "network" ? root.refreshNet() : root.kind === "stato" ? root.refreshStato() : root.refreshDevs()
     }
 
     // ---------- apertura del menu ----------
     property bool panelOpen: false
     property double lastClosed: 0
     onPanelOpenChanged: {
-        if (!panelOpen) { lastClosed = Date.now(); askFor = ""; netMessage = ""; devMessage = ""; return; }
+        if (!panelOpen) { lastClosed = Date.now(); askFor = ""; netMessage = ""; devMessage = ""; statoMessage = ""; statoPage = "main"; return; }
+        if (kind === "stato") refreshStato(true);
         if (kind === "network") refreshNet();
         else if (kind === "devices") refreshDevs();
         else if (kind === "calendar") bar("reminders");
@@ -202,8 +300,25 @@ PlasmoidItem {
                     color: Kirigami.Theme.textColor; opacity: 0.8
                 }
             }
+            // stato: una freccetta che si gira quando il pannello è aperto
+            Canvas {
+                id: chevron
+                visible: root.kind === "stato"
+                anchors.centerIn: parent
+                width: 12; height: 12
+                rotation: root.panelOpen ? 180 : 0
+                Behavior on rotation { SpringAnimation { spring: 4; damping: 0.35 } }
+                property color ink: Kirigami.Theme.textColor
+                onInkChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d");
+                    c.reset();
+                    c.strokeStyle = ink; c.lineWidth = 1.8; c.lineCap = "round"; c.lineJoin = "round";
+                    c.beginPath(); c.moveTo(2, 4.5); c.lineTo(6, 8.5); c.lineTo(10, 4.5); c.stroke();
+                }
+            }
             Kirigami.Icon {
-                visible: root.kind !== "calendar"
+                visible: root.kind !== "calendar" && root.kind !== "stato"
                 anchors.centerIn: parent
                 width: content.s; height: content.s
                 source: root.kind === "network" ? root.netIcon

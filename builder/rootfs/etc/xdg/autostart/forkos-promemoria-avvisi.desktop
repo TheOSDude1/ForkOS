@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ForkOS: avvisi dei Promemoria
+Comment=Avvisa all'ora giusta dei promemoria con data e ora
+Exec=/usr/bin/forkos-promemoria avvisi
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

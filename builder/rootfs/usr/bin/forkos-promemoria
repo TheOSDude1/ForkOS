@@ -1,0 +1,197 @@
+#!/usr/bin/python3
+# Promemoria ForkOS (GPL-3.0-or-later).
+# Senza argomenti apre l'app. I dati stanno in ~/.local/share/forkos/promemoria.json
+# e sono gli stessi del widget sul desktop e del calendario nella barra.
+#
+#   forkos-promemoria                 apre l'app
+#   forkos-promemoria json            stampa i dati
+#   forkos-promemoria add TESTO       nuovo promemoria nella lista principale
+#   forkos-promemoria toggle ID       completato / da fare
+#   forkos-promemoria remove ID       elimina
+#   forkos-promemoria avvisi          resta in esecuzione e avvisa all'ora giusta
+import datetime
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "forkos")
+DATA = os.path.join(DATA_DIR, "promemoria.json")
+DEFAULT_TIME = "09:00"          # promemoria con solo la data: avviso alle 9
+
+
+def empty():
+    return {"version": 1,
+            "lists": [{"id": "principale", "name": "Promemoria", "color": "#2563EB"}],
+            "items": []}
+
+
+def load():
+    try:
+        with open(DATA, encoding="utf-8") as f:
+            d = json.load(f)
+        if not isinstance(d, dict) or not isinstance(d.get("items"), list):
+            return empty()
+        if not d.get("lists"):
+            d["lists"] = empty()["lists"]
+        return d
+    except (OSError, ValueError):
+        return empty()
+
+
+def save(d):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=DATA_DIR, prefix=".promemoria.")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, DATA)
+
+
+def new_item(text, list_id="principale"):
+    return {"id": uuid.uuid4().hex[:12], "list": list_id, "text": text, "note": "",
+            "due": "", "time": "", "flagged": False, "done": False, "doneAt": "",
+            "created": datetime.datetime.now().isoformat(timespec="seconds"), "notified": False}
+
+
+def due_at(it):
+    if not it.get("due"):
+        return None
+    try:
+        return datetime.datetime.fromisoformat(it["due"] + "T" + (it.get("time") or DEFAULT_TIME))
+    except ValueError:
+        return None
+
+
+def cli(a):
+    cmd = a[0]
+    d = load()
+    if cmd == "json":
+        print(json.dumps(d, ensure_ascii=False))
+        return
+    if cmd == "add" and len(a) > 1 and a[1].strip():
+        lid = d["lists"][0]["id"] if d["lists"] else "principale"
+        d["items"].append(new_item(a[1].strip(), lid))
+    elif cmd == "toggle" and len(a) > 1:
+        for it in d["items"]:
+            if it.get("id") == a[1]:
+                it["done"] = not it.get("done")
+                it["doneAt"] = datetime.datetime.now().isoformat(timespec="seconds") if it["done"] else ""
+    elif cmd == "remove" and len(a) > 1:
+        d["items"] = [it for it in d["items"] if it.get("id") != a[1]]
+    else:
+        print(json.dumps({"ok": False, "error": "uso: json|add TESTO|toggle ID|remove ID|avvisi"}))
+        return
+    save(d)
+    print(json.dumps({"ok": True}))
+
+
+def avvisi():
+    """Ogni 30 secondi: avvisa dei promemoria arrivati all'ora (una volta sola)."""
+    while True:
+        try:
+            d = load()
+            now = datetime.datetime.now()
+            changed = False
+            for it in d["items"]:
+                if it.get("done") or it.get("notified"):
+                    continue
+                when = due_at(it)
+                if when is None or when > now:
+                    continue
+                body = ("Oggi alle " + it["time"]) if it.get("time") and when.date() == now.date() else \
+                       ("Scaduto il " + when.strftime("%d/%m") if when.date() < now.date() else "Oggi")
+                subprocess.run(["notify-send", "--app-name=Promemoria", "--icon=view-calendar-tasks",
+                                "--hint=string:desktop-entry:org.forkos.promemoria",
+                                it.get("text") or "Promemoria", body], timeout=10)
+                it["notified"] = True
+                changed = True
+            if changed:
+                # si salva solo se nel frattempo il file non è cambiato in altro modo
+                cur = load()
+                ids = {it["id"] for it in d["items"] if it.get("notified")}
+                for it in cur["items"]:
+                    if it.get("id") in ids:
+                        it["notified"] = True
+                save(cur)
+        except Exception as e:      # mai fermarsi per un errore
+            print("forkos-promemoria:", e, file=sys.stderr)
+        time.sleep(30)
+
+
+# ------------------------------------------------------------------ app
+def app(hook=None):
+    from PySide6.QtCore import QObject, QUrl, Signal, Slot, QFileSystemWatcher, QTimer
+    from PySide6.QtGui import QGuiApplication, QIcon
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    class Store(QObject):
+        changedOutside = Signal(str)
+
+        def __init__(self):
+            super().__init__()
+            self._last = ""
+            self.w = QFileSystemWatcher(self)
+            os.makedirs(DATA_DIR, exist_ok=True)
+            self.w.addPath(DATA_DIR)
+            if os.path.exists(DATA):
+                self.w.addPath(DATA)
+            self.w.fileChanged.connect(self._poke)
+            self.w.directoryChanged.connect(self._poke)
+            self.t = QTimer(self)
+            self.t.setSingleShot(True)
+            self.t.setInterval(250)
+            self.t.timeout.connect(self._check)
+
+        def _poke(self, *_a):
+            self.t.start()
+
+        def _check(self):
+            if os.path.exists(DATA) and DATA not in self.w.files():
+                self.w.addPath(DATA)
+            cur = json.dumps(load(), ensure_ascii=False, sort_keys=True)
+            if cur != self._last:
+                self._last = cur
+                self.changedOutside.emit(cur)
+
+        @Slot(result=str)
+        def load(self):
+            d = load()
+            self._last = json.dumps(d, ensure_ascii=False, sort_keys=True)
+            return json.dumps(d, ensure_ascii=False)
+
+        @Slot(str)
+        def save(self, s):
+            d = json.loads(s)
+            self._last = json.dumps(d, ensure_ascii=False, sort_keys=True)
+            save(d)
+
+        @Slot(result=str)
+        def newId(self):
+            return uuid.uuid4().hex[:12]
+
+    qa = QGuiApplication(sys.argv)
+    qa.setApplicationName("Promemoria")
+    qa.setOrganizationName("ForkOS")
+    qa.setDesktopFileName("org.forkos.promemoria")
+    qa.setWindowIcon(QIcon.fromTheme("view-calendar-tasks"))
+    store = Store()
+    eng = QQmlApplicationEngine()
+    eng.rootContext().setContextProperty("store", store)
+    eng.load(QUrl.fromLocalFile(os.environ.get("FORKOS_QML", "/usr/share/forkos/promemoria/Main.qml")))
+    if not eng.rootObjects():
+        sys.exit(1)
+    if hook:
+        hook(qa, eng)
+    sys.exit(qa.exec())
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "avvisi":
+        avvisi()
+    elif len(sys.argv) > 1 and sys.argv[1] in ("json", "add", "toggle", "remove"):
+        cli(sys.argv[1:])
+    else:
+        app()

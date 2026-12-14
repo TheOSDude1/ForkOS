@@ -56,6 +56,22 @@ p.sub{margin:0 28px 16px;color:var(--ink2);font-size:14px;max-width:980px;line-h
 .toast .h i{width:20px;height:20px;border-radius:6px;background:#dbe6ff;display:grid;place-items:center;font-style:normal;font-size:11px}
 .toast b{display:block}.toast p{margin:2px 0 8px;color:var(--ink2);font-size:12px}
 .toast .btns{display:flex;gap:6px}.toast .btns span{flex:1;text-align:center;padding:7px;border-radius:12px;background:var(--chip);font-size:12px}
+.sec2{font-weight:600;font-size:13px;margin:14px 4px 8px;display:flex;justify-content:space-between}.sec2 span{font-weight:400;color:var(--ink2);font-size:12px}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mode{border-radius:18px;background:var(--chip);padding:10px 4px 8px;text-align:center;font-size:11px}
+.mode.on{background:var(--accent);color:#fff}
+.mode svg{display:block;margin:0 auto 5px}
+.dev{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;background:var(--chip)}
+.dev .ic{width:32px;height:32px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.dev small{display:block;color:var(--ink2);font-size:11px}
+.acts{display:flex;gap:6px;margin-top:8px}.acts span{flex:1;text-align:center;padding:8px 4px;border-radius:14px;background:var(--chip);font-size:11px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;background:var(--chip);font-size:13px}
+.row small{display:block;color:var(--ink2);font-size:11px}.row .ri{width:32px;height:32px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.row .chev{margin-left:auto;color:var(--ink2);font-size:18px}
+.back{color:var(--accent);font-size:13px;margin:2px 4px 10px}
+.arr{position:relative;height:110px;border-radius:18px;background:#eef1f6;margin-top:12px}
+.mon{position:absolute;border-radius:6px;border:2px solid #9aa3b2;background:#fff;display:grid;place-items:center;font-size:11px;color:var(--ink2)}
+.mon.main{border-color:var(--accent);color:var(--accent)}
 .legend{margin:12px 28px 0;font-size:14px;color:#3d4350;max-width:1040px;line-height:1.55}
 ul{margin:6px 0 0 0;padding-left:20px}
 </style>
@@ -124,20 +140,39 @@ ul{margin:6px 0 0 0;padding-left:20px}
 </div>
 
 <h2>3 · Pannello “Stato” (al posto della freccetta) e notifiche a comparsa</h2>
-<p class="sub">La freccetta diventa un'icona ForkOS che apre un pannello come il Centro di controllo, con le <b>app in esecuzione in background</b> (quelle che di solito stanno nell'area di notifica: Discover, KeePassXC, Steam, Discord…): clic = apri l'app, tasto destro = il suo menu. Anche le <b>notifiche a comparsa</b> diventano ForkOS (card arrotondata in alto a destra, con i pulsanti dell'app), così l'area di notifica di KDE non serve più e sparisce dalla barra.</p>
-<div class="scene">
- <div class="bar"><b>ForkOS</b><span>File</span><span>Modifica</span><span class="sp"></span><span class="act">◔</span><span>🔔</span><span>📶 🔊</span><span>lun 14 dic 18:20</span><span>●</span></div>
- <div class="p" style="right:150px">
-  <div class="ttl">In background</div>
+<p class="sub">La freccetta resta una freccetta e apre un pannello come il Centro di controllo, con le <b>app in esecuzione in background</b> (quelle che di solito stanno nell'area di notifica: Discover, KeePassXC, Steam, Discord…): clic = apri l'app, tasto destro = il suo menu; la voce <b>Schermi</b>: cliccandola il pannello passa a una pagina con solo la disposizione degli schermi (Solo questo, Duplica, Estendi, Solo esterno e lo schema degli schermi da trascinare), con “‹ Stato” per tornare indietro — come la pagina Wi‑Fi del Centro di controllo (sotto, le due pagine affiancate); <b>KDE Connect</b> con il telefono collegato (batteria, invia file, trova il telefono, appunti, SMS). La sezione KDE Connect compare solo con un telefono associato. Anche le <b>notifiche a comparsa</b> diventano ForkOS (card arrotondata in alto a destra, con i pulsanti dell'app), così l'area di notifica di KDE non serve più e sparisce dalla barra.</p>
+<div class="scene" style="height:560px">
+ <div class="bar"><b>ForkOS</b><span>File</span><span>Modifica</span><span class="sp"></span><span class="act">⌄</span><span>🔔</span><span>📶 🔊</span><span>lun 14 dic 18:20</span><span>●</span></div>
+ <div class="p" style="left:16px">
+  <div class="ttl" style="margin-bottom:8px">In background</div>
   <div class="apps">
    <div class="app"><div class="ic">🛍</div>Discover</div>
    <div class="app"><div class="ic">🔑</div>KeePassXC</div>
    <div class="app"><div class="ic">🎮</div>Steam</div>
    <div class="app"><div class="ic">📋</div>Appunti</div>
   </div>
-  <div class="foot"><span>4 app</span><span>Gestisci avvio automatico ›</span></div>
+  <div class="row" style="margin-top:12px"><span class="ri">🖥</span><div>Schermi<small>Estendi · 2 collegati</small></div><span class="chev">›</span></div>
+  <div class="sec2">KDE Connect <span>1 dispositivo</span></div>
+  <div class="dev"><span class="ic">📱</span><div>Il mio telefono<small>Collegato · batteria 76%</small></div></div>
+  <div class="acts"><span>📤 Invia file</span><span>🔔 Trova</span><span>📋 Appunti</span><span>💬 SMS</span></div>
+  <div class="foot"><span></span><span>KDE Connect ›</span></div>
  </div>
- <div class="toast" style="right:16px;top:250px">
+ <div class="p" style="left:392px;top:40px">
+  <div class="back">‹ Stato</div>
+  <div class="ttl" style="margin-bottom:10px">Schermi</div>
+  <div class="modes">
+   <div class="mode"><svg width="34" height="22"><rect x="2" y="3" width="22" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>Solo questo</div>
+   <div class="mode"><svg width="34" height="22"><rect x="2" y="3" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="7" width="16" height="12" rx="2" fill="currentColor" opacity=".35"/></svg>Duplica</div>
+   <div class="mode on"><svg width="34" height="22"><rect x="1" y="5" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="18" y="5" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Estendi</div>
+   <div class="mode"><svg width="34" height="22"><rect x="2" y="7" width="12" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".4"/><rect x="12" y="3" width="20" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>Solo esterno</div>
+  </div>
+  <div class="arr">
+   <div class="mon main" style="left:70px;top:22px;width:96px;height:64px">1 · Portatile</div>
+   <div class="mon" style="left:170px;top:12px;width:120px;height:78px">2 · Monitor</div>
+  </div>
+  <div class="foot"><span>Trascina gli schermi per disporli</span><span>Altre impostazioni ›</span></div>
+ </div>
+ <div class="toast" style="left:16px;top:420px;width:330px">
   <div class="h"><i>⬇</i>Centro software · adesso</div>
   <b>Aggiornamenti disponibili</b>
   <p>3 pacchetti possono essere aggiornati.</p>

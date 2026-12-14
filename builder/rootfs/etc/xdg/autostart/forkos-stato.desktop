@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ForkOS: app in background
+Comment=Raccoglie le icone delle app in background per il pannello Stato
+Exec=/usr/libexec/forkos/forkos-stato daemon
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=1

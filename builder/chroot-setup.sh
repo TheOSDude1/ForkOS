@@ -188,7 +188,18 @@ test -x /usr/libexec/forkos/forkos-qs
 test -x /usr/libexec/forkos/forkos-meteo
 test -x /usr/libexec/forkos/forkos-bar
 test -x /usr/bin/forkos-calcolatrice
-python3 -c "import PySide6.QtQuick" || echo "::warning::PySide6 (QtQuick) mancante: la Calcolatrice non partirà"
+test -x /usr/bin/forkos-note
+test -x /usr/bin/forkos-promemoria
+test -x /usr/libexec/forkos/forkos-stato
+test -f /usr/share/forkos/note/Main.qml
+test -f /usr/share/forkos/promemoria/Main.qml
+test -f /usr/share/plasma/plasmoids/org.forkos.barmenu/contents/ui/StatoView.qml
+test -f /usr/share/plasma/plasmoids/org.forkos.barmenu/contents/ui/Popups.qml
+python3 -c "import PySide6.QtQuick" || echo "::warning::PySide6 (QtQuick) mancante: Calcolatrice, Note e Promemoria non partiranno"
+python3 -c "import dbus, dbus.service; from dbus.mainloop.glib import DBusGMainLoop; from gi.repository import GLib" \
+    || echo "::warning::python3-dbus/python3-gi mancanti: il pannello Stato non vedrà le app in background"
+command -v kscreen-doctor >/dev/null || echo "::warning::kscreen-doctor mancante: la pagina Schermi non funzionerà"
+command -v notify-send >/dev/null || echo "::warning::notify-send mancante: i Promemoria non avviseranno"
 test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"

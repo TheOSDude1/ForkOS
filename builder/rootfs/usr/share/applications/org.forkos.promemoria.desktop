@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Promemoria
+GenericName=Promemoria
+Comment=Cose da fare, con avviso all'ora giusta
+Exec=forkos-promemoria
+Icon=view-calendar-tasks
+Terminal=false
+Categories=Qt;Office;ProjectManagement;
+Keywords=promemoria;da fare;attività;todo;reminders;
+StartupWMClass=org.forkos.promemoria

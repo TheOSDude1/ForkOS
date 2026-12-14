@@ -1,5 +1,6 @@
-// Promemoria: si aggiungono qui, si spuntano con un clic, si tolgono con la ×.
-// Salvati nella configurazione del widget.
+// Promemoria: gli stessi dell'app Promemoria (~/.local/share/forkos/promemoria.json).
+// Si aggiungono qui, si spuntano con un clic, si tolgono con la ×; un clic sul
+// titolo apre l'app.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -8,18 +9,45 @@ import org.kde.plasma.plasmoid
 Card {
     id: card
     implicitHeight: col.implicitHeight + 24
-    property var items: { try { return JSON.parse(Plasmoid.configuration.reminders || "[]"); } catch (e) { return []; } }
-    function save(list) { Plasmoid.configuration.reminders = JSON.stringify(list); }
-    function toggle(i) { var l = items.slice(); l[i] = { text: l[i].text, done: !l[i].done }; save(l); }
-    function remove(i) { var l = items.slice(); l.splice(i, 1); save(l); }
-    function add(t) { t = t.trim(); if (t === "") return; var l = items.slice(); l.push({ text: t, done: false }); save(l); }
+    readonly property string helper: "/usr/bin/forkos-promemoria"
+    property var all: []
+    // da fare prima (per data), al massimo 6; quelli spuntati restano un attimo
+    readonly property var items: {
+        var l = all.filter(it => !it.done || it.id === justDone);
+        l.sort((a, b) => ((a.due || "9") + (a.time || "99")).localeCompare((b.due || "9") + (b.time || "99")));
+        return l.slice(0, 6);
+    }
+    property string justDone: ""
+    Loader { id: runner; source: "Runner.qml" }
+    Connections {
+        target: runner.item
+        ignoreUnknownSignals: true
+        function onOutput(cmd, out) {
+            if (cmd === card.helper + " json") {
+                try { card.all = JSON.parse(out).items || []; } catch (e) {}
+            } else if (cmd.indexOf(card.helper) === 0) {
+                card.refresh();
+            }
+        }
+    }
+    function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+    function run(args) { if (runner.item) runner.item.run(helper + " " + args); }
+    function refresh() { run("json"); }
+    Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: card.refresh() }
+    Timer { id: clearDone; interval: 900; onTriggered: card.justDone = "" }
+    function toggle(i) { var it = items[i]; if (!it.done) { justDone = it.id; clearDone.restart(); } it.done = !it.done; all = all.slice(); run("toggle " + q(it.id)); }
+    function remove(i) { var id = items[i].id; all = all.filter(x => x.id !== id); run("remove " + q(id)); }
+    function add(t) { t = t.trim(); if (t === "") return; all = all.concat([{ id: "nuovo", text: t, done: false, due: "", time: "" }]); run("add " + q(t)); }
 
     ColumnLayout {
         id: col
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         anchors.margins: 14
         spacing: 2
-        Text { text: "Promemoria"; color: card.w ? card.w.ink2 : "gray"; font.pixelSize: 11; font.weight: Font.Medium; Layout.bottomMargin: 4 }
+        Text {
+            text: "Promemoria"; color: card.w ? card.w.ink2 : "gray"; font.pixelSize: 11; font.weight: Font.Medium; Layout.bottomMargin: 4
+            MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.ArrowCursor; onClicked: runner.item && runner.item.run("forkos-promemoria") }
+        }
         Repeater {
             model: card.items
             RowLayout {

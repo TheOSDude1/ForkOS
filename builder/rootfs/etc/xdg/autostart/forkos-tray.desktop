@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=ForkOS: area di notifica
-Comment=Nasconde le icone già presenti nel Pannello rapido
+Name=ForkOS: barra
+Comment=Toglie l'area di notifica di KDE rimasta da versioni precedenti (c'è la freccetta Stato)
 Exec=forkos-style tray 8
 OnlyShowIn=KDE;
 NoDisplay=true

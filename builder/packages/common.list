@@ -82,3 +82,10 @@ python3-pyside6.qtqml
 python3-pyside6.qtgui
 qml6-module-qtquick-window
 qml6-module-qtquick-layouts
+# Pannello "Stato": app in background (D-Bus), schermi, KDE Connect; avvisi dei Promemoria
+python3-dbus
+python3-gi
+kscreen
+kdeconnect
+kdialog
+libnotify-bin

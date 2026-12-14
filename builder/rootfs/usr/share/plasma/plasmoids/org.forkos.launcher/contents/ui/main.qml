@@ -201,7 +201,7 @@ PlasmoidItem {
                     id: offRow
                     anchors.centerIn: parent
                     Text { text: "Spegni"; font.pixelSize: 13; color: Kirigami.Theme.textColor; opacity: 0.75 }
-                    Kirigami.Icon { source: "system-shutdown-symbolic"; width: 16; height: 16; isMask: true; color: Kirigami.Theme.textColor }
+                    Kirigami.Icon { source: "system-shutdown-symbolic"; implicitWidth: 13; implicitHeight: 13; Layout.preferredWidth: 13; Layout.preferredHeight: 13; Layout.maximumWidth: 13; Layout.maximumHeight: 13; isMask: true; color: Kirigami.Theme.textColor; opacity: 0.75 }
                 }
             }
         }
