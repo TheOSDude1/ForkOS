@@ -8,23 +8,23 @@ PlasmaCore.Dialog {
     id: dlg
     property var island
     property int edge: 3
-    property bool shown: false
     location: edge
     type: PlasmaCore.Dialog.PopupMenu
     backgroundHints: PlasmaCore.Dialog.NoBackground
-    hideOnWindowDeactivate: false
+    // clic fuori dall'isola (desktop, altre finestre): Plasma la nasconde,
+    // come fa con il Centro di controllo
+    hideOnWindowDeactivate: true
     flags: Qt.WindowStaysOnTopHint
-    visible: shown
+    visible: false
 
-    // clic fuori dall'isola: si chiude (con l'animazione)
     onActiveChanged: if (!active && island && island.islandOpen) island.islandOpen = false
-    onVisibleChanged: if (!visible && island && island.islandOpen) island.islandOpen = false
+    onVisibleChanged: if (!visible) { card.open = false; if (island && island.islandOpen) island.islandOpen = false; }
 
     readonly property bool wantOpen: island ? island.islandOpen : false
     onWantOpenChanged: {
         if (wantOpen) {
             closeTimer.stop();
-            dlg.shown = true;
+            dlg.visible = true;
             openTimer.restart();      // prima la finestra, poi l'allargamento
         } else {
             card.open = false;
@@ -32,7 +32,7 @@ PlasmaCore.Dialog {
         }
     }
     Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; dlg.requestActivate(); } }
-    Timer { id: closeTimer; interval: 500; onTriggered: if (!dlg.wantOpen) dlg.shown = false }
+    Timer { id: closeTimer; interval: 220; onTriggered: if (!dlg.wantOpen) dlg.visible = false }
 
     mainItem: IslandCard {
         id: card
