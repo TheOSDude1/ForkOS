@@ -184,7 +184,7 @@ Item {
                         id: area
                         anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        cursorShape: Qt.ArrowCursor
                         onEntered: root.current = index
                         onClicked: root.trigger(modelData.key)
                     }
@@ -198,7 +198,7 @@ Item {
             width: cancelText.implicitWidth + 44; height: 36; radius: 18
             color: cancelArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.1)
             Text { id: cancelText; anchors.centerIn: parent; text: "Annulla"; color: Qt.rgba(1, 1, 1, 0.9); font.family: "Inter"; font.pixelSize: 13 }
-            MouseArea { id: cancelArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.cancelRequested() }
+            MouseArea { id: cancelArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: root.cancelRequested() }
         }
         Text {
             Layout.alignment: Qt.AlignHCenter

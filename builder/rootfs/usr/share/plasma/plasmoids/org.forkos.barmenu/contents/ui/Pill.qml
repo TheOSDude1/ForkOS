@@ -23,7 +23,7 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: 150 } }
     scale: area.pressed ? 0.97 : 1
     Behavior on scale { SpringAnimation { spring: 4; damping: 0.35; epsilon: 0.005 } }
-    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: row.clicked() }
+    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: row.clicked() }
     RowLayout {
         id: inner
         anchors.fill: parent
@@ -68,7 +68,7 @@ Rectangle {
             radius: 14
             color: th.dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.9)
             Text { id: actText; anchors.centerIn: parent; text: row.action; font.pixelSize: 12; color: th.ink }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: row.actionClicked() }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: row.actionClicked() }
         }
     }
 }

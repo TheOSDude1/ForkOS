@@ -166,7 +166,7 @@ PlasmoidItem {
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: Qt.ArrowCursor
         onClicked: root.togglePanel()
         Rectangle {
             anchors.fill: parent; anchors.topMargin: 3; anchors.bottomMargin: 3

@@ -31,7 +31,7 @@ Card {
                     border.width: 2
                     border.color: modelData.done ? (card.w ? card.w.accent : "blue") : (card.w ? card.w.ink2 : "gray")
                     Text { anchors.centerIn: parent; visible: modelData.done; text: "✓"; color: "white"; font.pixelSize: 12; font.weight: Font.Bold }
-                    MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: card.toggle(index) }
+                    MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.ArrowCursor; onClicked: card.toggle(index) }
                 }
                 Text {
                     Layout.fillWidth: true
@@ -45,7 +45,7 @@ Card {
                     text: "×"; font.pixelSize: 16
                     color: card.w ? card.w.ink2 : "gray"
                     opacity: rowHover.containsMouse ? 1 : 0.35
-                    MouseArea { id: rowHover; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.remove(index) }
+                    MouseArea { id: rowHover; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: card.remove(index) }
                 }
             }
         }

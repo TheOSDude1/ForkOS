@@ -54,7 +54,7 @@ PlasmoidItem {
         Layout.minimumWidth: height
         Layout.preferredWidth: height
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: Qt.ArrowCursor
         onClicked: root.expanded = !root.expanded
         // nella dock: tessera come le altre app; nella taskbar: logo ForkOS
         Rectangle {
@@ -194,7 +194,7 @@ PlasmoidItem {
             MouseArea {
                 implicitWidth: offRow.implicitWidth + 20; implicitHeight: 30
                 hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                cursorShape: Qt.ArrowCursor
                 onClicked: root.shutdown()
                 Rectangle { anchors.fill: parent; radius: 15; color: Kirigami.Theme.textColor; opacity: parent.containsMouse ? 0.08 : 0 }
                 RowLayout {

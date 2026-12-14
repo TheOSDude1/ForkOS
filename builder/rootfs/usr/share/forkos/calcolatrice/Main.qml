@@ -126,7 +126,7 @@ Window {
                             color: parent.on ? win.ink : win.ink2
                             Behavior on color { ColorAnimation { duration: 180 } }
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.scientific = index === 1 }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: win.scientific = index === 1 }
                     }
                 }
             }
@@ -149,7 +149,7 @@ Window {
                 text: win.lastExpr !== "" ? win.lastExpr : (history.count ? "Cronologia" : " ")
                 font.pixelSize: 15; color: histArea.containsMouse ? win.accent : win.ink2
                 elide: Text.ElideLeft
-                MouseArea { id: histArea; anchors.fill: parent; hoverEnabled: true; enabled: history.count > 0; cursorShape: Qt.PointingHandCursor; onClicked: win.showHistory = true }
+                MouseArea { id: histArea; anchors.fill: parent; hoverEnabled: true; enabled: history.count > 0; cursorShape: Qt.ArrowCursor; onClicked: win.showHistory = true }
             }
             Text {
                 id: big
@@ -296,7 +296,7 @@ Window {
             Text { text: "Cronologia"; font.pixelSize: 15; font.weight: Font.DemiBold; color: win.ink; Layout.fillWidth: true }
             Text {
                 text: "Cancella"; font.pixelSize: 12; color: win.ink2
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { history.clear(); win.lastExpr = ""; win.showHistory = false; } }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: { history.clear(); win.lastExpr = ""; win.showHistory = false; } }
             }
         }
         ListView {
@@ -312,7 +312,7 @@ Window {
                 Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: a; font.pixelSize: 15; font.weight: Font.DemiBold; color: win.ink }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: win.dark ? Qt.rgba(1, 1, 1, 0.06) : "#eef0f4" }
                 MouseArea {
-                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                    anchors.fill: parent; cursorShape: Qt.ArrowCursor
                     // riusa il risultato
                     onClicked: { win.expr = Calc.toExpr(parseFloat(a.replace(/\./g, "").replace(",", ".").replace(" × 10^", "e"))); win.justEvaluated = true; win.showHistory = false; }
                 }

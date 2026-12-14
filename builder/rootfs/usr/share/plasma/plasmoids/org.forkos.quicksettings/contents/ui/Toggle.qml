@@ -16,5 +16,5 @@ Rectangle {
         color: "white"
         Behavior on x { SpringAnimation { spring: 4; damping: 0.4; epsilon: 0.2 } }
     }
-    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sw.toggled(!sw.on) }
+    MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: sw.toggled(!sw.on) }
 }

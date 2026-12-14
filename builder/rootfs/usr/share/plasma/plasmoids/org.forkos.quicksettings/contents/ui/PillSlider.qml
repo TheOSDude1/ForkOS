@@ -29,7 +29,7 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: Qt.ArrowCursor
         function pick(mx) { return Math.max(0, Math.min(100, mx / width * 100)); }
         onPressed: (m) => { sl.value = pick(m.x); sl.moved(sl.value); }
         onPositionChanged: (m) => { if (pressed) { sl.value = pick(m.x); sl.moved(sl.value); } }

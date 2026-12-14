@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>ForkOS · Note, Promemoria, Stato (anteprima)</title>
+<style>
+:root{--accent:#2563EB;--ink:#15171c;--ink2:#5d6472;--chip:#e8ebf1;--panel:#fcfcfe}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#eef1f6;color:var(--ink)}
+h1{font-size:22px;margin:24px 28px 4px}h2{font-size:17px;margin:30px 28px 6px}
+p.sub{margin:0 28px 16px;color:var(--ink2);font-size:14px;max-width:980px;line-height:1.5}
+.win{margin:0 28px;border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(10,20,40,.18);background:var(--panel);display:flex;height:520px;max-width:1040px}
+.side{width:220px;background:#f1f3f7;padding:14px 12px;box-sizing:border-box;border-right:1px solid #e6e9ef}
+.search{background:#e4e8ef;border-radius:12px;padding:8px 12px;color:#8a909c;font-size:13px;margin-bottom:14px}
+.sec{font-size:11px;font-weight:600;color:#8a909c;margin:14px 8px 6px;text-transform:uppercase;letter-spacing:.04em}
+.fold{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;font-size:13px}
+.fold.on{background:var(--accent);color:#fff}.fold .n{margin-left:auto;opacity:.7;font-size:12px}
+.list{width:290px;border-right:1px solid #eceef3;padding:12px 10px;box-sizing:border-box;overflow:hidden}
+.lh{display:flex;justify-content:space-between;align-items:center;margin:2px 8px 10px}
+.lh b{font-size:18px}.new{width:30px;height:30px;border-radius:10px;background:var(--chip);display:grid;place-items:center;font-size:16px}
+.note{padding:10px 12px;border-radius:14px;margin-bottom:6px}
+.note.on{background:#fde68a55;outline:2px solid #f59e0b55}
+.note b{display:block;font-size:13px}.note small{color:var(--ink2);font-size:12px}
+.ed{flex:1;padding:18px 34px;box-sizing:border-box}
+.tools{display:flex;gap:6px;margin-bottom:18px}.tools span{padding:6px 10px;border-radius:10px;background:var(--chip);font-size:13px}
+.date{color:#8a909c;font-size:12px;text-align:center;margin-bottom:10px}
+.ed h3{font-size:24px;margin:0 0 10px}.ed p{line-height:1.6;color:#2a2f38;margin:6px 0}
+.chk{display:flex;gap:10px;align-items:center;margin:6px 0}.chk i{width:18px;height:18px;border-radius:50%;border:2px solid #c3c8d2;display:inline-block}
+.chk.d i{background:var(--accent);border-color:var(--accent)}.chk.d{color:#8a909c;text-decoration:line-through}
+/* promemoria */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.tile{border-radius:16px;background:#fff;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.tile .c{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px}
+.tile b{float:right;font-size:20px}.tile small{display:block;margin-top:6px;font-size:12px;color:var(--ink2);font-weight:600}
+.rl{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;font-size:13px}
+.rl .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px}
+.rl .n{margin-left:auto;color:var(--ink2)}
+.rmain{flex:1;padding:20px 30px}
+.rmain h3{font-size:26px;margin:0 0 16px;color:#2563EB}
+.rem{display:flex;gap:12px;padding:10px 4px;border-bottom:1px solid #eef0f4;align-items:flex-start}
+.rem i{width:20px;height:20px;border-radius:50%;border:2px solid #c3c8d2;flex:none;margin-top:1px}
+.rem.d i{background:#2563EB;border-color:#2563EB}.rem.d span{color:#8a909c;text-decoration:line-through}
+.rem small{display:block;color:#ef4444;font-size:12px;margin-top:2px}.rem small.ok{color:var(--ink2)}
+.rem .flag{margin-left:auto;color:#f59e0b}
+/* barra + stato */
+.scene{position:relative;margin:0 28px;height:430px;border-radius:18px;overflow:hidden;max-width:1040px;background:linear-gradient(160deg,#bcd7ff 0%,#dfe9ff 35%,#ffe4d4 100%)}
+.bar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:13px;background:rgba(248,249,252,.62);backdrop-filter:blur(28px)}
+.bar .sp{flex:1}.bar .act{background:rgba(127,127,127,.18);border-radius:8px;padding:2px 8px}
+.p{position:absolute;top:40px;width:360px;border-radius:28px;padding:16px;box-sizing:border-box;background:rgba(252,252,254,.96);box-shadow:0 10px 30px rgba(10,20,40,.18);font-size:13px}
+.ttl{font-weight:600;font-size:15px;margin:2px 4px 12px}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.app{border-radius:20px;background:var(--chip);padding:12px 4px 10px;text-align:center;font-size:11px}
+.app .ic{width:36px;height:36px;border-radius:12px;margin:0 auto 6px;display:grid;place-items:center;font-size:18px;background:#fff}
+.foot{display:flex;justify-content:space-between;color:var(--ink2);font-size:12px;margin:12px 6px 0}
+.toast{position:absolute;top:40px;width:340px;border-radius:22px;padding:12px 14px;background:rgba(252,252,254,.96);box-shadow:0 10px 30px rgba(10,20,40,.18);font-size:13px}
+.toast .h{display:flex;gap:8px;align-items:center;color:var(--ink2);font-size:11px;margin-bottom:4px}
+.toast .h i{width:20px;height:20px;border-radius:6px;background:#dbe6ff;display:grid;place-items:center;font-style:normal;font-size:11px}
+.toast b{display:block}.toast p{margin:2px 0 8px;color:var(--ink2);font-size:12px}
+.toast .btns{display:flex;gap:6px}.toast .btns span{flex:1;text-align:center;padding:7px;border-radius:12px;background:var(--chip);font-size:12px}
+.legend{margin:12px 28px 0;font-size:14px;color:#3d4350;max-width:1040px;line-height:1.55}
+ul{margin:6px 0 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<h1>Note, Promemoria e pannello “Stato” — anteprima</h1>
+<p class="sub">Tre cose nuove nello stile di ForkOS (Centro di controllo e Calcolatrice). Tutte seguono tema chiaro/scuro e colore d'accento.</p>
+
+<h2>1 · Note</h2>
+<p class="sub">Tre colonne come Note di Apple: cartelle, elenco delle note (titolo, data, anteprima), editor. Grassetto, corsivo, titoli, elenchi e liste di controllo. Ricerca in tutte le note. Salvataggio automatico.<br><b>Animazioni:</b> la nota nuova “nasce” dal pulsante + con un rimbalzo, le note scivolano nell'elenco quando cambiano ordine, quella eliminata si restringe e scompare, la cartella scelta ha la pillola blu che scorre come nella Calcolatrice, l'editor compare con una dissolvenza morbida.</p>
+<div class="win">
+ <div class="side">
+  <div class="search">🔍 Cerca</div>
+  <div class="fold on">🗒 Tutte le note <span class="n">12</span></div>
+  <div class="sec">Cartelle</div>
+  <div class="fold">📁 Personale <span class="n">5</span></div>
+  <div class="fold">📁 Lavoro <span class="n">4</span></div>
+  <div class="fold">📁 Idee <span class="n">3</span></div>
+  <div class="fold" style="margin-top:8px">🗑 Eliminate di recente <span class="n">1</span></div>
+  <div class="fold" style="color:var(--accent)">＋ Nuova cartella</div>
+ </div>
+ <div class="list">
+  <div class="lh"><b>Tutte le note</b><span class="new">✎</span></div>
+  <div class="note on"><b>Lista della spesa</b><small>15:20 · Latte, pane, uova…</small></div>
+  <div class="note"><b>Idee per ForkOS</b><small>Ieri · App per le note con animazioni…</small></div>
+  <div class="note"><b>Riunione di lunedì</b><small>12/12 · Punti da discutere: …</small></div>
+  <div class="note"><b>Password Wi‑Fi ospiti</b><small>10/12 · Rete: Ospiti…</small></div>
+  <div class="note"><b>Libri da leggere</b><small>02/12 · Il nome della rosa…</small></div>
+ </div>
+ <div class="ed">
+  <div class="tools"><span><b>B</b></span><span><i>I</i></span><span>Aa</span><span>• Elenco</span><span>☑ Lista</span><span style="margin-left:auto">🗑</span></div>
+  <div class="date">14 dicembre 2026, 15:20</div>
+  <h3>Lista della spesa</h3>
+  <div class="chk d"><i></i>Latte</div>
+  <div class="chk"><i></i>Pane</div>
+  <div class="chk"><i></i>Uova</div>
+  <p>Ricordarsi di passare anche in farmacia.</p>
+ </div>
+</div>
+
+<h2>2 · Promemoria</h2>
+<p class="sub">Come Promemoria di Apple: in alto le schede <b>Oggi</b>, <b>Programmati</b>, <b>Tutti</b>, <b>Contrassegnati</b> con il numero; sotto le tue liste colorate. Ogni promemoria può avere data e ora (all'ora giusta arriva una notifica), nota e bandierina. <b>Sono gli stessi promemoria del widget sul desktop</b>: li aggiungi da una parte e li vedi anche dall'altra.<br><b>Animazioni:</b> il cerchio si riempie con un “pop” quando completi un promemoria e la riga scivola via verso “Completati”, i numeri delle schede contano su e giù, le liste si aprono scorrendo.</p>
+<div class="win" style="height:460px">
+ <div class="side" style="width:270px">
+  <div class="search">🔍 Cerca</div>
+  <div class="tiles">
+   <div class="tile"><span class="c" style="background:#2563EB">📅</span><b>3</b><small>Oggi</small></div>
+   <div class="tile"><span class="c" style="background:#ef4444">🗓</span><b>5</b><small>Programmati</small></div>
+   <div class="tile"><span class="c" style="background:#334155">≡</span><b>9</b><small>Tutti</small></div>
+   <div class="tile"><span class="c" style="background:#f59e0b">⚑</span><b>1</b><small>Contrassegnati</small></div>
+  </div>
+  <div class="sec">Le mie liste</div>
+  <div class="rl"><span class="dot" style="background:#2563EB">≡</span>Promemoria<span class="n">4</span></div>
+  <div class="rl"><span class="dot" style="background:#22c55e">≡</span>Casa<span class="n">3</span></div>
+  <div class="rl"><span class="dot" style="background:#a855f7">≡</span>Lavoro<span class="n">2</span></div>
+  <div class="rl" style="color:var(--accent)">＋ Aggiungi lista</div>
+ </div>
+ <div class="rmain">
+  <h3>Oggi</h3>
+  <div class="rem"><i></i><div><span>Testare la ISO in VMware</span><small>Oggi, 18:00</small></div></div>
+  <div class="rem"><i></i><div><span>Rinnovare il dominio</span><small class="ok">Oggi · Lavoro</small></div><span class="flag">⚑</span></div>
+  <div class="rem"><i></i><div><span>Chiamare il tecnico della caldaia</span><small class="ok">Oggi · Casa</small></div></div>
+  <div class="rem d"><i></i><div><span>Comprare le lampadine</span></div></div>
+  <div class="rem" style="color:#8a909c;border:0"><span style="margin-left:32px">＋ Nuovo promemoria</span></div>
+ </div>
+</div>
+
+<h2>3 · Pannello “Stato” (al posto della freccetta) e notifiche a comparsa</h2>
+<p class="sub">La freccetta diventa un'icona ForkOS che apre un pannello come il Centro di controllo, con le <b>app in esecuzione in background</b> (quelle che di solito stanno nell'area di notifica: Discover, KeePassXC, Steam, Discord…): clic = apri l'app, tasto destro = il suo menu. Anche le <b>notifiche a comparsa</b> diventano ForkOS (card arrotondata in alto a destra, con i pulsanti dell'app), così l'area di notifica di KDE non serve più e sparisce dalla barra.</p>
+<div class="scene">
+ <div class="bar"><b>ForkOS</b><span>File</span><span>Modifica</span><span class="sp"></span><span class="act">◔</span><span>🔔</span><span>📶 🔊</span><span>lun 14 dic 18:20</span><span>●</span></div>
+ <div class="p" style="right:150px">
+  <div class="ttl">In background</div>
+  <div class="apps">
+   <div class="app"><div class="ic">🛍</div>Discover</div>
+   <div class="app"><div class="ic">🔑</div>KeePassXC</div>
+   <div class="app"><div class="ic">🎮</div>Steam</div>
+   <div class="app"><div class="ic">📋</div>Appunti</div>
+  </div>
+  <div class="foot"><span>4 app</span><span>Gestisci avvio automatico ›</span></div>
+ </div>
+ <div class="toast" style="right:16px;top:250px">
+  <div class="h"><i>⬇</i>Centro software · adesso</div>
+  <b>Aggiornamenti disponibili</b>
+  <p>3 pacchetti possono essere aggiornati.</p>
+  <div class="btns"><span>Aggiorna</span><span>Più tardi</span></div>
+ </div>
+</div>
+
+<p class="legend"><b>Come funzionano:</b>
+<ul>
+<li><b>Note</b> e <b>Promemoria</b> sono app ForkOS come la Calcolatrice; i dati restano sul computer (cartella personale, ~/.local/share/forkos). Nessun account, nessun cloud.</li>
+<li>Nel pannello <b>Stato</b> le app sono lette dal sistema (D‑Bus). Alcune app vecchie mostrano solo l'icona generica o non hanno il menu col tasto destro: in quel caso il clic apre comunque l'app.</li>
+<li>Le notifiche a comparsa ForkOS sostituiscono quelle di KDE (che vengono spente). Non disturbare, cronologia e “Cancella tutto” restano nella campanella.</li>
+</ul></p>
+<div style="height:30px"></div>
+</body>
+</html>

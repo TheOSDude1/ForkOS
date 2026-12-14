@@ -64,7 +64,7 @@ ColumnLayout {
                 Rectangle {
                     implicitWidth: cTxt.implicitWidth + 28; implicitHeight: 38; radius: 14; color: th.accent
                     Text { id: cTxt; anchors.centerIn: parent; text: "Connetti"; color: "white"; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: v.ctl.connectTo(modelData, pw.text) }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: v.ctl.connectTo(modelData, pw.text) }
                 }
             }
         }

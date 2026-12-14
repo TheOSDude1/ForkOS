@@ -38,7 +38,7 @@ Rectangle {
             text: "‹ Centro di controllo"
             font.pixelSize: 12; color: backArea.containsMouse ? qs.accent : qs.ink2
             Layout.leftMargin: 4
-            MouseArea { id: backArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctl.page = "main" }
+            MouseArea { id: backArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: ctl.page = "main" }
         }
         NetworkView { th: qs; ctl: qs.ctl; Layout.fillWidth: true }
     }
@@ -133,7 +133,7 @@ Rectangle {
                 text: "Impostazioni ›"
                 color: linkArea.containsMouse ? qs.accent : qs.ink2
                 font.pixelSize: 13
-                MouseArea { id: linkArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ctl.openSettings() }
+                MouseArea { id: linkArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: ctl.openSettings() }
             }
         }
     }

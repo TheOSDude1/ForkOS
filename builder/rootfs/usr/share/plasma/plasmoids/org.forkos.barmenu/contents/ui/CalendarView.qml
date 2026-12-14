@@ -32,7 +32,7 @@ ColumnLayout {
                 width: 28; height: 28; radius: 14
                 color: navArea.containsMouse ? th.chip : "transparent"
                 Text { anchors.centerIn: parent; text: modelData; font.pixelSize: 18; color: th.ink2 }
-                MouseArea { id: navArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: v.move(index === 0 ? -1 : 1) }
+                MouseArea { id: navArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: v.move(index === 0 ? -1 : 1) }
             }
         }
     }

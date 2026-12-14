@@ -46,7 +46,7 @@ ColumnLayout {
             color: cardArea.containsMouse ? Qt.darker(th.chip, th.dark ? 0.85 : 1.04) : th.chip
             MouseArea {
                 id: cardArea; anchors.fill: parent; hoverEnabled: true
-                cursorShape: model.hasDefaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: model.hasDefaultAction ? Qt.ArrowCursor : Qt.ArrowCursor
                 onClicked: if (model.hasDefaultAction) { v.ctl.notifItem.activate(index); v.ctl.closePanel(); }
             }
             ColumnLayout {
@@ -70,7 +70,7 @@ ColumnLayout {
                     Text {
                         text: "×"; font.pixelSize: 16; color: th.ink2
                         opacity: cardArea.containsMouse || closeArea.containsMouse ? 1 : 0
-                        MouseArea { id: closeArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: v.ctl.notifItem.closeAt(index) }
+                        MouseArea { id: closeArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: v.ctl.notifItem.closeAt(index) }
                     }
                 }
                 Text { Layout.fillWidth: true; text: model.summary || ""; font.pixelSize: 13; font.weight: Font.DemiBold; color: th.ink; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText }

@@ -41,7 +41,7 @@ Card {
         }
         Item { Layout.fillHeight: true }
     }
-    MouseArea { anchors.fill: parent; visible: !card.editing; cursorShape: Qt.PointingHandCursor; onClicked: { card.editing = true; field.text = card.city; field.forceActiveFocus(); field.selectAll(); } }
+    MouseArea { anchors.fill: parent; visible: !card.editing; cursorShape: Qt.ArrowCursor; onClicked: { card.editing = true; field.text = card.city; field.forceActiveFocus(); field.selectAll(); } }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 12
         visible: card.editing

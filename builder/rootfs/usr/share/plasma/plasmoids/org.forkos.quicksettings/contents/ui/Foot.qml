@@ -13,11 +13,11 @@ RowLayout {
     Layout.leftMargin: 6; Layout.rightMargin: 6; Layout.topMargin: 2
     Text {
         text: foot.leftText; font.pixelSize: 12; color: th.ink2
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: foot.leftClicked() }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: foot.leftClicked() }
     }
     Item { Layout.fillWidth: true }
     Text {
         text: foot.rightText; font.pixelSize: 12; color: th.ink2
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: foot.rightClicked() }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: foot.rightClicked() }
     }
 }

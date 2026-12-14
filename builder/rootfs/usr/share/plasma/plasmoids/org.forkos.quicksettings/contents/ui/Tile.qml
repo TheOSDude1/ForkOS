@@ -42,11 +42,11 @@ Rectangle {
             visible: tile.more
             text: "›"; font.pixelSize: 18
             color: tile.on ? "white" : th.ink; opacity: 0.6
-            MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: tile.held() }
+            MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.ArrowCursor; onClicked: tile.held() }
         }
     }
     MouseArea {
-        id: area; anchors.fill: parent; enabled: tile.enabledTile; cursorShape: Qt.PointingHandCursor
+        id: area; anchors.fill: parent; enabled: tile.enabledTile; cursorShape: Qt.ArrowCursor
         pressAndHoldInterval: 450
         property bool wasHeld: false
         onPressed: wasHeld = false
