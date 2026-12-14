@@ -1,7 +1,8 @@
 // L'isola grande: card nera con la vista giusta (sistema, musica o timer).
 // Apertura tipo Dynamic Island: la pillola si allunga e si allarga con una
 // molla (leggero rimbalzo), poi il contenuto compare sfocato e si mette a fuoco.
-// Chiusura: il contenuto sparisce subito e la card torna pillola e svanisce.
+// Chiusura: il contenuto sparisce subito, la card torna pillola con un piccolo
+// rimbalzo e solo alla fine svanisce.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -31,10 +32,13 @@ Item {
         color: "#0a0b0e"
         antialiasing: true
         // apertura: molla morbida con rimbalzo; chiusura: rapida, senza rimbalzo
-        Behavior on width { SpringAnimation { spring: card.open ? 3.0 : 6; damping: card.open ? 0.17 : 0.6; epsilon: 0.25 } }
-        Behavior on height { SpringAnimation { spring: card.open ? 2.6 : 6; damping: card.open ? 0.19 : 0.6; epsilon: 0.25 } }
+        Behavior on width { SpringAnimation { spring: card.open ? 3.0 : 4.2; damping: card.open ? 0.17 : 0.3; epsilon: 0.25 } }
+        Behavior on height { SpringAnimation { spring: card.open ? 2.6 : 4.2; damping: card.open ? 0.19 : 0.3; epsilon: 0.25 } }
         Behavior on radius { NumberAnimation { duration: card.open ? 260 : 200; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: card.open ? 60 : 220; easing.type: card.open ? Easing.Linear : Easing.InCubic } }
+        Behavior on opacity { SequentialAnimation {
+            PauseAnimation { duration: card.open ? 0 : 300 }       // prima il rimbalzo, poi la dissolvenza
+            NumberAnimation { duration: card.open ? 60 : 160; easing.type: card.open ? Easing.Linear : Easing.InCubic }
+        } }
 
         Item {
             id: clipper

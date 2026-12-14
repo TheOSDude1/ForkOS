@@ -38,7 +38,7 @@ Window {
         }
     }
     Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; pop.requestActivate(); } }
-    Timer { id: closeTimer; interval: 320; onTriggered: if (!pop.wantOpen) pop.shown = false }
+    Timer { id: closeTimer; interval: 500; onTriggered: if (!pop.wantOpen) pop.shown = false }
 
     IslandCard {
         id: card

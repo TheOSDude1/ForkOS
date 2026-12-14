@@ -32,7 +32,7 @@ PlasmaCore.Dialog {
         }
     }
     Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; dlg.requestActivate(); } }
-    Timer { id: closeTimer; interval: 300; onTriggered: if (!dlg.wantOpen) dlg.shown = false }
+    Timer { id: closeTimer; interval: 500; onTriggered: if (!dlg.wantOpen) dlg.shown = false }
 
     mainItem: IslandCard {
         id: card
