@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>ForkOS · Schermata di accesso (anteprima)</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0f1218;color:#e9ecf2}
+h1{font-size:22px;margin:24px 28px 4px}h2{font-size:16px;margin:30px 28px 8px;color:#cfd5df}
+p.sub{margin:0 28px 16px;color:#9aa3b2;font-size:14px;max-width:1000px;line-height:1.55}
+.screen{position:relative;margin:0 28px;width:min(1040px,calc(100vw - 56px));aspect-ratio:16/10;border-radius:18px;overflow:hidden;
+  background:radial-gradient(120% 90% at 20% 15%,#6aa7ff 0%,#3d6fd8 30%,transparent 60%),
+             radial-gradient(90% 80% at 85% 85%,#ff9f7a 0%,#c4569b 35%,transparent 70%),
+             linear-gradient(160deg,#1d3c8f,#5b2c83 60%,#c0506e);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.veil{position:absolute;inset:0;backdrop-filter:blur(22px) saturate(1.2);background:rgba(10,14,24,.18)}
+.clock{position:absolute;top:7%;left:0;right:0;text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+.clock .d{font-size:clamp(13px,1.6vw,19px);font-weight:600;opacity:.92}
+.clock .t{font-size:clamp(54px,8.6vw,104px);font-weight:700;letter-spacing:-.02em;line-height:1.02}
+.center{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:12px}
+.av{width:clamp(64px,8vw,96px);height:clamp(64px,8vw,96px);border-radius:50%;display:grid;place-items:center;font-size:clamp(26px,3.4vw,40px);font-weight:600;
+  background:linear-gradient(160deg,#7aa7ff,#2563EB);box-shadow:0 8px 30px rgba(0,0,0,.3),0 0 0 3px rgba(255,255,255,.35)}
+.name{font-size:clamp(15px,1.7vw,19px);font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.3)}
+.pw{display:flex;align-items:center;width:clamp(200px,22vw,250px);height:36px;border-radius:18px;background:rgba(255,255,255,.22);
+  backdrop-filter:blur(10px);padding:0 4px 0 16px;box-sizing:border-box;border:1px solid rgba(255,255,255,.28)}
+.pw span{flex:1;font-size:13px;color:rgba(255,255,255,.75)}
+.pw .dots{letter-spacing:3px;color:#fff;font-size:15px}
+.go{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.9);color:#1f2a44;display:grid;place-items:center;font-size:15px;font-weight:700}
+.hint{font-size:12px;opacity:.75}
+.err{color:#ffd7d7;font-size:12px}
+.shake{animation:sh .45s}
+@keyframes sh{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(3px)}}
+.users{display:flex;gap:28px;align-items:flex-end}
+.users .u{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:.75}
+.users .u.on{opacity:1}
+.users .u .av{width:58px;height:58px;font-size:22px}
+.users .u.on .av{width:84px;height:84px;font-size:34px}
+.users .u small{font-size:13px;font-weight:600}
+.bottom{position:absolute;bottom:4.5%;left:0;right:0;display:flex;justify-content:center;gap:26px}
+.btn{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;opacity:.9}
+.btn i{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);display:grid;place-items:center;font-style:normal;font-size:16px;border:1px solid rgba(255,255,255,.22)}
+.corner{position:absolute;top:3.5%;right:2.5%;display:flex;gap:14px;font-size:12px;opacity:.92;align-items:center}
+.corner span{padding:3px 9px;border-radius:9px;background:rgba(255,255,255,.16)}
+.menu{position:absolute;bottom:15%;left:50%;transform:translateX(30px);width:220px;border-radius:16px;background:rgba(30,34,46,.72);backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.14);padding:6px;font-size:13px}
+.menu div{padding:8px 10px;border-radius:10px}.menu .on{background:rgba(255,255,255,.14)}
+.legend{margin:16px 28px 0;font-size:14px;color:#b7bfcc;max-width:1040px;line-height:1.6}
+.legend b{color:#fff}
+.row{display:flex;gap:18px;flex-wrap:wrap;margin:0 28px}
+.row .screen{margin:0;width:min(510px,calc(50vw - 40px))}
+</style>
+</head>
+<body>
+<h1>Schermata di accesso — anteprima</h1>
+<p class="sub">Stile macOS, ma tutto al centro: in alto data e ora grandi, al centro foto (o iniziale), nome e campo password a pillola. Lo sfondo è quello di ForkOS sfocato. Segue il colore d'accento.</p>
+
+<h2>1 · Un solo utente (il caso normale)</h2>
+<div class="screen">
+ <div class="veil"></div>
+ <div class="corner"><span>IT</span><span>🔋 82%</span><span>📶</span></div>
+ <div class="clock"><div class="d">lunedì 14 dicembre</div><div class="t">18:20</div></div>
+ <div class="center">
+  <div class="av">U</div>
+  <div class="name">Utente</div>
+  <div class="pw"><span>Password</span><div class="go">→</div></div>
+  <div class="hint">Premi Invio per accedere</div>
+ </div>
+ <div class="bottom">
+  <div class="btn"><i>☾</i>Sospendi</div>
+  <div class="btn"><i>↻</i>Riavvia</div>
+  <div class="btn"><i>⏻</i>Spegni</div>
+ </div>
+</div>
+
+<h2>2 · Password sbagliata e menu della sessione</h2>
+<div class="row">
+ <div class="screen">
+  <div class="veil"></div>
+  <div class="clock"><div class="d">lunedì 14 dicembre</div><div class="t">18:20</div></div>
+  <div class="center">
+   <div class="av">U</div>
+   <div class="name">Utente</div>
+   <div class="pw shake"><span class="dots">••••••</span><div class="go">→</div></div>
+   <div class="err">Password errata, riprova</div>
+  </div>
+ </div>
+ <div class="screen">
+  <div class="veil"></div>
+  <div class="clock"><div class="d">lunedì 14 dicembre</div><div class="t">18:20</div></div>
+  <div class="center" style="top:50%">
+   <div class="users">
+    <div class="u"><div class="av" style="background:linear-gradient(160deg,#86efac,#16a34a)">M</div><small>Marco</small></div>
+    <div class="u on"><div class="av">U</div><small>Utente</small></div>
+    <div class="u"><div class="av" style="background:linear-gradient(160deg,#f0abfc,#a21caf)">S</div><small>Sara</small></div>
+   </div>
+   <div class="pw"><span>Password</span><div class="go">→</div></div>
+  </div>
+  <div class="menu"><div class="on">✓ Plasma (Wayland)</div><div>Plasma (X11)</div></div>
+  <div class="bottom">
+   <div class="btn"><i>▤</i>Sessione</div>
+   <div class="btn"><i>↻</i>Riavvia</div>
+   <div class="btn"><i>⏻</i>Spegni</div>
+  </div>
+ </div>
+</div>
+
+<p class="legend"><b>Come funziona</b><br>
+• All'avvio il campo password è già pronto: scrivi e premi Invio. Password sbagliata: il campo trema e compare il messaggio.<br>
+• Con più utenti, le loro foto sono in fila al centro: quella scelta è più grande, si cambia con un clic o con le frecce ← →.<br>
+• In basso: Sospendi, Riavvia, Spegni; "Sessione" compare solo se ce n'è più di una (es. Plasma Wayland / X11).<br>
+• In alto a destra: tastiera (IT), batteria e rete, solo se servono.<br>
+• Animazioni: all'apertura orologio e card salgono con una dissolvenza; accedendo tutto si ingrandisce un po' e svanisce, come nel Mac.<br>
+• La stessa grafica si usa anche per la <b>schermata di blocco</b> (quando lo schermo si blocca), così sono uguali.</p>
+<div style="height:30px"></div>
+</body>
+</html>

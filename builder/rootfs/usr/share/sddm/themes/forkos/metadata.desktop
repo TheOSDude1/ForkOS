@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=ForkOS
+Description=Schermata di accesso di ForkOS
+Author=ForkOS
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=forkos
+Theme-API=2.0
+QtVersion=6

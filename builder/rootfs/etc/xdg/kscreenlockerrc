@@ -1,0 +1,8 @@
+# ForkOS: la schermata di blocco usa lo stesso sfondo del desktop.
+# Si cambia da Impostazioni di sistema › Blocco dello schermo › Sfondo.
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/wallpapers/ForkOS/
+PreviewImage=file:///usr/share/wallpapers/ForkOS/

@@ -202,6 +202,11 @@ command -v kscreen-doctor >/dev/null || echo "::warning::kscreen-doctor mancante
 command -v notify-send >/dev/null || echo "::warning::notify-send mancante: i Promemoria non avviseranno"
 test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+# Schermata di accesso ForkOS: anche se un altro file di SDDM sceglie un tema, vince ForkOS
+test -f /usr/share/sddm/themes/forkos/Main.qml
+for f in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
+    [ -f "$f" ] && [ "$(basename "$f")" != forkos.conf ] && sed -i 's/^Current=.*/Current=forkos/' "$f"
+done
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)
 for f in "${KUBUNTU_FILES[@]}"; do
