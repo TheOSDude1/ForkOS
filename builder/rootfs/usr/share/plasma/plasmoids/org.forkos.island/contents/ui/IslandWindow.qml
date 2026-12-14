@@ -18,7 +18,7 @@ PlasmaCore.Dialog {
     visible: false
 
     onActiveChanged: if (!active && island && island.islandOpen) island.islandOpen = false
-    onVisibleChanged: if (!visible) { card.open = false; if (island && island.islandOpen) island.islandOpen = false; }
+    onVisibleChanged: if (!visible) { card.open = false; card.reset(); if (island && island.islandOpen) island.islandOpen = false; }
 
     readonly property bool wantOpen: island ? island.islandOpen : false
     onWantOpenChanged: {
@@ -32,7 +32,7 @@ PlasmaCore.Dialog {
         }
     }
     Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; dlg.requestActivate(); } }
-    Timer { id: closeTimer; interval: 220; onTriggered: if (!dlg.wantOpen) dlg.visible = false }
+    Timer { id: closeTimer; interval: 290; onTriggered: if (!dlg.wantOpen) dlg.visible = false }
 
     mainItem: IslandCard {
         id: card

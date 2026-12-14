@@ -1,7 +1,7 @@
 // L'isola grande: card nera con la vista giusta (sistema, musica o timer).
-// Apertura come il Centro di controllo: compare con una dissolvenza veloce e
-// si ingrandisce appena (da 0,94 a 1) con una molla morbida, ancorata alla barra.
-// Chiusura: dissolvenza rapida e leggero rimpicciolimento, senza rimbalzi.
+// Apertura come il Centro di controllo, con un rimbalzino in stile Pixel:
+// compare con una dissolvenza veloce e cresce oltre la misura, poi si assesta.
+// Chiusura: prima un piccolo "respiro" in fuori, poi si rimpicciolisce e svanisce.
 import QtQuick
 import QtQuick.Layouts
 
@@ -16,6 +16,8 @@ Item {
     readonly property real pillW: view === "music" ? 232 : view === "timer" ? 150 : 40
     width: fullW
     height: fullH
+    // finestra nascosta di colpo (clic fuori): la prossima apertura riparte piccola
+    function reset() { openAnim.stop(); closeAnim.stop(); shape.opacity = 0; shape.scale = 0.9; }
     implicitWidth: fullW
     implicitHeight: fullH
 
@@ -29,10 +31,29 @@ Item {
         color: "#0a0b0e"
         antialiasing: true
         transformOrigin: card.fromBottom ? Item.Bottom : Item.Top
-        opacity: card.open ? 1 : 0
-        scale: card.open ? 1 : 0.94
-        Behavior on opacity { NumberAnimation { duration: card.open ? 150 : 130; easing.type: Easing.OutCubic } }
-        Behavior on scale { SpringAnimation { spring: 3.5; damping: 0.32; epsilon: 0.002 } }
+        opacity: 0
+        scale: 0.9
+
+        ParallelAnimation {
+            id: openAnim
+            NumberAnimation { target: shape; property: "opacity"; to: 1; duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { target: shape; property: "scale"; to: 1; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
+        }
+        SequentialAnimation {
+            id: closeAnim
+            NumberAnimation { target: shape; property: "scale"; to: 1.03; duration: 90; easing.type: Easing.OutQuad }
+            ParallelAnimation {
+                NumberAnimation { target: shape; property: "scale"; to: 0.88; duration: 170; easing.type: Easing.InCubic }
+                NumberAnimation { target: shape; property: "opacity"; to: 0; duration: 170; easing.type: Easing.InCubic }
+            }
+        }
+        Connections {
+            target: card
+            function onOpenChanged() {
+                if (card.open) { closeAnim.stop(); openAnim.restart(); }
+                else { openAnim.stop(); closeAnim.restart(); }
+            }
+        }
 
         Item {
             id: clipper
