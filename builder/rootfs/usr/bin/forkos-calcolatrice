@@ -1,0 +1,17 @@
+#!/usr/bin/python3
+# Calcolatrice ForkOS (GPL-3.0-or-later): avvia l'interfaccia QML.
+import sys
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtQml import QQmlApplicationEngine
+
+app = QGuiApplication(sys.argv)
+app.setApplicationName("Calcolatrice")
+app.setOrganizationName("ForkOS")
+app.setDesktopFileName("org.forkos.calcolatrice")   # icona e nome giusti nella dock
+app.setWindowIcon(QIcon.fromTheme("accessories-calculator"))
+engine = QQmlApplicationEngine()
+engine.load(QUrl.fromLocalFile("/usr/share/forkos/calcolatrice/Main.qml"))
+if not engine.rootObjects():
+    sys.exit(1)
+sys.exit(app.exec())

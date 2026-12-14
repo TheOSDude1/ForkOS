@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>ForkOS · Calcolatrice (anteprima)</title>
+<style>
+:root{--accent:#2563EB}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#eef1f6;color:#15171c}
+h1{font-size:22px;margin:24px 28px 4px}
+p.sub{margin:0 28px 20px;color:#5d6472;font-size:14px;max-width:900px;line-height:1.5}
+.row{display:flex;gap:40px;margin:0 28px 30px;flex-wrap:wrap;align-items:flex-start}
+.win{width:340px;border-radius:24px;overflow:hidden;box-shadow:0 18px 50px rgba(10,20,40,.22);background:#fcfcfe}
+.dark .win{background:#16181e;color:#eceef3}
+.tb{height:40px;display:flex;align-items:center;padding:0 14px;gap:8px}
+.tb i{width:12px;height:12px;border-radius:50%;background:#d6dae2}.dark .tb i{background:#2f333c}
+.tb span{flex:1;text-align:center;font-size:13px;color:#5d6472;margin-right:44px}
+.disp{padding:8px 24px 16px;text-align:right}
+.hist{font-size:15px;color:#8a909c;min-height:22px}
+.res{font-size:56px;font-weight:300;letter-spacing:-1px;line-height:1.1}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:6px 18px 20px}
+.k{height:64px;border-radius:22px;background:#e8ebf1;display:grid;place-items:center;font-size:22px}
+.dark .k{background:#2a2e37}
+.k.f{background:#d7dce6;font-size:19px}.dark .k.f{background:#3a3f4a}
+.k.op{background:#dbe6ff;color:var(--accent);font-size:24px}.dark .k.op{background:#1e3a8a;color:#bcd0ff}
+.k.eq{background:var(--accent);color:#fff}
+.k.z{grid-column:span 2;justify-content:start;padding-left:26px}
+.tabs{display:flex;gap:6px;justify-content:center;padding:0 0 10px}
+.tabs b{font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;color:#5d6472}
+.tabs b.on{background:#e8ebf1;color:#15171c}.dark .tabs b.on{background:#2a2e37;color:#eceef3}
+.side{width:260px;font-size:14px;color:#3d4350;line-height:1.6}
+.side h3{font-size:15px;margin:0 0 6px}
+.hl{background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 6px 18px rgba(10,20,40,.08);margin-bottom:12px}
+.hl div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eef0f4;font-size:13px}
+.hl div:last-child{border:0}.hl small{color:#8a909c}
+</style>
+</head>
+<body>
+<h1>Calcolatrice ForkOS — anteprima</h1>
+<p class="sub">App nuova al posto di KCalc, nello stile del Centro di controllo: risultato grande, tasti a pillola arrotondati, operazioni in blu chiaro, “=” in blu pieno. Si usa anche da tastiera (numeri, + − × ÷, Invio, Canc, Esc). In alto: <b>Base</b> e <b>Scientifica</b> (sin, cos, radice, potenze, π, parentesi). La cronologia dei calcoli si apre con un clic sul calcolo precedente.</p>
+
+<div class="row">
+ <div class="win">
+  <div class="tb"><i></i><i></i><i></i><span>Calcolatrice</span></div>
+  <div class="tabs"><b class="on">Base</b><b>Scientifica</b></div>
+  <div class="disp"><div class="hist">1.250 × 12 =</div><div class="res">15.000</div></div>
+  <div class="keys">
+   <div class="k f">C</div><div class="k f">±</div><div class="k f">%</div><div class="k op">÷</div>
+   <div class="k">7</div><div class="k">8</div><div class="k">9</div><div class="k op">×</div>
+   <div class="k">4</div><div class="k">5</div><div class="k">6</div><div class="k op">−</div>
+   <div class="k">1</div><div class="k">2</div><div class="k">3</div><div class="k op">+</div>
+   <div class="k z">0</div><div class="k">,</div><div class="k eq">=</div>
+  </div>
+ </div>
+
+ <div class="dark"><div class="win">
+  <div class="tb"><i></i><i></i><i></i><span>Calcolatrice</span></div>
+  <div class="tabs"><b>Base</b><b class="on">Scientifica</b></div>
+  <div class="disp"><div class="hist">√(144) + 2² =</div><div class="res">16</div></div>
+  <div class="keys">
+   <div class="k f">sin</div><div class="k f">cos</div><div class="k f">tan</div><div class="k f">π</div>
+   <div class="k f">√</div><div class="k f">x²</div><div class="k f">(</div><div class="k f">)</div>
+   <div class="k f">C</div><div class="k f">⌫</div><div class="k f">%</div><div class="k op">÷</div>
+   <div class="k">7</div><div class="k">8</div><div class="k">9</div><div class="k op">×</div>
+   <div class="k">4</div><div class="k">5</div><div class="k">6</div><div class="k op">−</div>
+   <div class="k">1</div><div class="k">2</div><div class="k">3</div><div class="k op">+</div>
+   <div class="k z">0</div><div class="k">,</div><div class="k eq">=</div>
+  </div>
+ </div></div>
+
+ <div class="side">
+  <div class="hl"><h3>Cronologia</h3>
+   <div><small>1.250 × 12</small><b>15.000</b></div>
+   <div><small>√(144) + 2²</small><b>16</b></div>
+   <div><small>89,90 × 0,22</small><b>19,778</b></div>
+  </div>
+  Segue il tema chiaro/scuro e il colore d'accento. Separatore dei decimali con la virgola (italiano). Finestra piccola e ridimensionabile; i tasti si adattano.
+ </div>
+</div>
+</body>
+</html>

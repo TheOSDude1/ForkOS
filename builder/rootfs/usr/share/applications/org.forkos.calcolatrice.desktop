@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Calcolatrice
+GenericName=Calcolatrice
+Comment=Calcoli semplici e scientifici
+Exec=forkos-calcolatrice
+Icon=accessories-calculator
+Terminal=false
+Categories=Qt;Utility;Calculator;
+Keywords=calcolatrice;calcolo;conti;matematica;calculator;
+StartupWMClass=org.forkos.calcolatrice

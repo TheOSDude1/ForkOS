@@ -187,6 +187,8 @@ test -x /usr/libexec/forkos/forkos-apps
 test -x /usr/libexec/forkos/forkos-qs
 test -x /usr/libexec/forkos/forkos-meteo
 test -x /usr/libexec/forkos/forkos-bar
+test -x /usr/bin/forkos-calcolatrice
+python3 -c "import PySide6.QtQuick" || echo "::warning::PySide6 (QtQuick) mancante: la Calcolatrice non partirà"
 test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"

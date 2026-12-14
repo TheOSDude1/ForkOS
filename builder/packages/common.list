@@ -76,3 +76,9 @@ rfkill
 xdg-utils
 # Gestore di password (al posto di KWallet Manager)
 keepassxc
+# Calcolatrice ForkOS (app QML avviata con PySide6)
+python3-pyside6.qtquick
+python3-pyside6.qtqml
+python3-pyside6.qtgui
+qml6-module-qtquick-window
+qml6-module-qtquick-layouts
