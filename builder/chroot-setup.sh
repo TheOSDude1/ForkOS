@@ -205,7 +205,7 @@ echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/l
 # Schermata di accesso ForkOS: anche se un altro file di SDDM sceglie un tema, vince ForkOS
 test -f /usr/share/sddm/themes/forkos/Main.qml
 for f in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
-    [ -f "$f" ] && [ "$(basename "$f")" != forkos.conf ] && sed -i 's/^Current=.*/Current=forkos/' "$f"
+    [ -f "$f" ] && [ "$(basename "$f")" != zz-forkos.conf ] && sed -i -e 's/^Current=.*/Current=forkos/' -e 's/^InputMethod=.*/InputMethod=/' "$f"
 done
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)
