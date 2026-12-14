@@ -202,4 +202,10 @@ PlasmoidItem {
         if (useWindow) islandOpen = true;
     }
 
+    // Plasma vuole comunque una rappresentazione "piena": senza, mostra l'elemento
+    // principale (vuoto) al posto della pillola. Questa non si apre mai: vedi onExpandedChanged.
+    fullRepresentation: Item {
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 1
+    }
 }
