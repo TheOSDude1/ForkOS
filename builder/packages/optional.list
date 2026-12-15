@@ -1,0 +1,7 @@
+# Pacchetti installati uno alla volta: se uno non si installa la build continua
+# e l'errore compare come avviso nel riepilogo della build (visibile a tutti).
+# stile dei controlli ForkOS (pulsanti e caselle arrotondati)
+qt6-style-kvantum
+# la schermata di accesso usa KWin come il desktop
+kwin-wayland
+layer-shell-qt

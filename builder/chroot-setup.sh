@@ -27,7 +27,20 @@ apt-get -y full-upgrade
 log "Installazione pacchetti ($ARCH)"
 mapfile -t PKGS < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$SRC/packages/common.list" "$SRC/packages/$ARCH.list" | grep -v '^$')
 printf '  %s\n' "${PKGS[@]}"
-apt-get install -y -o Dpkg::Options::=--force-confold "${PKGS[@]}"
+if ! apt-get install -y -o Dpkg::Options::=--force-confold "${PKGS[@]}" 2>&1 | tee /tmp/forkos-apt.log; then
+    # l'errore di apt nel riepilogo della build (leggibile anche senza accesso ai log)
+    grep -E '^E:|Depends:|Conflicts:|Breaks:|not installable|Unable to|unmet' /tmp/forkos-apt.log | head -15 | sed 's/^/::error::apt: /'
+    exit 100
+fi
+
+log "Pacchetti facoltativi"
+mapfile -t OPT < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$SRC/packages/optional.list" | grep -v '^$')
+for pkg in "${OPT[@]}"; do
+    if ! apt-get install -y -o Dpkg::Options::=--force-confold "$pkg" > /tmp/forkos-apt-opt.log 2>&1; then
+        echo "::warning::Pacchetto non installato: $pkg"
+        grep -E '^E:|Depends:|Conflicts:|Breaks:|not installable|Unable to|unmet' /tmp/forkos-apt-opt.log | head -8 | sed "s/^/::warning::$pkg: /"
+    fi
+done
 
 log "Controllo che nessun pacchetto Snap sia stato installato"
 if dpkg -s snapd >/dev/null 2>&1; then echo "ERRORE: snapd installato" >&2; exit 1; fi
@@ -209,14 +222,21 @@ test -x /usr/bin/forkos-impostazioni && test -f /usr/share/forkos/impostazioni/M
 log "Tema Kvantum ForkOS"
 /usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12
 test -f /usr/share/Kvantum/ForkOS/ForkOS.svg && test -f /usr/share/Kvantum/ForkOSDark/ForkOSDark.kvconfig
-ls /usr/lib/*/qt6/plugins/styles/ 2>/dev/null | grep -qi kvantum || { echo "ERRORE: manca lo stile Kvantum per Qt 6"; exit 1; }
+if ! ls /usr/lib/*/qt6/plugins/styles/ 2>/dev/null | grep -qi kvantum; then
+    echo "::warning::Stile Kvantum assente: le app restano con lo stile Breeze"
+    sed -i 's/^widgetStyle=kvantum/widgetStyle=Breeze/' /usr/share/forkos/xdg/kdeglobals \
+        /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/defaults
+fi
 
 # Schermata di accesso ForkOS: anche se un altro file di SDDM sceglie un tema, vince ForkOS
 # (nel registro della build: configurazione di SDDM e driver di input di Xorg)
 for f in /usr/lib/sddm/sddm.conf.d/*.conf /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
     [ -f "$f" ] && { echo "--- $f"; cat "$f"; }
 done
-command -v kwin_wayland >/dev/null || { echo "ERRORE: manca kwin_wayland per la schermata di accesso"; exit 1; }
+if ! command -v kwin_wayland >/dev/null || ! ls /usr/lib/*/qt6/plugins/wayland-shell-integration/ 2>/dev/null | grep -qi layer; then
+    echo "::warning::KWin o layer-shell-qt assenti: la schermata di accesso resta con le impostazioni di SDDM"
+    sed -i -e '/^DisplayServer=/d' -e '/^GreeterEnvironment=/d' -e '/^CompositorCommand=/d' /etc/sddm.conf.d/zz-forkos.conf
+fi
 test -f /usr/share/sddm/themes/forkos/Main.qml
 for f in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
     [ -f "$f" ] && [ "$(basename "$f")" != zz-forkos.conf ] && sed -i -e 's/^Current=.*/Current=forkos/' -e 's/^InputMethod=.*/InputMethod=/' -e '/^DisplayServer=/d' -e '/^CompositorCommand=/d' -e '/^GreeterEnvironment=/d' "$f"
