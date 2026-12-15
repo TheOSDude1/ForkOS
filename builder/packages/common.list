@@ -14,6 +14,10 @@ language-pack-gnome-it
 # --- Desktop KDE Plasma 6 (Wayland) e login
 kubuntu-desktop
 sddm
+# la schermata di accesso gira su X11: senza questi driver mouse e tastiera non funzionano
+xserver-xorg
+xserver-xorg-input-libinput
+xserver-xorg-input-all
 fonts-inter
 
 # --- Installer grafico

@@ -203,6 +203,11 @@ command -v notify-send >/dev/null || echo "::warning::notify-send mancante: i Pr
 test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 # Schermata di accesso ForkOS: anche se un altro file di SDDM sceglie un tema, vince ForkOS
+# (nel registro della build: configurazione di SDDM e driver di input di Xorg)
+for f in /usr/lib/sddm/sddm.conf.d/*.conf /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
+    [ -f "$f" ] && { echo "--- $f"; cat "$f"; }
+done
+ls /usr/lib/xorg/modules/input/ 2>/dev/null || echo "ATTENZIONE: nessun driver di input per Xorg"
 test -f /usr/share/sddm/themes/forkos/Main.qml
 for f in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
     [ -f "$f" ] && [ "$(basename "$f")" != zz-forkos.conf ] && sed -i -e 's/^Current=.*/Current=forkos/' -e 's/^InputMethod=.*/InputMethod=/' "$f"

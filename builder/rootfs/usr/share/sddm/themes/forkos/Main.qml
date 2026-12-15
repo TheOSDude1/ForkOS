@@ -73,6 +73,7 @@ Rectangle {
             anchors.fill: parent
             active: !root.softwareRendering && wall.status === Image.Ready
             source: "Blur.qml"
+            layer.enabled: true          // sfocatura calcolata una volta sola, non a ogni fotogramma
             onLoaded: { item.source = wall; item.amount = Qt.binding(() => root.done ? 0 : 1); }
         }
         Rectangle { anchors.fill: parent; color: "#0a0e18"; opacity: root.done ? 0 : 0.18; Behavior on opacity { NumberAnimation { duration: 600 } } }

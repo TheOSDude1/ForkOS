@@ -31,7 +31,9 @@ PlasmaCore.Dialog {
             closeTimer.restart();     // la finestra sparisce a fine animazione
         }
     }
-    Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; dlg.requestActivate(); } }
+    // come il Centro di controllo: niente requestActivate, il fuoco lo dà KWin
+    // (così il clic sul desktop la toglie dal fuoco e la chiude)
+    Timer { id: openTimer; interval: 16; onTriggered: card.open = true }
     Timer { id: closeTimer; interval: 290; onTriggered: if (!dlg.wantOpen) dlg.visible = false }
 
     mainItem: IslandCard {
