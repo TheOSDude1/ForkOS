@@ -234,6 +234,8 @@ if [ -f "$LOCKQML" ] && [ -f /usr/share/forkos/lockscreen/LockScreen.qml ]; then
 else
     echo "::warning::Schermata di blocco di Plasma non trovata in $LOCKQML: resta quella di KDE"
 fi
+# opzioni della schermata di blocco preparate all'accesso e a ogni modifica
+systemctl --global enable forkos-lockscreen-sync.service forkos-lockscreen-sync.path
 
 # Dolphin ForkOS: barra in alto, tasto destro, barra a sinistra
 test -f /usr/share/forkos/data/kxmlgui5/dolphin/dolphinui.rc && test -f /usr/share/forkos/xdg/dolphinrc

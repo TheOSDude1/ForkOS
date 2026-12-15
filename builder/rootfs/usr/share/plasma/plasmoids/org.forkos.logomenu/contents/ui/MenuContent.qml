@@ -46,9 +46,9 @@ ColumnLayout {
         Entry { label: "Centro software…"; cmd: "plasma-discover" }
         Sep {}
         Entry { label: "Sospendi"; cmd: "systemctl suspend" }
-        Entry { label: "Riavvia…"; cmd: menuRoot.prompt + "promptReboot" }
-        Entry { label: "Spegni…"; cmd: menuRoot.prompt + "promptShutDown" }
+        Entry { label: "Riavvia"; cmd: menuRoot.shutdown + "logoutAndReboot || systemctl reboot" }
+        Entry { label: "Spegni"; cmd: menuRoot.shutdown + "logoutAndShutdown || systemctl poweroff" }
         Sep {}
-        Entry { label: "Termina sessione"; cmd: menuRoot.prompt + "promptLogout" }
+        Entry { label: "Termina sessione"; cmd: menuRoot.shutdown + "logout" }
         Item { implicitHeight: 4 }
     }

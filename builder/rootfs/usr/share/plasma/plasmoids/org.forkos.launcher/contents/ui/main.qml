@@ -43,7 +43,7 @@ PlasmoidItem {
     }
     function shutdown() {
         root.expanded = false;
-        if (runner.item) runner.item.run("dbus-send --session --type=method_call --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptShutDown");
+        if (runner.item) runner.item.run("dbus-send --session --type=method_call --dest=org.kde.Shutdown /Shutdown org.kde.Shutdown.logoutAndShutdown || systemctl poweroff");
     }
     onExpandedChanged: if (expanded) { query = ""; refresh(); }
     Component.onCompleted: refresh()

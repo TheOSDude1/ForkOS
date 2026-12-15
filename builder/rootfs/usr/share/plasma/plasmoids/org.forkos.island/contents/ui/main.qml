@@ -130,8 +130,12 @@ PlasmoidItem {
         // scorrono insieme all'isola invece di scattare
         property real animW: targetW
         Behavior on animW { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }
-        visible: root.showIsland
-        Layout.minimumWidth: root.showIsland ? Math.ceil(animW) + Kirigami.Units.smallSpacing * 2 : 0
+        // spenta da Impostazioni → Fork Island: larghezza 0 e pillola invisibile
+        // (Plasma ignora "visible: false" sulla rappresentazione compatta e la
+        // pillola restava disegnata fuori posto); riaccesa torna com'era
+        property real onW: root.showIsland ? 1 : 0
+        Behavior on onW { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Layout.minimumWidth: Math.ceil((animW + Kirigami.Units.smallSpacing * 2) * onW)
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
 
@@ -142,7 +146,9 @@ PlasmoidItem {
             height: (root.mode === "rest" ? 12 : compact.pillH) + (compact.hot ? (root.mode === "rest" ? 6 : 2) : 0)
             radius: height / 2
             color: root.islandColor
-            scale: area.pressed ? 0.94 : 1
+            visible: compact.onW > 0
+            opacity: compact.onW
+            scale: (area.pressed ? 0.94 : 1) * (0.6 + 0.4 * compact.onW)
             Behavior on scale { SpringAnimation { spring: 4; damping: 0.35; epsilon: 0.005 } }
             Behavior on height { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }
             border.width: root.borderStyle === "none" ? 0 : (root.mode === "rest" ? 2 : 1.5)
@@ -179,6 +185,7 @@ PlasmoidItem {
         MouseArea {
             id: area
             anchors.fill: parent
+            enabled: root.showIsland
             hoverEnabled: true
             cursorShape: Qt.ArrowCursor
             onClicked: root.toggleIsland()

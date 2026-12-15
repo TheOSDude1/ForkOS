@@ -9,5 +9,11 @@ case ":${XDG_DATA_DIRS:-}:" in
     *:/usr/share/forkos/data:*) ;;
     *) export XDG_DATA_DIRS="/usr/share/forkos/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
 esac
-# La schermata di blocco ForkOS legge le sue opzioni da ~/.config/forkosrc
-export QML_XHR_ALLOW_FILE_READ=1
+# App Flatpak (Firefox): le loro voci nel menu e nel dock stanno qui. Se
+# XDG_DATA_DIRS era vuota, la riga sopra le avrebbe tolte e Firefox non partiva.
+for d in "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share" /var/lib/flatpak/exports/share; do
+    case ":${XDG_DATA_DIRS}:" in
+        *:"$d":*) ;;
+        *) export XDG_DATA_DIRS="${XDG_DATA_DIRS}:$d" ;;
+    esac
+done

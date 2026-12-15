@@ -1,0 +1,11 @@
+# ForkOS: opzioni e sfondo della schermata di blocco (vedi lo script)
+[Unit]
+Description=ForkOS: prepara la schermata di blocco
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/forkos/forkos-lockscreen-sync
+
+[Install]
+WantedBy=graphical-session.target

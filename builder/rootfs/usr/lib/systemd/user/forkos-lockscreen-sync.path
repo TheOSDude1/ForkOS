@@ -1,0 +1,14 @@
+# ForkOS: rifà le opzioni della schermata di blocco quando cambiano le
+# impostazioni ForkOS, lo sfondo del desktop o quello del blocco schermo
+[Unit]
+Description=ForkOS: segue le impostazioni della schermata di blocco
+
+[Path]
+PathChanged=%h/.config/forkosrc
+PathChanged=%h/.config/plasma-org.kde.plasma.desktop-appletsrc
+PathChanged=%h/.config/kscreenlockerrc
+PathChanged=%h/.config/kdeglobals
+Unit=forkos-lockscreen-sync.service
+
+[Install]
+WantedBy=default.target

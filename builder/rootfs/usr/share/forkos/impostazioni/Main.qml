@@ -1272,12 +1272,17 @@ Window {
             x: sl.frac * (parent.width - width)
             color: win.accent; border.width: 4; border.color: "white"
         }
+        // "moved" al massimo ogni 120 ms e solo se il valore è cambiato: ogni
+        // "moved" avvia un comando (volume, luminosità); a ogni pixel la CPU andava al 100%
+        property real sent: NaN
+        function send() { var v = Math.round(sl.value); if (v !== sl.sent) { sl.sent = v; sl.moved(sl.value); } }
+        Timer { id: throttle; interval: 120; onTriggered: sl.send() }
         MouseArea {
             anchors.fill: parent
-            function at(mx) { var f = Math.max(0, Math.min(1, mx / width)); sl.value = sl.from + f * (sl.to - sl.from); sl.moved(sl.value); }
-            onPressed: (m) => at(m.x)
+            function at(mx) { var f = Math.max(0, Math.min(1, mx / width)); sl.value = sl.from + f * (sl.to - sl.from); if (!throttle.running) throttle.start(); }
+            onPressed: (m) => { sl.sent = NaN; at(m.x); }
             onPositionChanged: (m) => at(m.x)
-            onReleased: sl.released(sl.value)
+            onReleased: { throttle.stop(); sl.send(); sl.released(sl.value); }
         }
     }
     component Segmented: Rectangle {

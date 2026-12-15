@@ -46,6 +46,12 @@ apply_appearance() {
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$deco"
     dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure || true
     kvantum_theme "$1"
+    # Kvantum legge il tema solo all'avvio delle app: la barra e il desktop
+    # (plasmashell) ripartono subito, così anche il menu del tasto destro del
+    # desktop diventa chiaro/scuro. Le altre app lo prendono alla prossima apertura.
+    if grep -qs '^widgetStyle=kvantum' "$HOME/.config/kdeglobals" /usr/share/forkos/xdg/kdeglobals; then
+        ( sleep 1; systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 ) &
+    fi
 }
 
 # Stile delle app (Kvantum): tema chiaro o scuro. Le app già aperte lo prendono

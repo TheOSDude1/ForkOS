@@ -34,24 +34,21 @@ Item {
     onClearPassword: { pw.text = ""; }
 
     // ---------------------------------------------------------------- opzioni
-    property var cfg: ({ Layout: "center", Weight: "light", Size: "big", Color: "white", H24: "true", Seconds: "false", Date: "true" })
-    function readConfig() {
-        var dir = String(StandardPaths.writableLocation(StandardPaths.ConfigLocation));
-        var x = new XMLHttpRequest();
-        x.onreadystatechange = function () {
-            if (x.readyState !== XMLHttpRequest.DONE || !x.responseText) return;
-            var c = Object.assign({}, root.cfg), inGroup = false, lines = x.responseText.split("\n");
-            for (var i = 0; i < lines.length; i++) {
-                var l = lines[i].trim();
-                if (l.charAt(0) === "[") { inGroup = (l === "[LockScreen]"); continue; }
-                var m = l.match(/^([A-Za-z0-9]+)\s*=\s*(.*)$/);
-                if (inGroup && m) c[m[1]] = m[2];
-            }
-            root.cfg = c;
-        };
-        try { x.open("GET", dir + "/forkosrc"); x.send(); } catch (e) { console.log("forkos-lockscreen: opzioni non lette:", e); }
+    // ~/.config/forkos/LockConfig.qml, scritto da /usr/libexec/forkos/forkos-lockscreen-sync
+    // (Impostazioni → Sfondo e stili → Lock screen). Un file QML si carica sempre,
+    // anche senza le variabili d'ambiente della sessione (questa schermata parte da KWin).
+    property var cfg: ({ Layout: "center", Weight: "light", Size: "big", Color: "white", H24: "true", Seconds: "false", Date: "true", Wallpaper: "" })
+    Loader {
+        id: cfgLoader
+        source: String(StandardPaths.writableLocation(StandardPaths.ConfigLocation)) + "/forkos/LockConfig.qml"
+        onLoaded: {
+            var o = item;
+            root.cfg = { Layout: o.layout, Weight: o.weight, Size: o.size, Color: o.color,
+                         H24: o.h24 ? "true" : "false", Seconds: o.seconds ? "true" : "false",
+                         Date: o.date ? "true" : "false", Wallpaper: o.wallpaper || "" };
+        }
+        onStatusChanged: if (status === Loader.Error) console.log("forkos-lockscreen: opzioni non trovate, uso quelle predefinite")
     }
-    Component.onCompleted: readConfig()
     readonly property string layoutId: cfg.Layout === "left" || cfg.Layout === "bottom" ? cfg.Layout : "center"
     readonly property color accent: "#2563EB"
     readonly property color clockColor: cfg.Color === "accent" ? Qt.lighter(palette.highlight, 1.6) : "white"
@@ -90,11 +87,26 @@ Item {
     // ---------------------------------------------------------------- sfondo
     // lo sfondo (Impostazioni → Sfondo e stili → Sfondo) lo disegna kscreenlocker
     // sotto questa schermata: qui si sfoca quando compare la password
-    Rectangle { anchors.fill: parent; color: "#1d3c8f"; visible: typeof wallpaper === "undefined" || !wallpaper }
+    // sfondo: quello scelto nelle Impostazioni (di norma lo stesso del desktop);
+    // se manca, quello che disegna kscreenlocker
+    Rectangle { anchors.fill: parent; color: "#1d3c8f"; visible: !root.wallItem }
+    Image {
+        id: ownWall
+        anchors.fill: parent
+        source: root.cfg.Wallpaper
+        fillMode: Image.PreserveAspectCrop
+        sourceSize.width: 2560
+        asynchronous: false
+        cache: false
+        visible: false
+    }
+    readonly property bool hasOwnWall: ownWall.status === Image.Ready
+    readonly property var wallItem: hasOwnWall ? ownWall : (typeof wallpaper !== "undefined" ? wallpaper : null)
+    Image { anchors.fill: parent; source: ownWall.source; fillMode: Image.PreserveAspectCrop; sourceSize.width: 2560; visible: root.hasOwnWall && GraphicsInfo.api === GraphicsInfo.Software }
     MultiEffect {
         anchors.fill: parent
-        visible: GraphicsInfo.api !== GraphicsInfo.Software && typeof wallpaper !== "undefined" && !!wallpaper
-        source: typeof wallpaper !== "undefined" ? wallpaper : null
+        visible: GraphicsInfo.api !== GraphicsInfo.Software && !!root.wallItem
+        source: root.wallItem
         autoPaddingEnabled: false
         blurEnabled: true
         blurMax: 64

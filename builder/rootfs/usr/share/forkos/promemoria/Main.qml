@@ -126,7 +126,7 @@ Window {
     Timer { id: hideDone; interval: 900; onTriggered: { win.justDone = ""; win.rebuild(); } }
     function addItem() {
         var lid = isSmart(view) ? (db.lists.length ? db.lists[0].id : "principale") : view;
-        var it = { id: store.newId(), list: lid, text: "", note: "", due: view === "today" ? today() : "",
+        var it = { id: store.newId(), list: lid, text: "", note: "", due: (view === "today" || view === "scheduled") ? today() : "",
                    time: "", flagged: view === "flagged", done: false, doneAt: "",
                    created: new Date().toISOString(), notified: false };
         db.items.push(it);
@@ -438,8 +438,13 @@ Window {
                             font.strikeout: model.done
                             selectByMouse: true
                             wrapMode: TextInput.Wrap
-                            Component.onCompleted: if (win.editingId === model.rid) forceActiveFocus()
-                            onEditingFinished: win.finishEdit(model.rid, text)
+                            // il fuoco arriva dopo che la lista ha finito di sistemare le righe:
+                            // dato subito, la lista se lo riprendeva e il promemoria nuovo
+                            // (ancora vuoto) veniva cancellato
+                            Component.onCompleted: if (win.editingId === model.rid) focusLater.start()
+                            Timer { id: focusLater; interval: 60; onTriggered: { txt.forceActiveFocus(); txt.gotFocus = true; } }
+                            property bool gotFocus: false
+                            onEditingFinished: if (win.editingId !== model.rid || gotFocus) win.finishEdit(model.rid, text)
                             Keys.onReturnPressed: { focus = false; }
                             Text { visible: !parent.text && parent.activeFocus; text: "Nuovo promemoria"; color: win.ink2; font: parent.font }
                         }
@@ -530,7 +535,7 @@ Window {
                 model: [["rename", "Rinomina"], ["delete", "Elimina lista"]]
                 Rectangle {
                     Layout.fillWidth: true; Layout.preferredHeight: 30; radius: 8
-                    visible: modelData[0] !== "delete" || win.db.lists.length > 1
+                    visible: modelData[0] !== "delete" || (win.rev >= 0 && win.db.lists.length > 1)
                     color: mArea.containsMouse ? win.chip : "transparent"
                     Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: modelData[1]; font.pixelSize: 13; color: modelData[0] === "delete" ? win.red : win.ink }
                     MouseArea {

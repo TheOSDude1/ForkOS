@@ -1,0 +1,128 @@
+#!/usr/bin/python3
+# ForkOS (GPL-3.0-or-later): prepara le opzioni della schermata di blocco.
+#
+# La schermata di blocco (kscreenlocker_greet) parte da KWin, che non riceve le
+# variabili d'ambiente della sessione Plasma: non può leggere ~/.config/forkosrc
+# da sola. Questo script scrive ~/.config/forkos/LockConfig.qml (un file QML
+# che la schermata carica con un Loader) con layout, orologio e sfondo.
+#
+# Parte all'accesso e ogni volta che cambiano forkosrc, lo sfondo del desktop o
+# kscreenlockerrc (unità systemd forkos-lockscreen-sync.path), e dalle Impostazioni.
+import glob
+import json
+import os
+import re
+import subprocess
+
+HOME = os.path.expanduser("~")
+CFG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+DEFAULT_WALL = "/usr/share/wallpapers/ForkOS/"
+LOCK_DEFAULTS = {"Layout": "center", "Weight": "light", "Size": "big", "Color": "white",
+                 "H24": "true", "Seconds": "false", "Date": "true"}
+
+
+def kgroups(path):
+    """file KConfig -> {"[a][b]": {chiave: valore}} (i gruppi annidati restano come testo)"""
+    groups, cur = {}, None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                if line.startswith("["):
+                    cur = line.strip()
+                    groups.setdefault(cur, {})
+                elif cur is not None and "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    groups[cur][k.strip()] = v.strip()
+    except OSError:
+        pass
+    return groups
+
+
+def dark_mode():
+    g = kgroups(os.path.join(CFG, "kdeglobals")).get("[General]", {})
+    return "dark" in g.get("ColorScheme", "").lower()
+
+
+def resolve(img):
+    """file://… o pacchetto di sfondi (cartella) -> percorso di un'immagine"""
+    p = re.sub(r"^file://", "", img or "")
+    if not p:
+        p = DEFAULT_WALL
+    if os.path.isdir(p):
+        sub = "contents/images_dark" if dark_mode() and os.path.isdir(os.path.join(p, "contents/images_dark")) else "contents/images"
+        files = glob.glob(os.path.join(p, sub, "*"))
+
+        def area(f):
+            m = re.search(r"(\d+)x(\d+)", os.path.basename(f))
+            return int(m.group(1)) * int(m.group(2)) if m else 0
+        files.sort(key=area)
+        return files[-1] if files else ""
+    return p if os.path.isfile(p) else ""
+
+
+def desktop_wallpaper():
+    groups = kgroups(os.path.join(CFG, "plasma-org.kde.plasma.desktop-appletsrc"))
+    # il contenitore del desktop è quello con lo sfondo e senza "formfactor" di pannello
+    best = ""
+    for name, keys in groups.items():
+        m = re.match(r"^\[Containments\]\[(\d+)\]\[Wallpaper\]\[org\.kde\.image\]\[General\]$", name)
+        if m and keys.get("Image"):
+            parent = groups.get("[Containments][%s]" % m.group(1), {})
+            if parent.get("plugin", "org.kde.desktopcontainment") in ("org.kde.desktopcontainment", "org.kde.plasma.folder"):
+                return keys["Image"]
+            best = best or keys["Image"]
+    return best
+
+
+def main():
+    fork = kgroups(os.path.join(CFG, "forkosrc"))
+    lock = dict(LOCK_DEFAULTS)
+    lock.update({k: v for k, v in fork.get("[LockScreen]", {}).items() if k in LOCK_DEFAULTS})
+    same = fork.get("[Style]", {}).get("SameWallpaper", "true") != "false"
+
+    desk = desktop_wallpaper()
+    if same:
+        img = resolve(desk)
+        # anche kscreenlocker (anteprima nelle impostazioni di KDE) usa lo stesso sfondo
+        if desk:
+            cur = kgroups(os.path.join(CFG, "kscreenlockerrc")).get("[Greeter][Wallpaper][org.kde.image][General]", {}).get("Image", "")
+            if cur != desk:
+                for key in ("Image", "PreviewImage"):
+                    try:
+                        subprocess.run(["kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
+                                        "--group", "org.kde.image", "--group", "General", "--key", key, "--", desk], check=False)
+                    except OSError:
+                        pass
+    else:
+        img = resolve(kgroups(os.path.join(CFG, "kscreenlockerrc")).get("[Greeter][Wallpaper][org.kde.image][General]", {}).get("Image", ""))
+    if not img:
+        img = resolve(DEFAULT_WALL)
+
+    props = {"layout": lock["Layout"], "weight": lock["Weight"], "size": lock["Size"], "color": lock["Color"],
+             "h24": lock["H24"] != "false", "seconds": lock["Seconds"] == "true", "date": lock["Date"] != "false",
+             "wallpaper": ("file://" + img) if img else ""}
+    lines = ["// Creato da /usr/libexec/forkos/forkos-lockscreen-sync: non modificare a mano.",
+             "import QtQuick", "QtObject {"]
+    for k, v in props.items():
+        t = "bool" if isinstance(v, bool) else "string"
+        lines.append("    property %s %s: %s" % (t, k, json.dumps(v)))
+    lines.append("}")
+    out_dir = os.path.join(CFG, "forkos")
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, "LockConfig.qml")
+    text = "\n".join(lines) + "\n"
+    try:
+        with open(out, encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
+    tmp = out + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, out)
+
+
+if __name__ == "__main__":
+    main()

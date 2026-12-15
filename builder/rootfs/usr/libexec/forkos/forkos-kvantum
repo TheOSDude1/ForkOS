@@ -579,10 +579,10 @@ interior=false
 inherits=PanelButtonCommand
 frame.element=menu
 interior.element=menu
-frame.top=6
-frame.bottom=6
-frame.left=6
-frame.right=6
+frame.top=%(menur)d
+frame.bottom=%(menur)d
+frame.left=%(menur)d
+frame.right=%(menur)d
 frame.expansion=%(panel)d
 text.normal.color=%(text)s
 
@@ -654,7 +654,7 @@ interior=false
 
 [Window]
 interior=false
-""" % dict(dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
+""" % dict(menur=max(8, min(14, r)), dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
            light=mix("#ffffff", c["btn"], 0.5), midlight=mix("#ffffff", c["btn"], 0.2),
            darkc=c["border"], mid=c["border"], acc=acc, text=text,
            disabled=mix(text, c["window"], 0.45), tiptext=c["tiptext"],

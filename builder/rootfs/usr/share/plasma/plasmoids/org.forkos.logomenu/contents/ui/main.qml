@@ -20,7 +20,9 @@ PlasmoidItem {
         root.menuOpen = false;
         if (runner.item) runner.item.run(cmd);
     }
-    readonly property string prompt: "dbus-send --session --type=method_call --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt."
+    // Riavvia/Spegni/Termina subito, al primo clic: org.kde.Shutdown di Plasma
+    // (la richiesta di conferma org.kde.LogoutPrompt obbligava a un secondo clic)
+    readonly property string shutdown: "dbus-send --session --type=method_call --dest=org.kde.Shutdown /Shutdown org.kde.Shutdown."
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: height * 1.3

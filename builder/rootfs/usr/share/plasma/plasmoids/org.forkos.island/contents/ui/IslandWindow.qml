@@ -37,6 +37,15 @@ PlasmaCore.Dialog {
     Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; dlg.requestActivate(); } }
     Timer { id: closeTimer; interval: 290; onTriggered: if (!dlg.wantOpen) dlg.visible = false }
 
+    // clic sul desktop: chiude l'isola (vedi Catcher.qml)
+    Loader {
+        id: catcher
+        active: dlg.wantOpen
+        source: "Catcher.qml"
+        onLoaded: { item.clicked.connect(function () { if (dlg.island) dlg.island.islandOpen = false; }); item.visible = true; }
+        onStatusChanged: if (status === Loader.Error) console.warn("forkos-island: niente chiusura col clic sul desktop (layer-shell non disponibile)")
+    }
+
     mainItem: IslandCard {
         id: card
         island: dlg.island

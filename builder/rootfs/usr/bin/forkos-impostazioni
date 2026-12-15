@@ -470,6 +470,12 @@ def apply(what, value):
         return {"ok": False}
     if what.startswith("night"):
         run("dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure")
+    if what in ("lockWallpaper", "sameWallpaper") or what.startswith("lock."):
+        # opzioni per la schermata di blocco (lo fa anche forkos-lockscreen-sync.path)
+        try:
+            subprocess.Popen([LIBEXEC + "/forkos-lockscreen-sync"])
+        except OSError:
+            pass
     if what in ("autolock", "lockTimeout", "lockOnResume"):
         run("dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.ScreenSaver",
             "/ScreenSaver", "org.kde.screensaver.configure")
