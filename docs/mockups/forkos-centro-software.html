@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS — Centro software (anteprima)</title>
+<style>
+:root{--acc:#2563EB;--accc:color-mix(in oklab,var(--acc) 16%,white);--r:12px;
+  --bg:#e9ecf2;--win:#fcfcfe;--side:#f1f3f7;--grp:#f3f4f7;--ink:#15171c;--ink2:#6b7280;--line:#e6e9ef;--chip:#e8ebf1;--card:#fff}
+body.dark{--bg:#0e0f13;--win:#16181e;--side:#1d2027;--grp:#1f2229;--ink:#eceef3;--ink2:#8a909c;--line:rgba(255,255,255,.07);--chip:#2a2e37;--card:#262a33;
+  --accc:color-mix(in oklab,var(--acc) 30%,#16181e)}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);transition:background .3s,color .3s}
+.wrap{max-width:1160px;margin:0 auto;padding:28px 24px 80px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:21px;margin:40px 0 6px}
+p.sub{color:var(--ink2);margin:0 0 16px;font-size:14px;line-height:1.55}
+.opts{display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 16px;position:sticky;top:10px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.06);margin-bottom:10px}
+.opts b{font-size:13px;color:var(--ink2);font-weight:600}
+.seg{display:inline-flex;background:var(--chip);border-radius:calc(var(--r) + 2px);padding:3px;gap:2px}
+.seg button{border:0;background:none;color:var(--ink);padding:5px 11px;border-radius:var(--r);font:inherit;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.sw{width:22px;height:22px;border-radius:50%;border:0;padding:0;outline-offset:2px;cursor:pointer}.sw.on{outline:2px solid var(--ink)}
+svg.g{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:10px 0 6px}
+.cmp>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;font-size:14px;line-height:1.55}
+.cmp h4{margin:0 0 6px;font-size:16px}.cmp .pro{color:#16a34a}.cmp .con{color:#dc2626}
+.cmp ul{margin:4px 0 0;padding-left:18px}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--acc);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+
+/* finestra */
+.set{display:flex;height:660px;background:var(--win);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.14)}
+.sb{width:240px;background:var(--side);padding:14px 12px;display:flex;flex-direction:column;gap:2px;flex:none}
+.search{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;background:var(--chip);border-radius:var(--r);color:var(--ink2);font-size:13px;margin-bottom:10px;border:2px solid transparent}
+.search input{border:0;background:none;font:inherit;color:var(--ink);outline:0;width:100%}
+.search:focus-within{border-color:var(--acc);background:var(--card)}
+.si{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;font-size:14px;position:relative;cursor:pointer}
+.si:hover{background:color-mix(in oklab,var(--ink) 5%,transparent)}
+.si i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none;font-style:normal;font-size:13px}
+.si.on{background:var(--accc)}
+.si.on::before{content:"";position:absolute;left:-6px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
+.si .n{margin-left:auto;font-size:11px;font-weight:700;color:#fff;background:#ef4444;border-radius:999px;padding:1px 7px}
+.sb hr{border:0;border-top:1px solid var(--line);margin:7px 6px}
+.sb .lb{font-size:11.5px;color:var(--ink2);font-weight:600;margin:6px 8px 4px}
+.main{flex:1;overflow:auto;padding:18px 32px 40px}
+.crumb{height:30px}.crumb a{color:var(--acc);display:inline-flex;align-items:center;gap:4px;padding:4px 10px 4px 4px;border-radius:9px;font-size:13px;cursor:pointer}
+.crumb a:hover{background:var(--accc)}
+.main h3{font-size:26px;margin:0 0 6px}.lead{font-size:14px;color:var(--ink2);margin:0 0 18px}
+.hero{height:170px;border-radius:18px;padding:22px 26px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:22px;background:linear-gradient(120deg,#1d3c8f,#5b2c83 60%,#c0506e);position:relative;overflow:hidden;cursor:pointer}
+.hero small{opacity:.8;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.hero b{font-size:24px}
+.hero .ic{position:absolute;right:30px;top:28px;width:96px;height:96px;border-radius:24px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:48px}
+.row-h{display:flex;align-items:baseline;justify-content:space-between;margin:6px 2px 10px}.row-h b{font-size:16px}.row-h a{font-size:13px;color:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:22px}
+.card{background:var(--grp);border-radius:16px;padding:12px;display:flex;gap:12px;align-items:center;cursor:pointer;transition:transform .2s}
+.card:hover{transform:translateY(-2px)}
+.aic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px;flex:none}
+.card .t{flex:1;min-width:0}.card .t b{display:block;font-size:14px}.card .t small{color:var(--ink2);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.get{border:0;font:inherit;font-size:12.5px;font-weight:700;height:28px;padding:0 14px;border-radius:14px;background:var(--chip);color:var(--acc);cursor:pointer;flex:none}
+.get.ok{color:var(--ink2)}
+.get.p{background:var(--acc);color:#fff}
+.grp{background:var(--grp);border-radius:16px;margin-bottom:16px;overflow:hidden}
+.it{display:flex;align-items:center;gap:12px;padding:12px 16px;font-size:14px;border-top:1px solid var(--line);min-height:56px}
+.it:first-child{border-top:0}.it .t{flex:1}.it .t small{display:block;color:var(--ink2);font-size:12px;margin-top:2px}
+.btn{border:0;font:inherit;font-size:13px;font-weight:500;padding:0 16px;height:34px;border-radius:17px;background:var(--chip);color:var(--ink);cursor:pointer}
+.btn.p{background:var(--acc);color:#fff}
+.det{display:flex;gap:20px;align-items:center;margin-bottom:20px}
+.det .aic{width:96px;height:96px;border-radius:24px;font-size:42px}
+.det h3{margin:0}.det small{color:var(--ink2);font-size:13px}
+.shots{display:flex;gap:12px;overflow:auto;margin:6px 0 20px}
+.shots div{flex:none;width:300px;height:180px;border-radius:14px;background:linear-gradient(135deg,var(--chip),var(--grp));border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);font-size:13px}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.facts div{background:var(--grp);border-radius:14px;padding:10px 12px;font-size:12px;color:var(--ink2)}.facts b{display:block;color:var(--ink);font-size:14px;margin-top:2px}
+.bar{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;width:120px}.bar b{display:block;height:100%;background:var(--acc);width:0;transition:width .2s}
+.page{animation:in .35s cubic-bezier(.2,.9,.3,1.15)}@keyframes in{from{opacity:0;transform:translateX(14px)}}
+.note{font-size:13px;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0;line-height:1.55}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Centro software — anteprima</h1>
+<p class="sub">Il posto dove cercare, installare, aggiornare e togliere le app, nello stile delle Impostazioni ForkOS. Prima di disegnarlo c'è una scelta da fare: ti propongo due strade.</p>
+
+<div class="cmp">
+ <div><h4>A · Discover personalizzato</h4>
+  Si tiene l'app di KDE e si cambia solo quello che Discover permette: colori, angoli arrotondati (dal tema ForkOS), icone, nome nel menu.
+  <ul><li class="pro">Pronto subito, aggiornato da KDE</li><li class="pro">Tutte le funzioni di Discover (componenti aggiuntivi, sorgenti, firmware)</li>
+  <li class="con">La disposizione resta quella di Discover: barra a sinistra lunga, pagine fitte, niente vetrina in stile ForkOS</li><li class="con">Non può somigliare davvero alle Impostazioni</li></ul></div>
+ <div><h4>B · Centro software ForkOS <span class="tag">consigliato</span></h4>
+  Un'app nuova con la stessa grafica delle Impostazioni (questa anteprima). Usa gli stessi sistemi di Discover: <b>PackageKit</b> per i pacchetti di Ubuntu e <b>Flatpak</b> (Flathub) per le altre app, con le informazioni AppStream (nomi, icone, schermate).
+  <ul><li class="pro">Look identico al resto di ForkOS, semplice da usare</li><li class="pro">Discover resta per le cose avanzate («Altre opzioni»)</li>
+  <li class="con">Più lavoro, arriva in più passi (prima cerca/installa/aggiorna, poi il resto)</li><li class="con">Valutazioni e recensioni non ci sono all'inizio</li></ul></div>
+</div>
+<p class="sub">Sotto c'è come verrebbe la <b>B</b>. Con la A cambierebbero solo colori e angoli dell'app di KDE che già conosci.</p>
+
+<div class="opts">
+ <b>Aspetto</b><div class="seg"><button class="on" onclick="setDark(0,this)">Chiaro</button><button onclick="setDark(1,this)">Scuro</button></div>
+ <b>Colore</b>
+ <span style="display:flex;gap:8px">
+  <button class="sw on" style="background:#2563EB" onclick="acc('#2563EB',this)"></button><button class="sw" style="background:#7C3AED" onclick="acc('#7C3AED',this)"></button>
+  <button class="sw" style="background:#DB2777" onclick="acc('#DB2777',this)"></button><button class="sw" style="background:#16A34A" onclick="acc('#16A34A',this)"></button>
+  <button class="sw" style="background:#EA580C" onclick="acc('#EA580C',this)"></button></span>
+</div>
+
+<div class="set">
+ <div class="sb" id="sb"></div>
+ <div class="main" id="main"></div>
+</div>
+<div class="note">Clicca sulle voci a sinistra, su un'app per aprirne la pagina e su <b>Installa</b> / <b>Aggiorna tutto</b> per vedere l'avanzamento. Le app installate da Flathub hanno la scritta «Flathub», quelle di Ubuntu «Ubuntu»; si può scegliere da dove installare quando un'app c'è in tutti e due.</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function setDark(d,b){document.body.classList.toggle("dark",!!d);b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}
+function acc(c,b){document.documentElement.style.setProperty("--acc",c);document.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x===b))}
+const G={search:'<svg class="g" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',back:'<svg class="g" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'};
+const APPS=[
+ ["gimp","GIMP","Modifica di foto e immagini","Grafica","#6b5b45","G","Flathub","320 MB"],
+ ["libreoffice","LibreOffice","Documenti, fogli di calcolo, presentazioni","Ufficio","#16a34a","L","Ubuntu","410 MB",1],
+ ["vlc","VLC","Guarda video e ascolta musica","Multimedia","#ea580c","V","Ubuntu","45 MB",1],
+ ["thunderbird","Thunderbird","Posta elettronica e calendario","Internet","#2563eb","T","Flathub","260 MB"],
+ ["krita","Krita","Disegno e pittura digitale","Grafica","#db2777","K","Flathub","290 MB"],
+ ["inkscape","Inkscape","Grafica vettoriale","Grafica","#111827","I","Ubuntu","120 MB"],
+ ["obs","OBS Studio","Registra lo schermo e trasmetti in diretta","Multimedia","#475569","O","Flathub","180 MB"],
+ ["steam","Steam","Giochi","Giochi","#1e3a8a","S","Flathub","90 MB"],
+ ["code","VSCodium","Editor di codice","Sviluppo","#0891b2","C","Flathub","350 MB"],
+ ["firefox","Firefox","Navigare in Internet","Internet","#f97316","F","Flathub","250 MB",1],
+ ["kdenlive","Kdenlive","Montaggio video","Multimedia","#7c3aed","K","Flathub","240 MB"],
+ ["supertux","SuperTux","Gioco di piattaforme","Giochi","#16a34a","S","Ubuntu","110 MB"]];
+const CATS=[["Internet","#2563EB","◎"],["Ufficio","#16A34A","▤"],["Grafica","#DB2777","✎"],["Multimedia","#EA580C","▶"],["Giochi","#7C3AED","◆"],["Sviluppo","#0891B2","</>"],["Sistema","#475569","⚙"]];
+let cur="scopri",stack=[],inst=new Set(APPS.filter(a=>a[8]).map(a=>a[0])),busy={},upd=["firefox","libreoffice","vlc"],q="";
+function item(id,name,color,glyph,n){return `<div class="si ${cur===id?"on":""}" onclick="go('${id}')"><i style="background:${color}">${glyph}</i>${name}${n?`<span class="n">${n}</span>`:""}</div>`}
+function drawSb(){$("sb").innerHTML=`<div class="search">${G.search}<input placeholder="Cerca app" value="${q}" oninput="q=this.value;go(q?'cerca':'scopri',1)"></div>`+
+ item("scopri","Scopri","#2563EB","★")+`<div class="lb">Categorie</div>`+CATS.map(c=>item("cat:"+c[0],c[0],c[1],c[2])).join("")+
+ `<hr>`+item("installate","Installate","#16A34A","✓")+item("aggiornamenti","Aggiornamenti","#EA580C","↻",upd.length||"")+
+ `<div style="flex:1"></div>`+`<div class="si" style="color:var(--ink2);font-size:13px">↗ Altre opzioni (Discover)</div>`}
+function btn(a){const id=a[0];if(busy[id]!=null)return `<span class="bar"><b style="width:${busy[id]}%"></b></span>`;
+ return inst.has(id)?`<button class="get ok" onclick="event.stopPropagation();open_('${id}')">Apri</button>`:`<button class="get" onclick="event.stopPropagation();install('${id}')">Installa</button>`}
+function card(a){return `<div class="card" onclick="push('app:${a[0]}')"><div class="aic" style="background:${a[4]}">${a[5]}</div><div class="t"><b>${a[1]}</b><small>${a[2]}</small></div>${btn(a)}</div>`}
+const P={
+ scopri:()=>`<h3>Scopri</h3><p class="lead">App scelte per iniziare, tutte controllate e firmate.</p>
+  <div class="hero" onclick="push('app:krita')"><small>In evidenza</small><b>Krita</b><span style="opacity:.85">Disegna e dipingi come su carta</span><div class="ic">🎨</div></div>
+  <div class="row-h"><b>Le più usate</b><a onclick="go('cat:Ufficio')">Mostra tutte</a></div><div class="cards">${APPS.slice(0,6).map(card).join("")}</div>
+  <div class="row-h"><b>Per creare</b></div><div class="cards">${APPS.filter(a=>["Grafica","Multimedia"].includes(a[3])).slice(0,3).map(card).join("")}</div>`,
+ cerca:()=>{const r=APPS.filter(a=>(a[1]+" "+a[2]).toLowerCase().includes(q.toLowerCase()));return `<h3>Risultati per «${q}»</h3><p class="lead">${r.length} app</p><div class="cards">${r.map(card).join("")}</div>`},
+ installate:()=>`<h3>Installate</h3><p class="lead">Le app sul computer. Toglierne una non cancella i tuoi file.</p><div class="grp">${APPS.filter(a=>inst.has(a[0])).map(a=>`<div class="it"><div class="aic" style="background:${a[4]};width:36px;height:36px;font-size:15px;border-radius:9px">${a[5]}</div><div class="t">${a[1]}<small>${a[6]} · ${a[7]}</small></div><button class="btn" onclick="remove_('${a[0]}')">Rimuovi</button><button class="btn p" onclick="open_('${a[0]}')">Apri</button></div>`).join("")}</div>`,
+ aggiornamenti:()=>upd.length?`<h3>Aggiornamenti</h3><p class="lead">${upd.length} aggiornamenti pronti · il computer resta usabile mentre si installano.</p>
+  <div style="display:flex;gap:10px;margin-bottom:16px"><button class="btn p" onclick="updAll()">Aggiorna tutto</button><button class="btn">Cerca di nuovo</button></div>
+  <div class="grp">${upd.map(id=>{const a=APPS.find(x=>x[0]===id);return `<div class="it"><div class="aic" style="background:${a[4]};width:36px;height:36px;font-size:15px;border-radius:9px">${a[5]}</div><div class="t">${a[1]}<small>Nuova versione · ${a[6]}</small></div>${busy["u"+id]!=null?`<span class="bar"><b style="width:${busy["u"+id]}%"></b></span>`:`<button class="btn" onclick="updOne('${id}')">Aggiorna</button>`}</div>`}).join("")}</div>
+  <div class="grp"><div class="it"><div class="t">Aggiornamenti di sistema<small>Kernel, driver e componenti di ForkOS · 24 pacchetti</small></div><button class="btn">Dettagli</button></div></div>`
+  :`<div style="text-align:center;padding-top:110px"><div style="width:76px;height:76px;border-radius:50%;background:var(--acc);color:#fff;display:inline-grid;place-items:center;font-size:36px">✓</div><h3 style="margin-top:14px">Tutto aggiornato</h3><p class="lead">Controllato pochi secondi fa.</p></div>`};
+function catPage(c){return `<h3>${c}</h3><p class="lead">App della categoria ${c.toLowerCase()}.</p><div class="cards">${APPS.filter(a=>a[3]===c).map(card).join("")||"<p class='lead'>Altre app in arrivo…</p>"}</div>`}
+function appPage(id){const a=APPS.find(x=>x[0]===id);return `<div class="det"><div class="aic" style="background:${a[4]}">${a[5]}</div><div style="flex:1"><h3>${a[1]}</h3><small>${a[2]}</small></div>${busy[id]!=null?`<span class="bar" style="width:160px"><b style="width:${busy[id]}%"></b></span>`:inst.has(id)?`<button class="btn" onclick="remove_('${id}')">Rimuovi</button><button class="btn p" onclick="open_('${id}')">Apri</button>`:`<button class="btn p" style="padding:0 26px" onclick="install('${id}')">Installa</button>`}</div>
+ <div class="shots"><div>Schermata 1</div><div>Schermata 2</div><div>Schermata 3</div></div>
+ <div class="facts"><div>Da<b>${a[6]}</b></div><div>Dimensione<b>${a[7]}</b></div><div>Categoria<b>${a[3]}</b></div><div>Licenza<b>Libera</b></div></div>
+ <div class="grp"><div class="it"><div class="t">Descrizione<small>${a[1]} è un'app libera per ${a[2].toLowerCase()}. Il testo vero arriva dalle informazioni AppStream dell'app, in italiano quando c'è.</small></div></div>
+ <div class="it"><div class="t">Installa da<small>Flathub (sempre aggiornata) oppure Ubuntu (integrata nel sistema)</small></div><div class="seg"><button class="${a[6]==="Flathub"?"on":""}">Flathub</button><button class="${a[6]==="Ubuntu"?"on":""}">Ubuntu</button></div></div></div>`}
+function render(){drawSb();const p=stack.length?stack[stack.length-1]:cur;let h="";
+ if(stack.length)h+=`<div class="crumb"><a onclick="back()">${G.back} Indietro</a></div>`;else h+=`<div class="crumb"></div>`;
+ h+=p.startsWith("cat:")?catPage(p.slice(4)):p.startsWith("app:")?appPage(p.slice(4)):P[p]();
+ $("main").innerHTML=`<div class="page">${h}</div>`}
+function go(id,keep){cur=id;stack=[];render();if(keep){const i=document.querySelector(".search input");i.focus();i.setSelectionRange(q.length,q.length)}}
+function push(id){stack.push(id);render()}function back(){stack.pop();render()}
+function prog(key,done){busy[key]=0;render();const t=setInterval(()=>{busy[key]+=8;if(busy[key]>=100){clearInterval(t);delete busy[key];done();}renderKeep()},90)}
+function renderKeep(){const m=$("main"),s=m.scrollTop;render();$("main").scrollTop=s;document.querySelector(".page").style.animation="none"}
+function install(id){prog(id,()=>inst.add(id))}function remove_(id){inst.delete(id);render()}function open_(id){}
+function updOne(id){prog("u"+id,()=>{upd=upd.filter(x=>x!==id)})}function updAll(){upd.slice().forEach(updOne)}
+render();
+</script>
+</body>
+</html>

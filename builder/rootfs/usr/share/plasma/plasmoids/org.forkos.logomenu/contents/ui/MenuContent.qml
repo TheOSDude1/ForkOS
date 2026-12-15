@@ -43,7 +43,7 @@ ColumnLayout {
         Entry { label: "Informazioni su ForkOS"; cmd: "forkos-informazioni" }
         Sep {}
         Entry { label: "Impostazioni…"; cmd: "forkos-impostazioni" }
-        Entry { label: "Centro software…"; cmd: "plasma-discover" }
+        Entry { label: "Centro software…"; cmd: "forkos-software" }
         Sep {}
         Entry { label: "Sospendi"; cmd: "systemctl suspend" }
         Entry { label: "Riavvia"; cmd: menuRoot.shutdown + "logoutAndReboot || systemctl reboot" }

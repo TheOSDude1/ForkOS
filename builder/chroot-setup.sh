@@ -50,6 +50,10 @@ flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/
 if ! flatpak install --system -y --noninteractive flathub org.mozilla.firefox; then
     echo "::warning::Installazione Flatpak di Firefox non riuscita: la ISO sarà creata senza Firefox."
 fi
+# catalogo delle app Flathub già nella ISO: il Centro software lo mostra anche senza rete
+if ! flatpak update --appstream --system flathub; then
+    echo "::warning::Catalogo Flathub non scaricato: il Centro software lo scaricherà al primo avvio."
+fi
 
 log "File di configurazione ForkOS"
 cp -a --no-preserve=ownership "$SRC/rootfs/." /
@@ -245,6 +249,9 @@ dpkg-query -W -f='Dolphin ${Version}\n' dolphin || true
 
 # Impostazioni ForkOS
 test -x /usr/bin/forkos-impostazioni && test -f /usr/share/forkos/impostazioni/Main.qml
+# Centro software ForkOS
+test -x /usr/bin/forkos-software && test -f /usr/share/forkos/software/Main.qml
+command -v pkcon >/dev/null || echo "::warning::pkcon (packagekit-tools) mancante: il Centro software non potrà installare pacchetti Ubuntu."
 
 # Stile ForkOS per le app (Kvantum): pulsanti e caselle arrotondati, colore blu di serie
 log "Tema Kvantum ForkOS"

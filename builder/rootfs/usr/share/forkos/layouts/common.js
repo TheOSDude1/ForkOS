@@ -4,7 +4,7 @@ var forkosLaunchers = [
     "applications:org.mozilla.firefox.desktop",
     "applications:org.kde.konsole.desktop",
     "applications:vlc.desktop",
-    "applications:org.kde.discover.desktop",
+    "applications:org.forkos.software.desktop",
     "applications:org.forkos.impostazioni.desktop"
 ];
 

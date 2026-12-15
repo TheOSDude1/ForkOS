@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Centro software
+GenericName=Installa e aggiorna le app
+Comment=App dagli archivi di Ubuntu e da Flathub
+Exec=forkos-software %u
+Icon=plasmadiscover
+Terminal=false
+Categories=Qt;System;PackageManager;
+Keywords=app;programmi;installa;rimuovi;aggiornamenti;negozio;store;flatpak;flathub;software;
+StartupWMClass=org.forkos.software

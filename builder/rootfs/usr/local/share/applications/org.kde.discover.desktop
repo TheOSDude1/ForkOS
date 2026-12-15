@@ -1,0 +1,14 @@
+# ForkOS: Discover resta installato (Centro software → "Altre opzioni (Discover)")
+# e apre ancora i file .flatpakref e .deb, ma nel menu c'è solo Centro software.
+[Desktop Entry]
+Type=Application
+Name=Discover
+GenericName=Centro software di KDE
+Exec=plasma-discover %F
+Icon=plasmadiscover
+Terminal=false
+NoDisplay=true
+Categories=Qt;KDE;System;
+MimeType=application/vnd.flatpak.ref;application/vnd.flatpak.repo;application/vnd.flatpak;application/vnd.debian.binary-package;x-scheme-handler/appstream;x-scheme-handler/apt;
+StartupWMClass=plasmadiscover
+X-DBUS-ServiceName=org.kde.discover

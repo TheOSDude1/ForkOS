@@ -1,0 +1,521 @@
+#!/usr/bin/python3
+# Centro software ForkOS (GPL-3.0-or-later).
+# Anteprima approvata: docs/mockups/forkos-centro-software.html (versione B).
+#
+# Le app arrivano dagli stessi posti di Discover, senza fonti nuove:
+#   - archivi ufficiali di Ubuntu: catalogo AppStream (DEP-11) scaricato da apt,
+#     installazione con PackageKit (pkcon) e firme verificate da APT;
+#   - Flathub: catalogo AppStream di Flatpak, installazione con flatpak e firme
+#     verificate da Flatpak.
+# L'app gira come utente normale: installare e togliere chiede la password con
+# la finestra di sistema (polkit), come Discover. Discover resta in "Altre opzioni".
+#
+#   forkos-software [app-id]          apre l'app (o la pagina di un'app)
+#   forkos-software --updates         apre gli Aggiornamenti
+#   forkos-software --json catalog    catalogo (usa la copia in ~/.cache se è aggiornata)
+#   forkos-software --json details ID descrizione, schermate, licenza
+#   forkos-software --json installed  app installate (pacchetti e Flatpak)
+#   forkos-software --json updates    aggiornamenti disponibili
+#   forkos-software --json removal PKG cosa verrebbe tolto insieme al pacchetto
+import glob
+import gzip
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+QML = os.environ.get("FORKOS_QML", "/usr/share/forkos/software/Main.qml")
+CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "forkos")
+CACHE = os.path.join(CACHE_DIR, "software-catalog.json")
+CACHE_VERSION = 3
+LANG = (os.environ.get("LANG", "it_IT") or "it_IT").split(".")[0]        # es. it_IT
+LANGS = [LANG, LANG.split("_")[0]]                                       # it_IT, it
+ROOT = os.environ.get("FORKOS_SW_ROOT", "")       # solo per le prove: cartella che fa da "/"
+FLATHUB = ROOT + "/var/lib/flatpak/appstream/flathub/%s/active" % {"x86_64": "x86_64", "aarch64": "aarch64"}.get(os.uname().machine, os.uname().machine)
+
+# categorie ForkOS -> categorie freedesktop
+CATS = {"Internet": ["Network", "WebBrowser", "Email", "Chat", "InstantMessaging", "FileTransfer"],
+        "Ufficio": ["Office", "WordProcessor", "Spreadsheet", "Presentation", "Calendar", "ContactManagement", "Finance"],
+        "Grafica": ["Graphics", "2DGraphics", "3DGraphics", "RasterGraphics", "VectorGraphics", "Photography", "Scanning"],
+        "Multimedia": ["AudioVideo", "Audio", "Video", "Music", "Player", "Recorder", "AudioVideoEditing"],
+        "Giochi": ["Game"],
+        "Sviluppo": ["Development", "IDE", "TextEditor"],
+        "Sistema": ["System", "Utility", "Settings", "Monitor", "Security", "Accessibility"]}
+
+
+def run(*args, timeout=60):
+    try:
+        env = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8")
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, "", str(e)
+
+
+def tr(d):
+    """{C: …, it: …} -> testo nella lingua dell'utente"""
+    if isinstance(d, str):
+        return d
+    if not isinstance(d, dict):
+        return ""
+    for k in LANGS:
+        if d.get(k):
+            return d[k]
+    return d.get("C") or d.get("en") or next(iter(d.values()), "")
+
+
+def norm_id(i):
+    i = (i or "").strip()
+    if i.endswith(".desktop"):
+        i = i[:-8]
+    return i.lower()
+
+
+def our_cats(cats):
+    out = []
+    for name, keys in CATS.items():
+        if any(c in keys for c in cats or []):
+            out.append(name)
+    return out
+
+
+# ------------------------------------------------------------------ catalogo Ubuntu (DEP-11)
+def ubuntu_files():
+    seen, out = set(), []
+    for f in glob.glob(ROOT + "/var/lib/swcatalog/yaml/*.yml.gz") + glob.glob(ROOT + "/var/lib/apt/lists/*dep11_Components-*.yml.gz") \
+            + glob.glob(ROOT + "/var/lib/app-info/yaml/*.yml.gz"):
+        try:
+            r = os.path.realpath(f)
+            if r not in seen and os.path.exists(r):
+                seen.add(r)
+                out.append(r)
+        except OSError:
+            pass
+    return sorted(out)
+
+
+def ubuntu_icon(origin, icon):
+    if not isinstance(icon, dict):
+        return ""
+    for c in sorted(icon.get("cached") or [], key=lambda c: -int(c.get("width", 0) or 0)):
+        w, h, name = c.get("width"), c.get("height"), c.get("name")
+        for base in (ROOT + "/var/lib/swcatalog/icons", ROOT + "/var/lib/app-info/icons"):
+            p = "%s/%s/%sx%s/%s" % (base, origin, w, h, name)
+            if os.path.isfile(p):
+                return "file://" + p
+    if icon.get("stock"):
+        return "image://icon/" + icon["stock"]
+    return ""
+
+
+def ubuntu_catalog():
+    try:
+        import yaml
+        Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    except ImportError:
+        print("forkos-software: python3-yaml mancante, niente catalogo Ubuntu", file=sys.stderr)
+        return []
+    apps = []
+    for f in ubuntu_files():
+        try:
+            with gzip.open(f, "rt", encoding="utf-8") as fh:
+                docs = yaml.load_all(fh, Loader=Loader)
+                head = next(docs, {}) or {}
+                origin = head.get("Origin", "")
+                media = (head.get("MediaBaseUrl") or "").rstrip("/")
+                for c in docs:
+                    if not isinstance(c, dict) or c.get("Type") != "desktop-application" or not c.get("Package"):
+                        continue
+                    shots = []
+                    for s in c.get("Screenshots") or []:
+                        thumbs = sorted(s.get("thumbnails") or [], key=lambda t: abs(int(t.get("width", 0) or 0) - 752))
+                        src = thumbs[0]["url"] if thumbs else (s.get("source-image") or {}).get("url", "")
+                        if src:
+                            shots.append(src if src.startswith("http") else media + "/" + src)
+                    dev = c.get("DeveloperName") or ((c.get("Developer") or {}).get("name") if isinstance(c.get("Developer"), dict) else "")
+                    launch = (c.get("Launchable") or {}).get("desktop-id") or []
+                    kw = tr(c.get("Keywords"))
+                    kw = " ".join(kw) if isinstance(kw, list) else (kw or "")
+                    apps.append({"id": c.get("ID", ""), "name": tr(c.get("Name")), "summary": tr(c.get("Summary")),
+                                 "desc": tr(c.get("Description")), "icon": ubuntu_icon(origin, c.get("Icon")),
+                                 "cats": c.get("Categories") or [], "license": c.get("ProjectLicense", ""),
+                                 "dev": tr(dev), "shots": shots[:6], "url": tr((c.get("Url") or {}).get("homepage", "")),
+                                 "pkg": c["Package"], "desktop": launch[0] if launch else "",
+                                 "keywords": kw})
+        except Exception as e:      # un file rovinato non deve fermare il resto
+            print("forkos-software: %s: %s" % (f, e), file=sys.stderr)
+    return apps
+
+
+# ------------------------------------------------------------------ catalogo Flathub
+def _lang(el):
+    return el.get("{http://www.w3.org/XML/1998/namespace}lang")
+
+
+def _pick(elems):
+    best, score = None, -1
+    for e in elems:
+        l = _lang(e)
+        s = 3 if l in LANGS[:1] else 2 if l in LANGS else 1 if not l else 0
+        if s > score:
+            best, score = e, s
+    return best
+
+
+def _desc(el):
+    if el is None:
+        return ""
+    parts = []
+    want = None
+    langs = {_lang(x) for x in el}
+    for l in LANGS:
+        if l in langs:
+            want = l
+            break
+    for x in el:
+        if _lang(x) != want:
+            continue
+        if x.tag == "p":
+            parts.append("<p>%s</p>" % "".join(x.itertext()).strip())
+        elif x.tag in ("ul", "ol"):
+            items = ["<li>%s</li>" % "".join(li.itertext()).strip() for li in x if _lang(li) == want]
+            parts.append("<ul>%s</ul>" % "".join(items))
+    return "".join(parts)
+
+
+def flathub_catalog():
+    path = next((p for p in (FLATHUB + "/appstream.xml.gz", FLATHUB + "/appstream.xml") if os.path.isfile(p)), "")
+    if not path:
+        return []
+    apps = []
+    opener = gzip.open if path.endswith(".gz") else open
+    try:
+        with opener(path, "rb") as fh:
+            for _ev, c in ET.iterparse(fh):
+                if c.tag != "component":
+                    continue
+                if c.get("type") not in ("desktop-application", "desktop"):
+                    c.clear()
+                    continue
+                cid = (c.findtext("id") or "").strip()
+                bundle = (c.findtext("bundle") or "").strip()
+                if not cid or not bundle.startswith("app/"):
+                    c.clear()
+                    continue
+                name = _pick(c.findall("name"))
+                summ = _pick(c.findall("summary"))
+                icon = ""
+                for size in ("128x128", "64x64"):
+                    for ic in c.findall("icon"):
+                        if ic.get("type") == "cached" and os.path.isfile("%s/icons/%s/%s" % (FLATHUB, size, ic.text or "")):
+                            icon = "file://%s/icons/%s/%s" % (FLATHUB, size, ic.text)
+                            break
+                    if icon:
+                        break
+                shots = []
+                for s in c.findall("screenshots/screenshot"):
+                    imgs = s.findall("image")
+                    th = sorted([i for i in imgs if i.get("type") == "thumbnail"], key=lambda i: abs(int(i.get("width") or 0) - 752))
+                    u = (th[0].text if th else next((i.text for i in imgs if i.get("type") == "source"), "")) or ""
+                    if u.strip():
+                        shots.append(u.strip())
+                verified = any(v.get("key") == "flathub::verification::verified" and (v.text or "").strip() == "true"
+                               for v in c.findall("custom/value"))
+                dev = c.findtext("developer_name") or c.findtext("developer/name") or ""
+                home = next((u.text for u in c.findall("url") if u.get("type") == "homepage"), "") or ""
+                apps.append({"id": cid, "name": (name.text or "").strip() if name is not None else cid,
+                             "summary": (summ.text or "").strip() if summ is not None else "",
+                             "desc": _desc(c.find("description")), "icon": icon,
+                             "cats": [x.text for x in c.findall("categories/category") if x.text],
+                             "license": c.findtext("project_license") or "", "dev": dev.strip(), "shots": shots[:6],
+                             "url": home.strip(), "ref": bundle, "verified": verified,
+                             "keywords": " ".join(k.text or "" for k in c.findall("keywords/keyword") if not _lang(k) or _lang(k) in LANGS)})
+                c.clear()
+    except Exception as e:
+        print("forkos-software: Flathub: %s" % e, file=sys.stderr)
+    return apps
+
+
+# ------------------------------------------------------------------ catalogo unito
+def sources_stamp():
+    files = ubuntu_files()
+    fl = next((p for p in (FLATHUB + "/appstream.xml.gz", FLATHUB + "/appstream.xml") if os.path.isfile(p)), "")
+    if fl:
+        files.append(fl)
+    return [[f, int(os.path.getmtime(f))] for f in files]
+
+
+def build_catalog():
+    merged, by_name = {}, {}
+    for a in ubuntu_catalog():
+        k = norm_id(a["id"])
+        if k in merged:
+            continue
+        item = {"id": k, "name": a["name"] or a["pkg"], "summary": a["summary"], "icon": a["icon"],
+                "cats": our_cats(a["cats"]), "keywords": a.get("keywords", ""),
+                "ubuntu": {"pkg": a["pkg"], "desktop": a["desktop"]}, "flathub": None,
+                "d": {"desc": a["desc"], "license": a["license"], "dev": a["dev"], "shots": a["shots"], "url": a["url"]}}
+        merged[k] = item
+        by_name.setdefault(item["name"].lower(), k)
+    for a in flathub_catalog():
+        k = norm_id(a["id"])
+        if k not in merged and a["name"].lower() in by_name:
+            k = by_name[a["name"].lower()]
+        fl = {"ref": a["ref"], "id": a["id"], "verified": a["verified"]}
+        if k in merged:
+            m = merged[k]
+            m["flathub"] = fl
+            # la versione Flathub ha spesso descrizione e schermate più curate
+            if a["icon"] and not m["icon"].startswith("file://"):
+                m["icon"] = a["icon"]
+            if len(a["desc"]) > len(m["d"]["desc"]):
+                m["d"]["desc"] = a["desc"]
+            if len(a["shots"]) > len(m["d"]["shots"]):
+                m["d"]["shots"] = a["shots"]
+            if not m["d"]["dev"]:
+                m["d"]["dev"] = a["dev"]
+            if not m["d"]["license"]:
+                m["d"]["license"] = a["license"]
+        else:
+            merged[k] = {"id": k, "name": a["name"], "summary": a["summary"], "icon": a["icon"],
+                         "cats": our_cats(a["cats"]), "keywords": a.get("keywords", ""), "ubuntu": None, "flathub": fl,
+                         "d": {"desc": a["desc"], "license": a["license"], "dev": a["dev"], "shots": a["shots"], "url": a["url"]}}
+    apps = sorted(merged.values(), key=lambda x: x["name"].lower())
+    return {"version": CACHE_VERSION, "lang": LANG, "stamp": sources_stamp(), "apps": apps}
+
+
+def catalog(force=False):
+    stamp = sources_stamp()
+    if not force:
+        try:
+            with open(CACHE, encoding="utf-8") as f:
+                c = json.load(f)
+            if c.get("version") == CACHE_VERSION and c.get("stamp") == stamp and c.get("lang") == LANG:
+                return c
+        except (OSError, ValueError):
+            pass
+    c = build_catalog()
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        tmp = CACHE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(c, f, ensure_ascii=False)
+        os.replace(tmp, CACHE)
+    except OSError:
+        pass
+    return c
+
+
+def catalog_light():
+    """per l'elenco: senza descrizioni e schermate (si chiedono con details)"""
+    c = catalog()
+    apps = [{k: v for k, v in a.items() if k != "d"} for a in c["apps"]]
+    return {"apps": apps, "ubuntu": bool(ubuntu_files()), "flathub": any(os.path.isfile(FLATHUB + "/" + n) for n in ("appstream.xml.gz", "appstream.xml")),
+            "built": int(time.time())}
+
+
+def details(app_id):
+    try:
+        with open(CACHE, encoding="utf-8") as f:
+            for a in json.load(f)["apps"]:
+                if a["id"] == app_id:
+                    return a.get("d", {})
+    except (OSError, ValueError, KeyError):
+        pass
+    return {}
+
+
+# ------------------------------------------------------------------ stato
+def installed():
+    debs = []
+    rc, out, _ = run("dpkg-query", "-W", "-f=${Package}\t${db:Status-Abbrev}\n")
+    for line in out.splitlines():
+        p, _, st = line.partition("\t")
+        if st.startswith("ii"):
+            debs.append(p)
+    rc, out, _ = run("flatpak", "list", "--app", "--columns=application")
+    flats = [l.strip() for l in out.splitlines() if l.strip() and l.strip() != "Application ID"]
+    return {"debs": debs, "flatpaks": flats}
+
+
+def updates():
+    debs = []
+    rc, out, _ = run("apt", "list", "--upgradable")
+    for line in out.splitlines():
+        m = re.match(r"^([^/\s]+)/\S+\s+(\S+)\s+\S+\s+\[upgradable from: ([^\]]+)\]", line)
+        if m:
+            debs.append({"pkg": m.group(1), "new": m.group(2), "old": m.group(3)})
+    flats, runtimes = [], 0
+    rc, out, _ = run("flatpak", "remote-ls", "--updates", "--columns=application,name,ref", timeout=90)
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0] != "Application ID":
+            if parts[2].startswith("app/"):
+                flats.append({"id": parts[0], "name": parts[1]})
+            else:
+                runtimes += 1
+    return {"debs": debs, "flatpaks": flats, "runtimes": runtimes}
+
+
+def removal(pkg):
+    """pacchetti che apt toglierebbe insieme a PKG (solo simulazione, niente root)"""
+    rc, out, _ = run("apt-get", "-s", "remove", pkg)
+    gone = re.findall(r"^Remv (\S+)", out, re.M)
+    return {"pkg": pkg, "remove": gone}
+
+
+def cli(a):
+    cmd = a[0] if a else ""
+    if cmd == "catalog":
+        r = catalog_light()
+    elif cmd == "rebuild":
+        catalog(force=True)
+        r = catalog_light()
+    elif cmd == "details" and len(a) > 1:
+        r = details(a[1])
+    elif cmd == "installed":
+        r = installed()
+    elif cmd == "updates":
+        r = updates()
+    elif cmd == "removal" and len(a) > 1:
+        r = removal(a[1])
+    else:
+        r = {"error": "uso: --json catalog|rebuild|details ID|installed|updates|removal PKG"}
+    print(json.dumps(r, ensure_ascii=False))
+
+
+# ------------------------------------------------------------------ app
+def main(hook=None):
+    from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QSize, Qt, QUrl, Signal, Slot
+    from PySide6.QtGui import QGuiApplication, QIcon, QPixmap
+    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickImageProvider
+
+    class Icons(QQuickImageProvider):
+        def __init__(self):
+            super().__init__(QQuickImageProvider.Pixmap)
+
+        def requestPixmap(self, name, size, requested):
+            s = requested.width() if requested.width() > 0 else 64
+            pm = QIcon.fromTheme(name).pixmap(QSize(s, s))
+            if pm.isNull():     # icona assente: immagine vuota, il QML mostra l'iniziale
+                pm = QPixmap(1, 1)
+                pm.fill(Qt.transparent)
+            if size is not None:
+                size.setWidth(pm.width())
+                size.setHeight(pm.height())
+            return pm
+
+    class Sys(QObject):
+        result = Signal(str, str)               # etichetta, JSON
+        progress = Signal(str, int, str)        # etichetta, percentuale (-1 = non si sa), testo
+        finished = Signal(str, bool, str)       # etichetta, riuscito, messaggio
+
+        def __init__(self):
+            super().__init__()
+            self.procs = []
+
+        def _start(self, args, on_out=None, on_done=None, c_locale=False):
+            p = QProcess(self)
+            p.setProcessChannelMode(QProcess.MergedChannels)
+            if c_locale:        # testi di pkcon/flatpak in inglese: li leggiamo per l'avanzamento
+                env = QProcessEnvironment.systemEnvironment()
+                env.insert("LC_ALL", "C.UTF-8")
+                p.setProcessEnvironment(env)
+            self.procs.append(p)
+            buf = {"all": ""}
+
+            def read():
+                data = bytes(p.readAll()).decode("utf-8", "replace")
+                buf["all"] += data
+                if on_out:
+                    on_out(data)
+
+            def done(code, _status=None):
+                read()
+                if p in self.procs:
+                    self.procs.remove(p)
+                if on_done:
+                    on_done(code, buf["all"])
+                p.deleteLater()
+            p.readyRead.connect(read)
+            p.finished.connect(done)
+            p.errorOccurred.connect(lambda e: done(127) if e == QProcess.FailedToStart else None)
+            p.start(args[0], args[1:])
+
+        @Slot(str, str)
+        def ask(self, tag, argsJson):
+            """comandi di sola lettura di questo stesso script (--json …)"""
+            args = [sys.executable, os.path.abspath(__file__), "--json"] + json.loads(argsJson)
+            self._start(args, on_done=lambda code, out: self.result.emit(tag, out.strip().splitlines()[-1] if out.strip() else "{}"))
+
+        @Slot(str, str)
+        def act(self, tag, argsJson):
+            """installare, togliere, aggiornare: avanzamento con progress, fine con finished"""
+            args = json.loads(argsJson)
+            last = {"text": ""}
+
+            def out(data):
+                for line in re.split(r"[\r\n]+", data):
+                    line = line.strip()
+                    if not line:
+                        continue
+                    m = re.search(r"(?:Percentage:\s*|\s)(\d{1,3})%?\s*$", line) if line.startswith("Percentage") else re.search(r"(\d{1,3})%", line)
+                    if m and int(m.group(1)) <= 100:
+                        self.progress.emit(tag, int(m.group(1)), last["text"])
+                    elif line.startswith("Status:"):
+                        last["text"] = line.split(":", 1)[1].strip()
+                        self.progress.emit(tag, -1, last["text"])
+
+            def done(code, all_out):
+                msg = ""
+                if code != 0:
+                    lines = [l for l in all_out.splitlines() if l.strip()]
+                    msg = lines[-1] if lines else "errore %d" % code
+                    if code == 127:
+                        msg = "comando non trovato: " + args[0]
+                self.finished.emit(tag, code == 0, msg)
+            self._start(args, on_out=out, on_done=done, c_locale=True)
+
+        @Slot(str)
+        def launch(self, cmd):
+            parts = json.loads(cmd)
+            QProcess.startDetached(parts[0], parts[1:])
+
+        @Slot(str, result=str)
+        def desktopFile(self, desktop_id):
+            dirs = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+            for d in [os.path.expanduser("~/.local/share")] + dirs:
+                p = os.path.join(d, "applications", desktop_id)
+                if os.path.isfile(p):
+                    return p
+            return ""
+
+    qa = QGuiApplication(sys.argv)
+    qa.setApplicationName("Centro software")
+    qa.setOrganizationName("ForkOS")
+    qa.setDesktopFileName("org.forkos.software")
+    qa.setWindowIcon(QIcon.fromTheme("plasmadiscover", QIcon.fromTheme("system-software-install")))
+    s = Sys()
+    eng = QQmlApplicationEngine()
+    eng.addImageProvider("icon", Icons())
+    eng.rootContext().setContextProperty("sys", s)
+    args = [re.sub(r"^appstream:/*", "", a) for a in sys.argv[1:] if not a.startswith("-")]
+    eng.rootContext().setContextProperty("startApp", args[0] if args else "")
+    eng.rootContext().setContextProperty("startPage", "aggiornamenti" if "--updates" in sys.argv else "scopri")
+    eng.load(QUrl.fromLocalFile(QML))
+    if not eng.rootObjects():
+        sys.exit(1)
+    if hook:
+        hook(qa, eng)
+    sys.exit(qa.exec())
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--json":
+        cli(sys.argv[2:])
+    else:
+        main()

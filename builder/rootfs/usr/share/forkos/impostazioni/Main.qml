@@ -1002,7 +1002,7 @@ Window {
             spacing: 0
             Group {
                 Row2 { title: "Informazioni"; sub: (win.info.pretty || "ForkOS"); nav: true; onClicked: win.push("info") }
-                Row2 { title: "Aggiornamenti"; sub: "Sistema e app"; nav: true; onClicked: sys.open("plasma-discover --mode update") }
+                Row2 { title: "Aggiornamenti"; sub: "Sistema e app"; nav: true; onClicked: sys.open("forkos-software --updates") }
             }
             Group {
                 Row2 { title: "Lingua e zona"; nav: true; onClicked: win.kde("kcm_regionandlang") }
