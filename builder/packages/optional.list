@@ -10,7 +10,8 @@ ffmpegthumbs
 kdegraphics-thumbnailers
 pciutils
 usbutils
-# Centro software ForkOS: pkcon (PackageKit), lettura del catalogo AppStream di Ubuntu
-packagekit-tools
+# Centro software ForkOS: PackageKit da Python, lettura del catalogo AppStream di Ubuntu
+python3-gi
+gir1.2-packagekitglib-1.0
 python3-yaml
 appstream

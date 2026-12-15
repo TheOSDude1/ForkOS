@@ -4,7 +4,7 @@
 #
 # Le app arrivano dagli stessi posti di Discover, senza fonti nuove:
 #   - archivi ufficiali di Ubuntu: catalogo AppStream (DEP-11) scaricato da apt,
-#     installazione con PackageKit (pkcon) e firme verificate da APT;
+#     installazione con PackageKit (libreria ufficiale, senza pkcon) e firme verificate da APT;
 #   - Flathub: catalogo AppStream di Flatpak, installazione con flatpak e firme
 #     verificate da Flatpak.
 # L'app gira come utente normale: installare e togliere chiede la password con
@@ -17,6 +17,8 @@
 #   forkos-software --json installed  app installate (pacchetti e Flatpak)
 #   forkos-software --json updates    aggiornamenti disponibili
 #   forkos-software --json removal PKG cosa verrebbe tolto insieme al pacchetto
+#   forkos-software --pk refresh|install PKG|remove PKG|update
+#                                     azioni con PackageKit; stampa "Status:" e "Percentage:"
 import glob
 import gzip
 import json
@@ -387,6 +389,62 @@ def cli(a):
     print(json.dumps(r, ensure_ascii=False))
 
 
+# ------------------------------------------------------------------ PackageKit
+def pk(a):
+    """Su Ubuntu 26.04 non c'è più pkcon: si usa la libreria di PackageKit.
+    La password la chiede polkit (finestra di sistema), come per Discover."""
+    import gi
+    gi.require_version("PackageKitGlib", "1.0")
+    from gi.repository import GLib, PackageKitGlib as P
+
+    def say(*parts):
+        print(*parts, flush=True)
+
+    def progress(prog, kind, _data=None):
+        if kind == P.ProgressType.PERCENTAGE:
+            v = prog.get_property("percentage")
+            if 0 <= v <= 100:
+                say("Percentage:\t%d%%" % v)
+        elif kind == P.ProgressType.STATUS:
+            say("Status:\t" + P.status_enum_to_string(prog.get_property("status")))
+
+    def check(res):
+        err = res.get_error_code() if res else None
+        if err is not None:
+            raise RuntimeError(err.get_details() or P.error_enum_to_string(err.get_code()))
+        return res
+
+    def ids(res):
+        return [p.get_id() for p in check(res).get_package_array()]
+
+    task = P.Task()
+    task.set_simulate(False)        # niente domande: chi usa l'app ha già confermato
+    cmd = a[0] if a else ""
+    try:
+        if cmd == "refresh":
+            check(task.refresh_cache_sync(False, None, progress, None))
+        elif cmd == "install" and len(a) > 1:
+            flt = P.filter_bitfield_from_string("~installed;newest;arch")
+            found = ids(task.resolve_sync(flt, a[1:], None, progress, None))
+            if not found:
+                raise RuntimeError("pacchetto %s non trovato: aggiorna l'elenco delle app" % a[1])
+            check(task.install_packages_sync(found[:1], None, progress, None))
+        elif cmd == "remove" and len(a) > 1:
+            found = ids(task.resolve_sync(P.filter_bitfield_from_string("installed"), a[1:], None, progress, None))
+            if found:
+                check(task.remove_packages_sync(found, True, True, None, progress, None))
+        elif cmd == "update":
+            found = ids(task.get_updates_sync(P.filter_bitfield_from_string("none"), None, progress, None))
+            if found:
+                check(task.update_packages_sync(found, None, progress, None))
+        else:
+            raise RuntimeError("uso: --pk refresh|install PKG|remove PKG|update")
+    except (GLib.Error, RuntimeError) as e:
+        msg = getattr(e, "message", None) or str(e)
+        say(msg)
+        sys.exit(1)
+
+
 # ------------------------------------------------------------------ app
 def main(hook=None):
     from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QSize, Qt, QUrl, Signal, Slot
@@ -421,7 +479,7 @@ def main(hook=None):
         def _start(self, args, on_out=None, on_done=None, c_locale=False):
             p = QProcess(self)
             p.setProcessChannelMode(QProcess.MergedChannels)
-            if c_locale:        # testi di pkcon/flatpak in inglese: li leggiamo per l'avanzamento
+            if c_locale:        # testi di flatpak in inglese: li leggiamo per l'avanzamento
                 env = QProcessEnvironment.systemEnvironment()
                 env.insert("LC_ALL", "C.UTF-8")
                 p.setProcessEnvironment(env)
@@ -505,6 +563,7 @@ def main(hook=None):
     eng.rootContext().setContextProperty("sys", s)
     args = [re.sub(r"^appstream:/*", "", a) for a in sys.argv[1:] if not a.startswith("-")]
     eng.rootContext().setContextProperty("startApp", args[0] if args else "")
+    eng.rootContext().setContextProperty("selfBin", os.path.abspath(__file__))
     eng.rootContext().setContextProperty("startPage", "aggiornamenti" if "--updates" in sys.argv else "scopri")
     eng.load(QUrl.fromLocalFile(QML))
     if not eng.rootObjects():
@@ -517,5 +576,7 @@ def main(hook=None):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--json":
         cli(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == "--pk":
+        pk(sys.argv[2:])
     else:
         main()

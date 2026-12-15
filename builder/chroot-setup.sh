@@ -251,7 +251,8 @@ dpkg-query -W -f='Dolphin ${Version}\n' dolphin || true
 test -x /usr/bin/forkos-impostazioni && test -f /usr/share/forkos/impostazioni/Main.qml
 # Centro software ForkOS
 test -x /usr/bin/forkos-software && test -f /usr/share/forkos/software/Main.qml
-command -v pkcon >/dev/null || echo "::warning::pkcon (packagekit-tools) mancante: il Centro software non potrà installare pacchetti Ubuntu."
+python3 -c 'import gi; gi.require_version("PackageKitGlib", "1.0"); from gi.repository import PackageKitGlib' \
+    || echo "::warning::Libreria di PackageKit per Python mancante: il Centro software non potrà installare pacchetti Ubuntu."
 
 # Stile ForkOS per le app (Kvantum): pulsanti e caselle arrotondati, colore blu di serie
 log "Tema Kvantum ForkOS"

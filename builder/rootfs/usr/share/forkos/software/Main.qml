@@ -117,7 +117,7 @@ Window {
 
     function refreshCatalog() {
         refreshing = "catalog";
-        act("refresh", ["sh", "-c", "pkcon -p refresh; flatpak update --appstream --system -y --noninteractive flathub; exit 0"]);
+        act("refresh", ["sh", "-c", "\"$0\" --pk refresh; flatpak update --appstream --system -y --noninteractive flathub; exit 0", selfBin]);
     }
 
     // ---------- stato di un'app ----------
@@ -136,7 +136,7 @@ Window {
     function install(a) {
         var src = sourceOf(a);
         if (src === "flathub" && a.flathub) act("install:" + a.id, ["flatpak", "install", "--system", "-y", "--noninteractive", "flathub", a.flathub.id]);
-        else if (a.ubuntu) act("install:" + a.id, ["pkcon", "-y", "-p", "install", a.ubuntu.pkg]);
+        else if (a.ubuntu) act("install:" + a.id, [selfBin, "--pk", "install", a.ubuntu.pkg]);
     }
     function remove(a) {
         var src = installedFrom(a);
@@ -146,7 +146,7 @@ Window {
     function reallyRemove(a) {
         var src = installedFrom(a);
         if (src === "flathub") act("remove:" + a.id, ["flatpak", "uninstall", "--system", "-y", "--noninteractive", a.flathub.id]);
-        else if (src === "ubuntu") act("remove:" + a.id, ["pkcon", "-y", "-p", "remove", a.ubuntu.pkg]);
+        else if (src === "ubuntu") act("remove:" + a.id, [selfBin, "--pk", "remove", a.ubuntu.pkg]);
     }
     function openApp(a) {
         if (installedFrom(a) === "flathub") { sys.launch(JSON.stringify(["flatpak", "run", a.flathub.id])); return; }
@@ -421,8 +421,8 @@ Window {
             RowLayout {
                 Layout.bottomMargin: 16; spacing: 10
                 Button2 { text: "Aggiorna tutto"; primary: true; visible: win.updCount() > 0 && !updPage.working
-                    onClicked: win.act("update-all", ["sh", "-c", "pkcon -y -p update; r=$?; [ $r -eq 5 ] && r=0; flatpak update --system -y --noninteractive || r=1; exit $r"]) }
-                Button2 { text: "Cerca di nuovo"; visible: !updPage.working; onClicked: { win.refreshing = "updates"; win.act("refresh", ["sh", "-c", "pkcon -p refresh; flatpak update --appstream --system -y --noninteractive flathub; exit 0"]); } }
+                    onClicked: win.act("update-all", ["sh", "-c", "\"$0\" --pk update; r=$?; flatpak update --system -y --noninteractive || r=1; exit $r", selfBin]) }
+                Button2 { text: "Cerca di nuovo"; visible: !updPage.working; onClicked: { win.refreshing = "updates"; win.act("refresh", ["sh", "-c", "\"$0\" --pk refresh; flatpak update --appstream --system -y --noninteractive flathub; exit 0", selfBin]); } }
                 Bar { visible: updPage.working; Layout.preferredWidth: 220
                       value: win.busy["update-all"] ? win.busy["update-all"].pct : -1 }
                 Text { visible: updPage.working; color: win.ink2; font.pixelSize: 13
