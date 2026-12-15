@@ -17,9 +17,10 @@ ColumnLayout {
     function temp(s) { return (s.value !== undefined && s.value > 0) ? Math.round(s.value) + " °C" : "—"; }
     function gb(v) { return (v / 1073741824).toLocaleString(Qt.locale("it_IT"), "f", 1); }
 
-    Text { text: "Sistema"; color: info.island.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
+    Text { text: "Sistema"; visible: info.island.showSystem; color: info.island.textColor; font.pixelSize: 15; font.weight: Font.DemiBold }
 
     GridLayout {
+        visible: info.island.showSystem
         columns: 2; columnSpacing: 18; rowSpacing: 10
         Layout.fillWidth: true
         Kv { title: "Temp. CPU"; value: info.temp(cpuTemp) }
@@ -34,6 +35,7 @@ ColumnLayout {
 
     RowLayout {
         spacing: 8
+        visible: info.island.showQuick && info.island.showTimer
         Text { text: "Timer"; color: info.island.subColor; font.pixelSize: 12; Layout.rightMargin: 4 }
         Repeater {
             model: [1, 5, 10, 25]
@@ -42,5 +44,11 @@ ColumnLayout {
                 onClicked: info.island.startTimer(modelData)
             }
         }
+    }
+    Text {
+        visible: !info.island.showSystem && !(info.island.showQuick && info.island.showTimer)
+        text: "Scegli cosa mostrare qui in Impostazioni → Fork Island"
+        color: info.island.subColor; font.pixelSize: 12
+        wrapMode: Text.Wrap; Layout.fillWidth: true
     }
 }

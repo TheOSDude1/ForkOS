@@ -1,0 +1,8 @@
+# ForkOS: il Centro informazioni di KDE resta (Informazioni sul sistema →
+# "Altri dettagli"), ma nel menu c'è solo Informazioni sul sistema.
+[Desktop Entry]
+Type=Application
+Name=Centro informazioni di KDE
+Exec=kinfocenter
+Icon=hwinfo
+NoDisplay=true

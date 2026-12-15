@@ -1,0 +1,4 @@
+#!/bin/sh
+# Informazioni sul sistema ForkOS (GPL-3.0-or-later): stessa app delle
+# Impostazioni, in modalità "informazioni".   forkos-informazioni [sezione]
+exec /usr/bin/forkos-impostazioni --info "$@"

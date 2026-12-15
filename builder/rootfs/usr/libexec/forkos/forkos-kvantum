@@ -154,7 +154,8 @@ def build_svg(c, acc):
     # menu e voci dei menu
     s.frame("menu-normal", c["menu"], c["border"], 1.0)
     s.marker("menu-normal")
-    s.frame("menuitem-focused", mix(acc, c["menu"], 0.14))
+    # voce sotto il mouse: piena del colore di sistema e testo bianco, come su macOS
+    s.frame("menuitem-focused", acc)
     s.marker("menuitem-normal")
     s.frame("menubaritem-focused", hover)
     s.frame("menubaritem-toggled", tint)
@@ -275,7 +276,8 @@ menubar_mouse_tracking=true
 toolbutton_style=0
 translucent_windows=false
 blurring=false
-popup_blurring=false
+popup_blurring=true
+reduce_menu_opacity=4
 vertical_spin_indicators=false
 inline_spin_indicators=true
 combo_as_lineedit=true
@@ -595,12 +597,12 @@ frame.bottom=3
 frame.left=3
 frame.right=3
 frame.expansion=%(small)d
-text.margin.top=4
-text.margin.bottom=4
+text.margin.top=3
+text.margin.bottom=3
 text.margin.left=8
-text.margin.right=8
+text.margin.right=10
 text.normal.color=%(text)s
-text.focus.color=%(text)s
+text.focus.color=#ffffff
 min_width=0
 min_height=0
 

@@ -18,23 +18,42 @@ QPushButton:disabled { color: #9aa1ae; }
 }
 #view-button-next:hover, #view-button-install:hover { background-color: #1d4ed8; }
 
-/* Pulsanti nella barra laterale scura ("Informazioni", "Debug"): pillole scure.
- * Con lo sfondo chiaro gli angoli mostravano il nero della barra ai lati. */
-#sidebarApp, #sidebarMenuApp { background-color: #0f1115; }
+/* Barra laterale chiara (anche nella versione "widget" di riserva) */
+#sidebarApp, #sidebarMenuApp { background-color: #f1f3f7; }
 #sidebarApp QPushButton, #sidebarMenuApp QPushButton,
 #sidebarApp QToolButton, #sidebarMenuApp QToolButton,
 QPushButton#aboutButton, QPushButton#debugButton {
-    background-color: #23262e;
-    color: #e6e8ee;
-    border: 1px solid #2e323c;
+    background-color: #e3e7ee;
+    color: #15171c;
+    border: none;
     border-radius: 15px;
     padding: 6px 16px;
     min-height: 18px;
 }
-#sidebarApp QPushButton:hover, #sidebarMenuApp QPushButton:hover,
-#sidebarApp QToolButton:hover, #sidebarMenuApp QToolButton:hover,
-QPushButton#aboutButton:hover, QPushButton#debugButton:hover { background-color: #2e323c; }
 #sidebarMenuApp QLabel { padding: 6px 10px; border-radius: 10px; }
+
+/* Pagine: stesso stile delle Impostazioni ForkOS */
+#mainApp, QStackedWidget { background-color: #fcfcfe; }
+QLineEdit {
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: #e8ebf1;
+    color: #15171c;
+    padding: 6px 10px;
+    min-height: 20px;
+    selection-background-color: #2563EB;
+}
+QLineEdit:focus { border-color: #2563EB; background: #ffffff; }
+QListView, QTreeView {
+    border: none;
+    border-radius: 14px;
+    background: #f3f4f7;
+    padding: 4px;
+    selection-background-color: #2563EB;
+    selection-color: #ffffff;
+}
+QListView::item, QTreeView::item { padding: 5px 8px; border-radius: 8px; }
+QRadioButton, QCheckBox { spacing: 10px; color: #15171c; }
 
 QProgressBar {
     border: none;

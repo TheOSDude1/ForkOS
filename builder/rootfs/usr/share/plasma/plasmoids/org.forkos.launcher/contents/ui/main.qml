@@ -105,6 +105,22 @@ PlasmoidItem {
             Layout.preferredHeight: 40
             placeholderText: "Cerca app, file, impostazioni…"
             font.pixelSize: 14
+            // come le caselle del Centro di controllo: grigia trasparente (scura nel
+            // tema scuro), bordo del colore di sistema quando ci scrivi
+            leftPadding: 38
+            color: Kirigami.Theme.textColor
+            placeholderTextColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.5)
+            background: Rectangle {
+                radius: 12
+                color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, search.activeFocus ? 0.10 : 0.07)
+                border.width: search.activeFocus ? 2 : 0
+                border.color: Kirigami.Theme.highlightColor
+                Kirigami.Icon {
+                    source: "search"; isMask: true; color: Kirigami.Theme.textColor; opacity: 0.55
+                    width: 16; height: 16
+                    anchors.left: parent.left; anchors.leftMargin: 13; anchors.verticalCenter: parent.verticalCenter
+                }
+            }
             text: root.query
             onTextChanged: root.query = text
             focus: true

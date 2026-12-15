@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Informazioni sul sistema
+GenericName=Centro informazioni
+Comment=Processore, memoria, grafica, dischi, rete e batteria
+Exec=forkos-informazioni
+Icon=help-about
+Terminal=false
+Categories=Qt;System;Monitor;
+Keywords=informazioni;sistema;hardware;processore;cpu;memoria;ram;disco;scheda video;versione;
+StartupWMClass=org.forkos.informazioni

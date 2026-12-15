@@ -37,6 +37,22 @@ PlasmoidItem {
     readonly property color timerColor: "#FB923C"
     readonly property color accent: Kirigami.Theme.highlightColor
 
+    // ------------------------------------------------------------------ opzioni
+    // Impostazioni ForkOS → Fork Island (vedi IslandPrefs.qml)
+    Loader { id: prefsSrc; source: "IslandPrefs.qml" }
+    readonly property var prefs: prefsSrc.item ? prefsSrc.item.values : ({})
+    readonly property bool showIsland: prefs.Enabled !== "false"
+    readonly property bool showMusic: prefs.Music !== "false"
+    readonly property bool showTimer: prefs.Timer !== "false"
+    readonly property bool showSystem: prefs.System !== "false"
+    readonly property bool showQuick: prefs.QuickTimer !== "false"
+    readonly property bool bounce: prefs.Bounce !== "false"
+    readonly property string borderStyle: prefs.Border || "accent"      // accent | custom | none
+    readonly property color borderColor: borderStyle === "none" ? "transparent"
+                                       : borderStyle === "custom" && /^#[0-9a-fA-F]{6}$/.test(prefs.BorderColor || "") ? prefs.BorderColor
+                                       : accent
+    onShowIslandChanged: if (!showIsland) islandOpen = false
+
     // ------------------------------------------------------------------ musica
     Loader { id: musicSrc; source: "MusicSource.qml" }
     readonly property var music: musicSrc.item
@@ -44,7 +60,7 @@ PlasmoidItem {
     readonly property string artist: music ? music.artist : ""
     readonly property string playerName: music ? music.playerName : ""
     readonly property string artUrl: music ? music.artUrl : ""
-    readonly property bool hasMusic: track !== ""
+    readonly property bool hasMusic: track !== "" && showMusic
     readonly property bool playing: hasMusic && music.playing
     readonly property real lengthUs: music ? music.lengthUs : 0
     readonly property real positionUs: music ? music.positionUs : 0
@@ -98,7 +114,7 @@ PlasmoidItem {
 
     // ------------------------------------------------------------------ stato
     // "rest" | "music" | "timer": il timer ha la precedenza sulla musica
-    readonly property string mode: timerActive ? "timer" : (hasMusic ? "music" : "rest")
+    readonly property string mode: timerActive && showTimer ? "timer" : (hasMusic ? "music" : "rest")
     property bool islandOpen: false
 
     // ------------------------------------------------------------------ pillola nella barra
@@ -114,7 +130,8 @@ PlasmoidItem {
         // scorrono insieme all'isola invece di scattare
         property real animW: targetW
         Behavior on animW { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }
-        Layout.minimumWidth: Math.ceil(animW) + Kirigami.Units.smallSpacing * 2
+        visible: root.showIsland
+        Layout.minimumWidth: root.showIsland ? Math.ceil(animW) + Kirigami.Units.smallSpacing * 2 : 0
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
 
@@ -128,8 +145,8 @@ PlasmoidItem {
             scale: area.pressed ? 0.94 : 1
             Behavior on scale { SpringAnimation { spring: 4; damping: 0.35; epsilon: 0.005 } }
             Behavior on height { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }
-            border.width: root.mode === "rest" ? 2 : 0
-            border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.7)
+            border.width: root.borderStyle === "none" ? 0 : (root.mode === "rest" ? 2 : 1.5)
+            border.color: Qt.rgba(root.borderColor.r, root.borderColor.g, root.borderColor.b, root.mode === "rest" ? 0.7 : 0.55)
             clip: true
 
             // musica compatta
@@ -195,6 +212,7 @@ PlasmoidItem {
     function toggleIsland() {
         // il clic sulla pillola chiude l'isola già aperta: non riaprirla subito
         if (useWindow && !islandOpen && Date.now() - lastClosed < 300) return;
+        if (!showIsland) return;
         if (useWindow) islandOpen = !islandOpen;
         else console.warn("forkos-island: nessuna finestra disponibile");
     }

@@ -7,8 +7,10 @@ welcomeExpandingLogo: true
 windowExpanding: normal
 windowSize: 960px,620px
 windowPlacement: center
-sidebar: widget
-navigation: widget
+# barra dei passaggi e pulsanti in QML (calamares-sidebar.qml, calamares-navigation.qml);
+# se Calamares non ha il supporto QML, chroot-setup.sh torna a "widget"
+sidebar: qml
+navigation: qml
 
 strings:
     productName:         ForkOS
@@ -34,11 +36,11 @@ slideshowAPI: 2
 
 # Colori della barra laterale (nomi delle chiavi in entrambe le forme usate da Calamares 3.x)
 style:
-    SidebarBackground:        "#0f1115"
-    SidebarText:              "#cfd3dc"
-    SidebarTextCurrent:       "#ffffff"
-    SidebarBackgroundCurrent: "#2563EB"
-    sidebarBackground:        "#0f1115"
-    sidebarText:              "#cfd3dc"
-    sidebarTextCurrent:       "#ffffff"
-    sidebarBackgroundCurrent: "#2563EB"
+    SidebarBackground:        "#f1f3f7"
+    SidebarText:              "#6b7280"
+    SidebarTextCurrent:       "#15171c"
+    SidebarBackgroundCurrent: "#dbe5fb"
+    sidebarBackground:        "#f1f3f7"
+    sidebarText:              "#6b7280"
+    sidebarTextCurrent:       "#15171c"
+    sidebarBackgroundCurrent: "#dbe5fb"

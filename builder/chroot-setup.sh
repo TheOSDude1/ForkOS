@@ -187,6 +187,15 @@ for f in /usr/share/plymouth/themes/forkos/watermark.png /usr/share/plymouth/the
          /usr/share/plasma/desktoptheme/ForkOS/widgets/tasks.svg; do
     if [ ! -e "$f" ]; then echo "ERRORE: manca $f"; exit 1; fi
 done
+# Installer: barra dei passaggi e pulsanti in QML solo se Calamares ha il
+# supporto QML (libcalamaresui collegata a Qt Quick); altrimenti "widget".
+CALUI=$(ls /usr/lib/*/libcalamaresui.so* /usr/lib/libcalamaresui.so* 2>/dev/null | head -n1 || true)
+if [ -n "$CALUI" ] && ldd "$CALUI" | grep -q 'libQt[56]Quick'; then
+    echo "Calamares con QML: barra dei passaggi ForkOS"
+else
+    echo "::warning::Calamares senza QML ($CALUI): installer con la barra dei passaggi classica"
+    sed -i 's/^sidebar: qml/sidebar: widget/; s/^navigation: qml/navigation: widget/' /usr/share/calamares/branding/forkos/branding.desc
+fi
 # Moduli QML usati da Fork Island
 QML=/usr/lib/x86_64-linux-gnu/qt6/qml
 if [ "$ARCH" = arm64 ]; then QML=/usr/lib/aarch64-linux-gnu/qt6/qml; fi
@@ -215,6 +224,17 @@ command -v kscreen-doctor >/dev/null || echo "::warning::kscreen-doctor mancante
 command -v notify-send >/dev/null || echo "::warning::notify-send mancante: i Promemoria non avviseranno"
 test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+# Schermata di blocco ForkOS al posto di quella di Plasma (dopo lo standby,
+# Meta+L). dpkg-divert: gli aggiornamenti di Plasma non la sovrascrivono.
+LOCKQML=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreen.qml
+if [ -f "$LOCKQML" ] && [ -f /usr/share/forkos/lockscreen/LockScreen.qml ]; then
+    dpkg-divert --package forkos --rename --divert "$LOCKQML.plasma" --add "$LOCKQML"
+    install -m 0644 /usr/share/forkos/lockscreen/LockScreen.qml "$LOCKQML"
+    grep -q "Schermata di blocco ForkOS" "$LOCKQML"
+else
+    echo "::warning::Schermata di blocco di Plasma non trovata in $LOCKQML: resta quella di KDE"
+fi
+
 # Dolphin ForkOS: barra in alto, tasto destro, barra a sinistra
 test -f /usr/share/forkos/data/kxmlgui5/dolphin/dolphinui.rc && test -f /usr/share/forkos/xdg/dolphinrc
 test -f /etc/skel/.local/share/user-places.xbel

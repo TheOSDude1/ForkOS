@@ -30,6 +30,8 @@ Item {
         radius: 28
         color: "#0a0b0e"
         antialiasing: true
+        border.width: card.island && card.island.borderStyle !== "none" ? 1.5 : 0
+        border.color: card.island ? Qt.rgba(card.island.borderColor.r, card.island.borderColor.g, card.island.borderColor.b, 0.55) : "transparent"
         transformOrigin: card.fromBottom ? Item.Bottom : Item.Top
         opacity: 0
         scale: 0.9
@@ -37,11 +39,11 @@ Item {
         ParallelAnimation {
             id: openAnim
             NumberAnimation { target: shape; property: "opacity"; to: 1; duration: 150; easing.type: Easing.OutCubic }
-            NumberAnimation { target: shape; property: "scale"; to: 1; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
+            NumberAnimation { target: shape; property: "scale"; to: 1; duration: 420; easing.type: Easing.OutBack; easing.overshoot: card.island && !card.island.bounce ? 0 : 2.2 }
         }
         SequentialAnimation {
             id: closeAnim
-            NumberAnimation { target: shape; property: "scale"; to: 1.03; duration: 90; easing.type: Easing.OutQuad }
+            NumberAnimation { target: shape; property: "scale"; to: card.island && !card.island.bounce ? 1 : 1.03; duration: 90; easing.type: Easing.OutQuad }
             ParallelAnimation {
                 NumberAnimation { target: shape; property: "scale"; to: 0.88; duration: 170; easing.type: Easing.InCubic }
                 NumberAnimation { target: shape; property: "opacity"; to: 0; duration: 170; easing.type: Easing.InCubic }

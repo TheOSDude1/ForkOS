@@ -9,3 +9,5 @@ case ":${XDG_DATA_DIRS:-}:" in
     *:/usr/share/forkos/data:*) ;;
     *) export XDG_DATA_DIRS="/usr/share/forkos/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
 esac
+# La schermata di blocco ForkOS legge le sue opzioni da ~/.config/forkosrc
+export QML_XHR_ALLOW_FILE_READ=1

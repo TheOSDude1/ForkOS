@@ -4,6 +4,7 @@
 # Anteprima approvata: docs/mockups/forkos-controlli-impostazioni.html
 #
 #   forkos-impostazioni [pagina]      es. forkos-impostazioni schermo
+#   forkos-impostazioni --info        Informazioni sul sistema (forkos-informazioni)
 import glob
 import json
 import os
@@ -70,6 +71,234 @@ def info():
             "pretty": r.get("PRETTY_NAME", "ForkOS"), "host": socket.gethostname(), "cpu": cpu,
             "cores": os.cpu_count() or 0, "memory": mem, "diskTotal": du.total, "diskUsed": du.used,
             "kernel": os.uname().release, "user": pw.pw_name, "realName": real, "face": face}
+
+
+# ------------------------------------------------------------------ Informazioni sul sistema
+def _read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def _size(n):
+    n = float(n or 0)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            if unit in ("B", "KB"):
+                return "%d %s" % (n, unit)
+            return ("%.1f %s" % (n, unit)).replace(".0 ", " ").replace(".", ",")
+        n /= 1024
+    return ""
+
+
+def _meminfo():
+    m = {}
+    for line in _read("/proc/meminfo").splitlines():
+        k, _, v = line.partition(":")
+        try:
+            m[k] = int(v.split()[0]) * 1024
+        except (ValueError, IndexError):
+            pass
+    return m
+
+
+def _lscpu():
+    rc, out, _ = run("lscpu", "-J")
+    d = {}
+    try:
+        for e in json.loads(out)["lscpu"]:
+            d[e["field"].rstrip(":")] = e.get("data") or ""
+    except (ValueError, KeyError, TypeError):
+        pass
+    return d
+
+
+def _gpus():
+    rc, out, _ = run("lspci", "-mm")
+    gpus = []
+    for line in out.splitlines():
+        parts = re.findall(r'"([^"]*)"', line)
+        if len(parts) >= 3 and re.search(r"VGA|3D|Display", parts[0]):
+            vendor = re.sub(r"\s*\[[^\]]*\]|,? (Inc\.|Corporation|Corp\.)", "", parts[1]).strip()
+            gpus.append((vendor + " " + re.sub(r"^.*\[([^\]]+)\].*$", r"\1", parts[2])).strip())
+    return gpus
+
+
+def sysinfo():
+    r = os_release()
+    base = info()
+    lc = _lscpu()
+    mem = _meminfo()
+    gpus = _gpus()
+    vendor = _read("/sys/class/dmi/id/sys_vendor")
+    product = _read("/sys/class/dmi/id/product_name")
+    rc, plasma, _ = run("plasmashell", "--version")
+    plasma = plasma.replace("plasmashell", "").strip()
+    try:
+        up = float(_read("/proc/uptime", "0").split()[0])
+    except ValueError:
+        up = 0
+    uptime = "%d h %d min" % (up // 3600, up % 3600 // 60) if up >= 3600 else "%d min" % (up // 60)
+    S = {}
+
+    # --- informazioni
+    model = " ".join(x for x in (vendor, product) if x and "To Be Filled" not in x)
+    session = os.environ.get("XDG_SESSION_TYPE", "").capitalize() or "Wayland"
+    S["sys_info"] = {"kcm": "kcm_about-distro", "header": {
+        "name": r.get("NAME", "ForkOS"),
+        "line": "Versione %s · basata su Ubuntu %s e KDE Plasma %s" % (
+            r.get("VERSION", "1.0.0").split(" ")[0], r.get("UBUNTU_VERSION", "26.04"), ".".join(plasma.split(".")[:2]) or "6")},
+        "groups": [
+            {"rows": [["Nome del computer", base["host"]], ["Modello", model],
+                      ["Processore", ((base["cpu"] or lc.get("Model name", "")) + (" · %d core" % base["cores"] if base["cores"] else ""))
+                       if (base["cpu"] or lc.get("Model name")) else ""],
+                      ["Memoria", _size(mem["MemTotal"]) if mem.get("MemTotal") else ""], ["Grafica", ", ".join(gpus)],
+                      ["Disco", "%s usati su %s" % (_size(base["diskUsed"]), _size(base["diskTotal"]))]]},
+            {"rows": [["Kernel", "Linux " + base["kernel"]], ["KDE Plasma", plasma], ["Sessione", session],
+                      ["Utente", base["realName"] or base["user"]], ["Acceso da", uptime]]}]}
+
+    # --- processore
+    try:
+        cores = int(lc.get("Core(s) per socket", "0")) * int(lc.get("Socket(s)", "1"))
+    except ValueError:
+        cores = 0
+    fmax = lc.get("CPU max MHz", "")
+    try:
+        fmax = ("%.1f GHz" % (float(fmax.replace(",", ".")) / 1000)).replace(".", ",")
+    except ValueError:
+        fmax = ""
+    S["sys_cpu"] = {"kcm": "kcm_cpu", "groups": [{"rows": [
+        ["Modello", lc.get("Model name", base["cpu"])],
+        ["Core e thread", ("%d core · " % cores if cores else "") + "%s thread" % lc.get("CPU(s)", base["cores"])],
+        ["Frequenza massima", fmax], ["Architettura", lc.get("Architecture", os.uname().machine)],
+        ["Produttore", lc.get("Vendor ID", "")],
+        ["Cache L3", lc.get("L3 cache", "")],
+        ["Macchina virtuale", lc.get("Hypervisor vendor", "") or "No"]]}]}
+
+    # --- memoria
+    tot, avail = mem.get("MemTotal", 0), mem.get("MemAvailable", 0)
+    cache = mem.get("Cached", 0) + mem.get("Buffers", 0)
+    used = max(tot - avail, 0)
+    S["sys_mem"] = {"kcm": "kcm_memory", "bar": {"used": used, "cache": min(cache, avail), "total": tot,
+                    "labels": ["In uso " + _size(used), "Cache " + _size(min(cache, avail)), "Libera " + _size(max(avail - cache, 0))]},
+                    "groups": [{"rows": [["Totale", _size(tot)], ["In uso", _size(used)], ["Disponibile", _size(avail)],
+                                         ["Swap", "%s usati su %s" % (_size(mem.get("SwapTotal", 0) - mem.get("SwapFree", 0)), _size(mem.get("SwapTotal", 0)))
+                                          if mem.get("SwapTotal") else "Nessuna"]]}]}
+
+    # --- grafica e schermi
+    rows = [["Scheda video" if len(gpus) < 2 else "Scheda video %d" % (i + 1), g] for i, g in enumerate(gpus)]
+    for card in sorted(glob.glob("/sys/class/drm/card[0-9]")):
+        drv = os.path.basename(os.path.realpath(card + "/device/driver"))
+        if drv and drv != "driver":
+            rows.append(["Driver", drv])
+            break
+    scr = []
+    try:
+        for m in screens().get("screens", []):
+            if m.get("enabled"):
+                scr.append([m.get("name") or "Schermo", "%s · scala %d%%%s" % (
+                    m.get("current", "").replace("x", " × "), round(100 * float(m.get("scale") or 1)),
+                    " · principale" if m.get("primary") else "")])
+    except Exception:
+        pass
+    S["sys_gpu"] = {"kcm": "kcm_opengl", "groups": [{"rows": rows or [["Scheda video", "Non trovata"]]},
+                                                    {"label": "Schermi", "rows": scr or [["Schermi", "Non rilevati"]]}]}
+
+    # --- dischi
+    groups = []
+    rc, out, _ = run("lsblk", "-J", "-b", "-o", "NAME,SIZE,TYPE,MODEL,TRAN,ROTA,MOUNTPOINTS,FSTYPE")
+    try:
+        devs = json.loads(out).get("blockdevices", [])
+    except ValueError:
+        devs = []
+    for d in devs:
+        if d.get("type") != "disk" or str(d.get("name", "")).startswith(("loop", "zram", "sr")):
+            continue
+        kind = "NVMe" if d.get("tran") == "nvme" else ("USB" if d.get("tran") == "usb" else ("HDD" if d.get("rota") else "SSD"))
+        rows = [["Capacità", _size(d.get("size"))], ["Tipo", kind]]
+        for ch in d.get("children") or []:
+            for mp in [m for m in (ch.get("mountpoints") or []) if m]:
+                try:
+                    u = shutil.disk_usage(mp)
+                    rows.append(["Partizione " + mp, "%s usati su %s · %s" % (_size(u.used), _size(u.total), ch.get("fstype") or "")])
+                except OSError:
+                    pass
+        groups.append({"label": (d.get("model") or "").strip() or "/dev/" + d["name"], "rows": rows})
+    S["sys_disk"] = {"kcm": "kcm_block_devices", "groups": groups or [{"rows": [["Dischi", "Non trovati"]]}]}
+
+    # --- rete
+    groups = []
+    rc, out, _ = run("ip", "-j", "addr")
+    try:
+        ifs = json.loads(out)
+    except ValueError:
+        ifs = []
+    for i in ifs:
+        name = i.get("ifname", "")
+        if name == "lo":
+            continue
+        kind = "Wi-Fi" if os.path.isdir("/sys/class/net/%s/wireless" % name) else (
+            "Cavo" if name.startswith(("en", "eth")) else "Virtuale")
+        v4 = [a["local"] for a in i.get("addr_info", []) if a.get("family") == "inet"]
+        v6 = [a["local"] for a in i.get("addr_info", []) if a.get("family") == "inet6" and a.get("scope") == "global"]
+        groups.append({"label": "%s (%s)" % (kind, name), "rows": [
+            ["Stato", "Connessa" if i.get("operstate") == "UP" else "Non connessa"],
+            ["Indirizzo IPv4", ", ".join(v4) or "—"], ["Indirizzo IPv6", ", ".join(v6) or "—"],
+            ["Indirizzo MAC", i.get("address", "")]]})
+    S["sys_net"] = {"kcm": "kcm_nic", "groups": groups or [{"rows": [["Rete", "Nessuna scheda di rete"]]}]}
+
+    # --- dispositivi
+    rows = []
+    rc, out, _ = run("lsusb")
+    for line in out.splitlines():
+        m = re.match(r"Bus \d+ Device \d+: ID [0-9a-f:]+\s*(.*)", line)
+        if m and m.group(1) and "root hub" not in m.group(1):
+            rows.append(["USB", m.group(1)])
+    S["sys_usb"] = {"kcm": "kcm_usb", "groups": [{"rows": rows or [["USB", "Nessun dispositivo collegato"]]}]}
+
+    # --- audio
+    rows = []
+    for line in _read("/proc/asound/cards").splitlines():
+        m = re.match(r"\s*\d+ \[[^\]]*\]:\s*(.*)$", line)
+        if m:
+            rows.append(["Scheda audio", m.group(1).split(" - ")[-1].strip()])
+    try:
+        outs = [[("Uscita in uso" if s.get("default") else "Uscita"), s.get("name", "")] for s in sinks()]
+    except Exception:
+        outs = []
+    S["sys_sound"] = {"kcm": "kcm_pulseaudio", "groups": [{"rows": rows or [["Scheda audio", "Non trovata"]]},
+                                                         {"label": "Uscite", "rows": outs or [["Uscite", "Nessuna"]]}]}
+
+    # --- energia
+    rows = []
+    for ps in sorted(glob.glob("/sys/class/power_supply/*")):
+        t = _read(ps + "/type")
+        if t == "Battery":
+            stato = {"Charging": "In carica", "Discharging": "In uso", "Full": "Carica",
+                     "Not charging": "Collegata, non in carica"}.get(_read(ps + "/status"), _read(ps + "/status"))
+            rows += [["Batteria", "%s%% · %s" % (_read(ps + "/capacity", "?"), stato)]]
+            full, design = _read(ps + "/energy_full") or _read(ps + "/charge_full"), _read(ps + "/energy_full_design") or _read(ps + "/charge_full_design")
+            try:
+                rows.append(["Salute della batteria", "%d%%" % round(100 * int(full) / int(design))])
+            except (ValueError, ZeroDivisionError):
+                pass
+        elif t == "Mains":
+            rows.append(["Alimentatore", "Collegato" if _read(ps + "/online") == "1" else "Scollegato"])
+    if not rows:
+        rows = [["Alimentazione", "Rete elettrica (nessuna batteria)"]]
+    rc, prof, _ = run("powerprofilesctl", "get")
+    if prof.strip():
+        rows.append(["Modalità", {"power-saver": "Risparmio energetico", "balanced": "Bilanciata",
+                                  "performance": "Prestazioni"}.get(prof.strip(), prof.strip())])
+    S["sys_batt"] = {"kcm": "kcm_energyinfo", "groups": [{"rows": rows}]}
+
+    # righe vuote via
+    for sec in S.values():
+        for g in sec["groups"]:
+            g["rows"] = [x for x in g["rows"] if x[1]]
+    return S
 
 
 def wallpapers():
@@ -197,7 +426,19 @@ def prefs():
         "lockOnResume": kread("kscreenlockerrc", "Daemon", "LockOnResume", "true") == "true",
         "dnd": kread("plasmanotifyrc", "DoNotDisturb", "Until", "") != "",
         "wallpaper": kread("plasma-org.kde.plasma.desktop-appletsrc", "Containments/1/Wallpaper/org.kde.image/General", "Image", ""),
+        "lockWallpaper": kread("kscreenlockerrc", "Greeter/Wallpaper/org.kde.image/General", "Image", ""),
+        "sameWallpaper": kread("forkosrc", "Style", "SameWallpaper", "true") == "true",
+        # Fork Island (letto anche dall'isola, vedi IslandPrefs.qml)
+        "island": {k: kread("forkosrc", "Island", k, d) for k, d in ISLAND_DEFAULTS.items()},
+        # schermata di blocco (letta anche da /usr/share/forkos/lockscreen)
+        "lock": {k: kread("forkosrc", "LockScreen", k, d) for k, d in LOCK_DEFAULTS.items()},
     }
+
+
+ISLAND_DEFAULTS = {"Enabled": "true", "Border": "accent", "BorderColor": "#22D3EE", "Music": "true",
+                   "Timer": "true", "System": "true", "QuickTimer": "true", "Bounce": "true"}
+LOCK_DEFAULTS = {"Layout": "center", "Weight": "light", "Size": "big", "Color": "white",
+                 "H24": "true", "Seconds": "false", "Date": "true"}
 
 
 def apply(what, value):
@@ -217,6 +458,12 @@ def apply(what, value):
     elif what == "lockWallpaper":
         kwrite("kscreenlockerrc", "Greeter/Wallpaper/org.kde.image/General", "Image", "file://" + value)
         kwrite("kscreenlockerrc", "Greeter/Wallpaper/org.kde.image/General", "PreviewImage", "file://" + value)
+    elif what.startswith("island.") and what[7:] in ISLAND_DEFAULTS:
+        kwrite("forkosrc", "Island", what[7:], value)
+    elif what.startswith("lock.") and what[5:] in LOCK_DEFAULTS:
+        kwrite("forkosrc", "LockScreen", what[5:], value)
+    elif what == "sameWallpaper":
+        kwrite("forkosrc", "Style", "SameWallpaper", "true" if value == "on" else "false")
     elif what == "dnd":
         kwrite("plasmanotifyrc", "DoNotDisturb", "Until", "2099,1,1,0,0,0" if value == "on" else None)
     else:
@@ -285,14 +532,17 @@ def main(hook=None):
             return json.dumps(apply(what, value))
 
     qa = QGuiApplication(sys.argv)
-    qa.setApplicationName("Impostazioni")
+    infoMode = "--info" in sys.argv
+    qa.setApplicationName("Informazioni sul sistema" if infoMode else "Impostazioni")
     qa.setOrganizationName("ForkOS")
-    qa.setDesktopFileName("org.forkos.impostazioni")
-    qa.setWindowIcon(QIcon.fromTheme("preferences-system"))
+    qa.setDesktopFileName("org.forkos.informazioni" if infoMode else "org.forkos.impostazioni")
+    qa.setWindowIcon(QIcon.fromTheme("help-about" if infoMode else "preferences-system"))
     s = Sys()
     eng = QQmlApplicationEngine()
     eng.rootContext().setContextProperty("sys", s)
-    eng.rootContext().setContextProperty("startPage", sys.argv[1] if len(sys.argv) > 1 else "")
+    args = [a for a in sys.argv[1:] if a != "--info"]
+    eng.rootContext().setContextProperty("startPage", args[0] if args else "")
+    eng.rootContext().setContextProperty("appMode", "info" if "--info" in sys.argv else "settings")
     eng.load(QUrl.fromLocalFile(QML))
     if not eng.rootObjects():
         sys.exit(1)
@@ -313,6 +563,8 @@ def cli(a):
         r = wallpapers()
     elif cmd == "info":
         r = info()
+    elif cmd == "sysinfo":
+        r = sysinfo()
     else:
         r = {"error": "uso: --json screens|sinks|bt|wallpapers|info"}
     print(json.dumps(r, ensure_ascii=False))

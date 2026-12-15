@@ -7,12 +7,19 @@ PlasmaCore.Dialog {
     property var root
     property int edge: 3
     location: edge
-    type: PlasmaCore.Dialog.PopupMenu
+    // AppletPopup (non PopupMenu): con "sempre in primo piano" libplasma
+    // trasformerebbe una PopupMenu in un pannello, che non prende mai il fuoco.
+    // Così la finestra riceve il fuoco e un clic fuori (desktop, finestre,
+    // barra) la chiude; e il primo clic su una voce funziona subito.
+    type: PlasmaCore.Dialog.AppletPopup
     backgroundHints: PlasmaCore.Dialog.NoBackground
     hideOnWindowDeactivate: true
     flags: Qt.WindowStaysOnTopHint
     visible: root ? root.panelOpen : false
-    onVisibleChanged: if (!visible && root) root.panelOpen = false
+    onVisibleChanged: {
+        if (visible) Qt.callLater(requestActivate);
+        else if (root) root.panelOpen = false;
+    }
     mainItem: Panel {
         ctl: dlg.root
         transformOrigin: dlg.edge === 4 ? Item.Bottom : Item.Top

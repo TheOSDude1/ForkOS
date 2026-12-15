@@ -11,7 +11,8 @@ import QtQuick.Dialogs
 
 Window {
     id: win
-    title: "Impostazioni"
+    readonly property bool infoMode: typeof appMode !== "undefined" && appMode === "info"
+    title: infoMode ? "Informazioni sul sistema" : "Impostazioni"
     visible: true
     width: 980; height: 660
     minimumWidth: 760; minimumHeight: 480
@@ -73,6 +74,7 @@ Window {
             else if (tag === "refreshScreens") win.ask("screens", ["screens"]);
             else if (tag === "refreshSinks") win.ask("sinks", ["sinks"]);
             else if (tag === "style") { win.refreshPrefs(); }
+            else if (tag === "sysinfo") win.sysData = r;
         }
     }
 
@@ -81,12 +83,33 @@ Window {
         refreshPrefs();
         cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]);
         var p = startPage.toLowerCase();
+        if (infoMode) {
+            ask("sysinfo", ["sysinfo"]);
+            if (p && p.indexOf("sys_") !== 0) p = "sys_" + p;
+            for (var j = 0; j < cats.length; j++) if (cats[j] && cats[j].id === p) { go(p); return; }
+            go("sys_info"); return;
+        }
         for (var i = 0; i < cats.length; i++) if (cats[i] && cats[i].id === p) { go(p); return; }
         go("wifi");
     }
 
     // ---------- categorie ----------
-    readonly property var cats: [
+    property var sysData: ({})
+    readonly property var cats: infoMode ? infoCats : settingsCats
+    readonly property var infoCats: [
+        { id: "sys_info", name: "Informazioni", color: "#2563EB", glyph: "info", keys: "forkos versione computer nome kernel" },
+        null,
+        { id: "sys_cpu", name: "Processore", color: "#7C3AED", glyph: "cpu", keys: "cpu core frequenza" },
+        { id: "sys_mem", name: "Memoria", color: "#16A34A", glyph: "mem", keys: "ram swap" },
+        { id: "sys_gpu", name: "Grafica e schermi", color: "#DB2777", glyph: "screen", keys: "scheda video gpu monitor driver" },
+        { id: "sys_disk", name: "Dischi", color: "#475569", glyph: "disk", keys: "ssd hdd partizioni spazio" },
+        null,
+        { id: "sys_net", name: "Rete", color: "#0891B2", glyph: "net", keys: "ip mac wifi ethernet" },
+        { id: "sys_usb", name: "Dispositivi", color: "#EA580C", glyph: "usb", keys: "usb periferiche" },
+        { id: "sys_sound", name: "Audio", color: "#DC2626", glyph: "sound", keys: "scheda audio uscite" },
+        { id: "sys_batt", name: "Energia", color: "#CA8A04", glyph: "batt", keys: "batteria alimentazione" }
+    ]
+    readonly property var settingsCats: [
         { id: "wifi", name: "Wi-Fi", color: "#2563EB", glyph: "wifi", keys: "rete internet wireless" },
         { id: "bluetooth", name: "Bluetooth", color: "#2563EB", glyph: "bt", keys: "cuffie mouse tastiera dispositivi" },
         { id: "rete", name: "Rete", color: "#0891B2", glyph: "net", keys: "cavo ethernet vpn proxy aereo" },
@@ -96,8 +119,9 @@ Window {
         { id: "notifiche", name: "Notifiche", color: "#DC2626", glyph: "bell", keys: "non disturbare avvisi" },
         null,
         { id: "aspetto", name: "Aspetto", color: "#475569", glyph: "look", keys: "tema scuro chiaro colore arrotondamento" },
-        { id: "sfondo", name: "Sfondo", color: "#0891B2", glyph: "wall", keys: "immagine desktop blocco" },
+        { id: "sfondo", name: "Sfondo e stili", color: "#0891B2", glyph: "wall", keys: "immagine desktop blocco lock screen orologio" },
         { id: "barra", name: "Barra e Dock", color: "#475569", glyph: "bar", keys: "dock taskbar stile mac windows" },
+        { id: "island", name: "Fork Island", color: "#111827", glyph: "island", keys: "isola pillola musica timer bordo" },
         null,
         { id: "utenti", name: "Utenti", color: "#16A34A", glyph: "user", keys: "account password foto" },
         { id: "privacy", name: "Privacy e sicurezza", color: "#475569", glyph: "lock", keys: "blocco schermo password" },
@@ -118,7 +142,8 @@ Window {
         if (id === "bluetooth") ask("bt", ["bt"]);
         if (id === "schermo" || id === "risoluzione" || id === "disposizione") ask("screens", ["screens"]);
         if (id === "suono") { ask("sinks", ["sinks"]); cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]); }
-        if (id === "sfondo" && walls.length === 0) walls = JSON.parse(sys.wallpapers());
+        if ((id === "sfondo" || id === "sfondi") && walls.length === 0) walls = JSON.parse(sys.wallpapers());
+        if (id === "sfondo" || id === "sfondi" || id === "lockscreen" || id === "island") refreshPrefs();
         if (id === "aspetto" || id === "colore" || id === "privacy" || id === "notifiche" || id === "luce") refreshPrefs();
     }
     function kde(kcm) { sys.open("kcmshell6 " + kcm); }
@@ -137,7 +162,7 @@ Window {
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 14
                 spacing: 2
-                SearchField { id: search; Layout.fillWidth: true; Layout.bottomMargin: 10; placeholder: "Cerca impostazioni" }
+                SearchField { id: search; Layout.fillWidth: true; Layout.bottomMargin: 10; placeholder: win.infoMode ? "Cerca" : "Cerca impostazioni" }
                 ListView {
                     id: sideList
                     Layout.fillWidth: true; Layout.fillHeight: true
@@ -216,7 +241,8 @@ Window {
                             MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; onClicked: win.back() }
                         }
                     }
-                    Text { text: win.titleOf(win.page); color: win.ink; font.pixelSize: 26; font.weight: Font.Bold; Layout.bottomMargin: 18 }
+                    Text { text: win.titleOf(win.page); color: win.ink; font.pixelSize: 26; font.weight: Font.Bold; Layout.bottomMargin: win.leadOf(win.page) ? 6 : 18 }
+                    Text { visible: text !== ""; text: win.leadOf(win.page); color: win.ink2; font.pixelSize: 14; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.bottomMargin: 18 }
                     Loader {
                         id: pageLoader
                         Layout.fillWidth: true
@@ -245,13 +271,22 @@ Window {
 
     function titleOf(id) {
         var t = { risoluzione: "Risoluzione", disposizione: "Disposizione", luce: "Luce notturna", colore: "Colore e forma",
-                  uscita: "Uscita audio", info: "Informazioni", bloccoschermo: "Blocco dello schermo" }[id];
+                  uscita: "Uscita audio", info: "Informazioni", bloccoschermo: "Blocco dello schermo",
+                  lockscreen: "Lock screen", sfondi: "Sfondo" }[id];
         return t || catName(id);
     }
+    function leadOf(id) {
+        return ({ barra: "Scegli tra queste 2 opzioni per avere un look sempre familiare e riconoscibile.",
+                  island: "La pillola nera al centro della barra: musica, timer e stato del sistema.",
+                  sfondo: "Sfondo del desktop e della schermata di blocco, e l'aspetto dell'orologio.",
+                  lockscreen: "Come appare lo schermo quando il computer è bloccato o torna dallo standby.",
+                  sfondi: "Scegli un'immagine per il desktop e per la schermata di blocco." })[id] || "";
+    }
     function pageComponent(id) {
+        if (id.indexOf("sys_") === 0) return pSys;
         return ({ wifi: pWifi, bluetooth: pBt, rete: pRete, schermo: pSchermo, risoluzione: pRisoluzione,
                   disposizione: pDisposizione, luce: pLuce, suono: pSuono, uscita: pUscita, notifiche: pNotifiche,
-                  aspetto: pAspetto, colore: pColore, sfondo: pSfondo, barra: pBarra, utenti: pUtenti,
+                  aspetto: pAspetto, colore: pColore, sfondo: pSfondo, sfondi: pSfondi, lockscreen: pLock, island: pIsland, barra: pBarra, utenti: pUtenti,
                   privacy: pPrivacy, bloccoschermo: pBlocco, generali: pGenerali, info: pInfo })[id] || null;
     }
 
@@ -576,28 +611,293 @@ Window {
             }
         }
     }
+    // ---------- Sfondo e stili ----------
+    property string wallTarget: "desktop"      // con sfondi diversi: quale si sta scegliendo
+    readonly property string defaultWall: "/usr/share/wallpapers/ForkOS/contents/images/3840x2160.png"
+    function fileUrl(p) { p = String(p || ""); if (!p) p = defaultWall; return p.indexOf("file://") === 0 ? p : "file://" + p; }
+    readonly property string deskWallUrl: fileUrl(prefs.wallpaper)
+    readonly property string lockWallUrl: prefs.sameWallpaper === false ? fileUrl(prefs.lockWallpaper) : deskWallUrl
+    function setWall(path) {
+        var same = prefs.sameWallpaper !== false;
+        if (same || wallTarget === "desktop") cmd("style", ["plasma-apply-wallpaperimage", path]);
+        if (same || wallTarget === "lock") sys.apply("lockWallpaper", path);
+        say(same ? "Sfondo cambiato" : (wallTarget === "lock" ? "Sfondo del blocco schermo cambiato" : "Sfondo del desktop cambiato"));
+        refreshPrefs();
+    }
+    function lockSet(key, value) { sys.apply("lock." + key, value); refreshPrefs(); }
+    function islandSet(key, value) { sys.apply("island." + key, value); refreshPrefs(); }
+    readonly property var lk: prefs.lock || ({})
+    readonly property var isl: prefs.island || ({})
+
+    // anteprima della schermata di blocco (stessa disposizione di /usr/share/forkos/lockscreen)
+    component LockPreview: Rectangle {
+        id: lp
+        property string wall: win.lockWallUrl
+        property string layoutId: win.lk.Layout || "center"
+        property bool showDate: win.lk.Date !== "false"
+        property real k: width / 900
+        radius: 12; clip: true; color: "#1d3c8f"
+        Image { anchors.fill: parent; source: lp.wall; fillMode: Image.PreserveAspectCrop; sourceSize.width: 900; asynchronous: true }
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0.04, 0.06, 0.1, 0.25) }
+        Column {
+            id: clk
+            spacing: 4 * lp.k
+            x: lp.layoutId === "center" ? (lp.width - width) / 2 : lp.width * 0.07
+            y: lp.layoutId === "bottom" ? lp.height * 0.91 - height : lp.height * (lp.layoutId === "center" ? 0.13 : 0.09)
+            Behavior on x { SpringAnimation { spring: 3; damping: 0.3 } }
+            Behavior on y { SpringAnimation { spring: 3; damping: 0.3 } }
+            Text {
+                anchors.horizontalCenter: lp.layoutId === "center" ? parent.horizontalCenter : undefined
+                text: (win.lk.H24 === "false" ? "9:41" : "9:41") + (win.lk.Seconds === "true" ? ":27" : "") + (win.lk.H24 === "false" ? " AM" : "")
+                color: win.lk.Color === "accent" ? Qt.lighter(win.accent, 1.6) : "white"
+                font.pixelSize: (win.lk.Size === "small" ? 64 : 92) * lp.k
+                font.weight: win.lk.Weight === "bold" ? Font.Bold : win.lk.Weight === "normal" ? Font.Normal : Font.ExtraLight
+            }
+            Text {
+                anchors.horizontalCenter: lp.layoutId === "center" ? parent.horizontalCenter : undefined
+                visible: lp.showDate; text: "martedì 15 dicembre"; color: "white"; opacity: 0.85
+                font.pixelSize: 17 * lp.k
+            }
+        }
+        Column {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: lp.layoutId === "bottom" ? lp.height * 0.36 : lp.height * (lp.layoutId === "center" ? 0.6 : 0.56)
+            Behavior on y { SpringAnimation { spring: 3; damping: 0.3 } }
+            spacing: 8 * lp.k
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 70 * lp.k; height: width; radius: width / 2
+                gradient: Gradient { GradientStop { position: 0; color: "#7aa7ff" } GradientStop { position: 1; color: win.accent } }
+                border.width: 3 * lp.k; border.color: Qt.rgba(1, 1, 1, 0.35)
+                Text { anchors.centerIn: parent; text: (win.info.realName || win.info.user || "U").charAt(0).toUpperCase(); color: "white"; font.pixelSize: 26 * lp.k; font.weight: Font.DemiBold }
+            }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: win.info.realName || win.info.user || ""; color: "white"; font.pixelSize: 16 * lp.k; font.weight: Font.DemiBold }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 230 * lp.k; height: 36 * lp.k; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.22)
+                Text { x: 14 * lp.k; anchors.verticalCenter: parent.verticalCenter; text: "Password"; color: Qt.rgba(1, 1, 1, 0.75); font.pixelSize: 13 * lp.k }
+            }
+        }
+    }
+
     Component {
         id: pSfondo
         ColumnLayout {
             spacing: 0
+            RowLayout {
+                Layout.fillWidth: true; Layout.bottomMargin: 16; spacing: 14
+                Repeater {
+                    model: [{ id: "lockscreen", name: "Lock screen" }, { id: "sfondi", name: "Sfondo" }]
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: width * 0.62 + 30
+                        radius: 16; color: "transparent"
+                        border.width: 2; border.color: hubArea.containsMouse ? win.accent : "transparent"
+                        Column {
+                            anchors.fill: parent; anchors.margins: 8; spacing: 6
+                            Loader {
+                                width: parent.width; height: parent.height - 26
+                                sourceComponent: modelData.id === "lockscreen" ? hubLock : hubDesk
+                                Component { id: hubLock; LockPreview {} }
+                                Component { id: hubDesk; Rectangle { radius: 12; clip: true; color: "#1d3c8f"
+                                    Image { anchors.fill: parent; source: win.deskWallUrl; fillMode: Image.PreserveAspectCrop; sourceSize.width: 600; asynchronous: true } } }
+                            }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.name; color: win.ink; font.pixelSize: 13 }
+                        }
+                        MouseArea { id: hubArea; anchors.fill: parent; hoverEnabled: true; onClicked: win.push(modelData.id) }
+                    }
+                }
+            }
+            Group {
+                Row2 { title: "Lock screen"; sub: "Layout e stile dell'orologio"; nav: true; onClicked: win.push("lockscreen") }
+                Row2 { title: "Sfondo"; nav: true; onClicked: win.push("sfondi")
+                    sub: win.prefs.sameWallpaper === false ? "Diverso per desktop e blocco schermo" : "Uguale per desktop e blocco schermo" }
+            }
+        }
+    }
+
+    Component {
+        id: pLock
+        ColumnLayout {
+            spacing: 0
+            LockPreview { Layout.fillWidth: true; Layout.preferredHeight: width * 0.62; Layout.bottomMargin: 16 }
+            Label2 { text: "Layout" }
+            RowLayout {
+                Layout.fillWidth: true; Layout.bottomMargin: 16; spacing: 12
+                Repeater {
+                    model: [{ id: "center", name: "Centrato" }, { id: "left", name: "In alto a sinistra" }, { id: "bottom", name: "In basso a sinistra" }]
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: width * 0.62 + 30
+                        radius: 14; color: "transparent"
+                        border.width: 2; border.color: (win.lk.Layout || "center") === modelData.id ? win.accent : "transparent"
+                        Column {
+                            anchors.fill: parent; anchors.margins: 6; spacing: 5
+                            LockPreview { width: parent.width; height: parent.height - 24; layoutId: modelData.id; showDate: false }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.name; color: win.ink; font.pixelSize: 12 }
+                        }
+                        MouseArea { anchors.fill: parent; onClicked: win.lockSet("Layout", modelData.id) }
+                    }
+                }
+            }
+            Label2 { text: "Orologio" }
+            Group {
+                Row2 { title: "Stile"
+                    Segmented { readonly property var ids: ["light", "normal", "bold"]; options: ["Sottile", "Normale", "Marcato"]
+                        current: Math.max(0, ids.indexOf(win.lk.Weight || "light")); onPicked: (i) => win.lockSet("Weight", ids[i]) } }
+                Row2 { title: "Dimensione"
+                    Segmented { readonly property var ids: ["small", "big"]; options: ["Media", "Grande"]
+                        current: Math.max(0, ids.indexOf(win.lk.Size || "big")); onPicked: (i) => win.lockSet("Size", ids[i]) } }
+                Row2 { title: "Colore"
+                    Segmented { readonly property var ids: ["white", "accent"]; options: ["Bianco", "Colore di sistema"]
+                        current: Math.max(0, ids.indexOf(win.lk.Color || "white")); onPicked: (i) => win.lockSet("Color", ids[i]) } }
+                Row2 { title: "Formato 24 ore"
+                    Switch2 { on: win.lk.H24 !== "false"; onToggled: (v) => win.lockSet("H24", v ? "true" : "false") } }
+                Row2 { title: "Mostra i secondi"
+                    Switch2 { on: win.lk.Seconds === "true"; onToggled: (v) => win.lockSet("Seconds", v ? "true" : "false") } }
+                Row2 { title: "Mostra la data"
+                    Switch2 { on: win.lk.Date !== "false"; onToggled: (v) => win.lockSet("Date", v ? "true" : "false") } }
+            }
+            Group {
+                Row2 { title: "Blocca automaticamente"; sub: "Si cambia in Privacy e sicurezza"; nav: true; onClicked: win.go("privacy") }
+            }
+        }
+    }
+
+    Component {
+        id: pSfondi
+        ColumnLayout {
+            spacing: 0
+            readonly property bool same: win.prefs.sameWallpaper !== false
+            Group {
+                Row2 { title: "Stesso sfondo per desktop e blocco schermo"
+                    sub: win.prefs.sameWallpaper !== false ? "Cambi uno sfondo e cambiano tutti e due" : "Puoi scegliere due sfondi diversi"
+                    Switch2 { on: win.prefs.sameWallpaper !== false
+                        onToggled: (v) => { sys.apply("sameWallpaper", v ? "on" : "off");
+                            if (v) sys.apply("lockWallpaper", String(win.deskWallUrl).replace("file://", ""));
+                            win.wallTarget = "desktop"; win.refreshPrefs(); } } }
+            }
+            RowLayout {
+                visible: win.prefs.sameWallpaper === false
+                Layout.fillWidth: true; Layout.bottomMargin: 16; spacing: 14
+                Repeater {
+                    model: [{ id: "desktop", name: "Desktop" }, { id: "lock", name: "Schermata di blocco" }]
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: width * 0.56 + 30
+                        radius: 16; color: "transparent"
+                        border.width: 2; border.color: win.wallTarget === modelData.id ? win.accent : "transparent"
+                        Column {
+                            anchors.fill: parent; anchors.margins: 8; spacing: 6
+                            Rectangle {
+                                width: parent.width; height: parent.height - 26; radius: 12; clip: true; color: "#1d3c8f"
+                                Image { anchors.fill: parent; source: modelData.id === "lock" ? win.lockWallUrl : win.deskWallUrl; fillMode: Image.PreserveAspectCrop; sourceSize.width: 600; asynchronous: true }
+                                Text { visible: modelData.id === "lock"; anchors.centerIn: parent; text: "9:41"; color: "white"; font.pixelSize: 34; font.weight: Font.ExtraLight }
+                            }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; color: win.ink; font.pixelSize: 13
+                                text: modelData.name + (win.wallTarget === modelData.id ? "  ·  stai scegliendo questo" : "") }
+                        }
+                        MouseArea { anchors.fill: parent; onClicked: win.wallTarget = modelData.id }
+                    }
+                }
+            }
             Flow {
                 Layout.fillWidth: true; Layout.bottomMargin: 16; spacing: 12
                 Repeater {
                     model: win.walls
                     Rectangle {
                         width: 156; height: 100; radius: 12; color: win.group; clip: true
-                        border.width: 2; border.color: wa.containsMouse ? win.accent : "transparent"
+                        border.width: 3; border.color: wa.containsMouse ? win.accent : "transparent"
                         Image { anchors.fill: parent; anchors.margins: 3; source: "file://" + modelData.thumb; fillMode: Image.PreserveAspectCrop; sourceSize.width: 320; asynchronous: true }
-                        MouseArea { id: wa; anchors.fill: parent; hoverEnabled: true
-                            onClicked: { win.cmd("x", ["plasma-apply-wallpaperimage", modelData.path]); if (lockToo.on) sys.apply("lockWallpaper", modelData.path); win.say("Sfondo cambiato"); } }
+                        MouseArea { id: wa; anchors.fill: parent; hoverEnabled: true; onClicked: win.setWall(modelData.file) }
                     }
                 }
             }
             Group {
                 Row2 { title: "Scegli un'immagine…"; nav: true; onClicked: fileDlg.open() }
-                Row2 { title: "Usa lo stesso sfondo per il blocco dello schermo"
-                    Switch2 { id: lockToo; on: true } }
                 Row2 { title: "Sfondo della schermata di accesso"; sub: "Si cambia dalle impostazioni di SDDM"; nav: true; onClicked: win.kde("kcm_sddm") }
+            }
+        }
+    }
+
+    // ---------- Fork Island ----------
+    readonly property color islandBorder: isl.Border === "none" ? "transparent"
+                                         : isl.Border === "custom" && /^#[0-9a-fA-F]{6}$/.test(isl.BorderColor || "") ? isl.BorderColor : accent
+    Component {
+        id: pIsland
+        ColumnLayout {
+            spacing: 0
+            readonly property bool on: win.isl.Enabled !== "false"
+            // anteprima: barra, pillola e isola aperta
+            Rectangle {
+                Layout.fillWidth: true; Layout.preferredHeight: 130; Layout.bottomMargin: 16
+                radius: 14; clip: true; color: "#1d3c8f"
+                Image { anchors.fill: parent; source: win.deskWallUrl; fillMode: Image.PreserveAspectCrop; sourceSize.width: 800; asynchronous: true }
+                Rectangle { width: parent.width; height: 30; color: win.dark ? Qt.rgba(0.08, 0.09, 0.11, 0.7) : Qt.rgba(1, 1, 1, 0.6) }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter; y: 4
+                    width: win.isl.Music !== "false" ? 170 : 26; height: 22; radius: 11; color: "#0a0b0e"
+                    border.width: win.isl.Border === "none" ? 0 : 2; border.color: win.islandBorder
+                    opacity: parent.parent.on ? 1 : 0; scale: parent.parent.on ? 1 : 0.6
+                    Behavior on width { SpringAnimation { spring: 3.4; damping: 0.3 } }
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    Behavior on scale { SpringAnimation { spring: 4; damping: 0.35 } }
+                    Text { visible: parent.width > 100; anchors.centerIn: parent; text: "Canzone preferita"; color: "white"; font.pixelSize: 11 }
+                }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter; y: 40
+                    width: 300; height: 76; radius: 26; color: "#0a0b0e"
+                    border.width: win.isl.Border === "none" ? 0 : 1.5; border.color: win.islandBorder
+                    opacity: parent.parent.on ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    Text {
+                        anchors.centerIn: parent; color: "white"; font.pixelSize: 12
+                        text: win.isl.Music !== "false" ? "Canzone preferita · Artista"
+                            : win.isl.System !== "false" ? "CPU 12%  ·  RAM 3,1 GB  ·  46 °C"
+                            : win.isl.Timer !== "false" ? "Timer  04:59" : "Fork Island"
+                    }
+                }
+            }
+            Group {
+                Row2 { title: "Mostra Fork Island"; sub: "Se la spegni, la barra resta senza pillola"
+                    Switch2 { on: win.isl.Enabled !== "false"; onToggled: (v) => win.islandSet("Enabled", v ? "true" : "false") } }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 0
+                opacity: parent.on ? 1 : 0.4; enabled: parent.on
+                Label2 { text: "Bordo colorato" }
+                Group {
+                    Row2 { title: "Bordo"
+                        Segmented { readonly property var ids: ["accent", "custom", "none"]; options: ["Colore di sistema", "Personalizzato", "Nessuno"]
+                            current: Math.max(0, ids.indexOf(win.isl.Border || "accent")); onPicked: (i) => win.islandSet("Border", ids[i]) } }
+                    Flow {
+                        visible: win.isl.Border === "custom"
+                        Layout.fillWidth: true; Layout.margins: 14; spacing: 10
+                        Repeater {
+                            model: ["#22D3EE"].concat(win.accents).concat(["#FFFFFF"])
+                            Rectangle {
+                                width: 28; height: 28; radius: 14; color: modelData
+                                border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.15)
+                                Rectangle { anchors.centerIn: parent; width: 36; height: 36; radius: 18; color: "transparent"; border.width: 2; border.color: win.ink
+                                    visible: (win.isl.BorderColor || "").toLowerCase() === modelData.toLowerCase() }
+                                MouseArea { anchors.fill: parent; onClicked: win.islandSet("BorderColor", modelData) }
+                            }
+                        }
+                    }
+                }
+                Label2 { text: "Cosa mostra" }
+                Group {
+                    Repeater {
+                        model: [{ k: "Music", t: "Musica in riproduzione", s: "Copertina, titolo e comandi (Spotify, Firefox, VLC…)" },
+                                { k: "Timer", t: "Timer", s: "Il conto alla rovescia nella pillola" },
+                                { k: "System", t: "Stato del sistema", s: "Temperatura, processore e memoria nell'isola aperta" },
+                                { k: "QuickTimer", t: "Avvio rapido del timer", s: "1, 5, 10 e 25 minuti nell'isola aperta" }]
+                        Row2 { title: modelData.t; sub: modelData.s; hoverAll: true
+                            onClicked: win.islandSet(modelData.k, win.isl[modelData.k] === "false" ? "true" : "false")
+                            Check2 { on: win.isl[modelData.k] !== "false" } }
+                    }
+                }
+                Group {
+                    Row2 { title: "Rimbalzo all'apertura e alla chiusura"
+                        Switch2 { on: win.isl.Bounce !== "false"; onToggled: (v) => win.islandSet("Bounce", v ? "true" : "false") } }
+                }
             }
         }
     }
@@ -605,12 +905,7 @@ Window {
         id: fileDlg
         title: "Scegli lo sfondo"
         nameFilters: ["Immagini (*.png *.jpg *.jpeg *.webp)"]
-        onAccepted: {
-            var p = String(selectedFile).replace("file://", "");
-            win.cmd("x", ["plasma-apply-wallpaperimage", decodeURIComponent(p)]);
-            sys.apply("lockWallpaper", decodeURIComponent(p));
-            win.say("Sfondo cambiato");
-        }
+        onAccepted: win.setWall(decodeURIComponent(String(selectedFile).replace("file://", "")))
     }
     Component {
         id: pBarra
@@ -737,7 +1032,96 @@ Window {
                 Row2 { title: "Disco"; Value { text: win.info.diskTotal ? win.gb(win.info.diskUsed) + " usati su " + win.gb(win.info.diskTotal) : "" } }
                 Row2 { title: "Kernel"; Value { text: win.info.kernel || "" } }
             }
-            More { onClicked: win.kde("kcm_about-distro") }
+            More { title: "Informazioni sul sistema"; sub: "Processore, memoria, grafica, dischi e altro"; onClicked: sys.open("forkos-informazioni") }
+        }
+    }
+
+    // ---------- Informazioni sul sistema ----------
+    // logo ForkOS disegnato (così segue il tema chiaro/scuro)
+    component ForkLogo: Canvas {
+        property color ink: win.ink
+        onInkChanged: requestPaint()
+        onPaint: {
+            var c = getContext("2d"); c.reset();
+            var k = Math.min(width / 375, height / 230); c.translate((width - 375 * k) / 2 - 30 * k, (height - 230 * k) / 2 - 40 * k); c.scale(k, k);
+            c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 34;
+            c.strokeStyle = ink; c.beginPath(); c.moveTo(48, 58); c.lineTo(148, 150); c.lineTo(48, 242); c.stroke();
+            c.strokeStyle = "#22D3EE"; c.beginPath(); c.moveTo(186, 242); c.lineTo(356, 242); c.stroke();
+            c.beginPath(); c.moveTo(246, 242); c.bezierCurveTo(306, 242, 296, 110, 356, 110); c.stroke();
+            c.fillStyle = "#22D3EE"; c.beginPath(); c.arc(372, 242, 30, 0, 2 * Math.PI); c.fill();
+            c.strokeStyle = ink; c.lineWidth = 16; c.beginPath(); c.arc(372, 110, 24, 0, 2 * Math.PI); c.stroke();
+        }
+    }
+    function sysText() {
+        var t = [], ids = infoCats;
+        for (var i = 0; i < ids.length; i++) {
+            if (!ids[i] || !sysData[ids[i].id]) continue;
+            t.push("== " + ids[i].name + " ==");
+            var gs = sysData[ids[i].id].groups || [];
+            for (var g = 0; g < gs.length; g++) {
+                if (gs[g].label) t.push("[" + gs[g].label + "]");
+                for (var r = 0; r < gs[g].rows.length; r++) t.push(gs[g].rows[r][0] + ": " + gs[g].rows[r][1]);
+            }
+            t.push("");
+        }
+        return t.join("\n");
+    }
+    TextEdit { id: clip; visible: false }
+    Component {
+        id: pSys
+        ColumnLayout {
+            spacing: 0
+            readonly property var sec: win.sysData[win.page] || null
+            Text { visible: !parent.sec; text: "Raccolta delle informazioni…"; color: win.ink2; font.pixelSize: 14; Layout.bottomMargin: 16 }
+            // intestazione con il logo (solo Informazioni)
+            ColumnLayout {
+                visible: !!(parent.sec && parent.sec.header)
+                Layout.fillWidth: true; Layout.bottomMargin: 22; spacing: 4
+                ForkLogo { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 120; Layout.preferredHeight: 74; Layout.bottomMargin: 8 }
+                Text { Layout.alignment: Qt.AlignHCenter; text: parent.parent.sec && parent.parent.sec.header ? parent.parent.sec.header.name : ""; color: win.ink; font.pixelSize: 28; font.weight: Font.Bold }
+                Text { Layout.alignment: Qt.AlignHCenter; text: parent.parent.sec && parent.parent.sec.header ? parent.parent.sec.header.line : ""; color: win.ink2; font.pixelSize: 14 }
+            }
+            // barra della memoria
+            Group {
+                id: memGroup
+                visible: !!(parent.sec && parent.sec.bar)
+                readonly property var bar: parent.sec && parent.sec.bar ? parent.sec.bar : ({ used: 0, cache: 0, total: 1, labels: [] })
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.margins: 16; spacing: 9
+                    Rectangle {
+                        Layout.fillWidth: true; height: 14; radius: 7; color: win.chip; clip: true
+                        Rectangle { id: usedBar; width: parent.width * memGroup.bar.used / Math.max(1, memGroup.bar.total); height: parent.height; color: win.accent }
+                        Rectangle { x: usedBar.width; width: parent.width * memGroup.bar.cache / Math.max(1, memGroup.bar.total); height: parent.height; color: Qt.lighter(win.accent, 1.55) }
+                    }
+                    Row {
+                        spacing: 18
+                        Repeater { model: memGroup.bar.labels
+                            Text { text: (index < 2 ? "■ " : "") + modelData; color: index === 0 ? win.accent : win.ink2; font.pixelSize: 13 } }
+                    }
+                }
+            }
+            Repeater {
+                model: parent.sec ? parent.sec.groups : []
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 0
+                    Label2 { visible: !!modelData.label; text: modelData.label || "" }
+                    Group {
+                        Repeater {
+                            model: modelData.rows
+                            Row2 { title: modelData[0]; Value { text: modelData[1] } }
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                visible: win.page === "sys_info" && !!parent.sec
+                Layout.bottomMargin: 16; spacing: 10
+                Button2 { text: "Copia le informazioni"
+                    onClicked: { clip.text = win.sysText(); clip.selectAll(); clip.copy(); win.say("Informazioni copiate"); } }
+                Button2 { text: "Aggiorna"; onClicked: win.ask("sysinfo", ["sysinfo"]) }
+            }
+            More { visible: !!parent.sec; title: "Altri dettagli"; sub: "Il Centro informazioni di KDE, con i dettagli tecnici"
+                onClicked: sys.open("kinfocenter " + parent.sec.kcm) }
         }
     }
 
@@ -1048,6 +1432,15 @@ Window {
             case "bell": c.beginPath(); c.moveTo(0.2 * s, 0.7 * s); c.lineTo(0.8 * s, 0.7 * s); c.lineTo(0.7 * s, 0.55 * s); c.lineTo(0.7 * s, 0.4 * s); c.arc(0.5 * s, 0.4 * s, 0.2 * s, 0, Math.PI, true); c.lineTo(0.3 * s, 0.55 * s); c.closePath(); c.stroke(); L([0.42, 0.85, 0.58, 0.85]); break;
             case "look": c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.34 * s, 0, 2 * Math.PI); c.stroke(); c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.34 * s, -0.5 * Math.PI, 0.5 * Math.PI); c.fill(); break;
             case "wall": c.strokeRect(0.14 * s, 0.2 * s, 0.72 * s, 0.6 * s); L([0.2, 0.72, 0.42, 0.48, 0.58, 0.62, 0.68, 0.52, 0.8, 0.72]); break;
+            case "island": c.beginPath(); c.moveTo(0.38 * s, 0.32 * s); c.arc(0.38 * s, 0.5 * s, 0.18 * s, -0.5 * Math.PI, 0.5 * Math.PI, true); c.lineTo(0.62 * s, 0.68 * s); c.arc(0.62 * s, 0.5 * s, 0.18 * s, 0.5 * Math.PI, -0.5 * Math.PI, true); c.closePath(); c.fill(); break;
+            case "info": c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.36 * s, 0, 2 * Math.PI); c.stroke(); L([0.5, 0.46, 0.5, 0.7]); c.beginPath(); c.arc(0.5 * s, 0.32 * s, 0.04 * s, 0, 2 * Math.PI); c.fill(); break;
+            case "cpu": c.strokeRect(0.26 * s, 0.26 * s, 0.48 * s, 0.48 * s); c.fillRect(0.4 * s, 0.4 * s, 0.2 * s, 0.2 * s);
+                L([0.4, 0.1, 0.4, 0.26]); L([0.6, 0.1, 0.6, 0.26]); L([0.4, 0.74, 0.4, 0.9]); L([0.6, 0.74, 0.6, 0.9]);
+                L([0.1, 0.4, 0.26, 0.4]); L([0.1, 0.6, 0.26, 0.6]); L([0.74, 0.4, 0.9, 0.4]); L([0.74, 0.6, 0.9, 0.6]); break;
+            case "mem": c.strokeRect(0.12 * s, 0.3 * s, 0.76 * s, 0.34 * s); L([0.3, 0.64, 0.3, 0.8]); L([0.5, 0.64, 0.5, 0.8]); L([0.7, 0.64, 0.7, 0.8]); break;
+            case "disk": c.strokeRect(0.14 * s, 0.24 * s, 0.72 * s, 0.52 * s); L([0.14, 0.56, 0.86, 0.56]); c.beginPath(); c.arc(0.72 * s, 0.66 * s, 0.035 * s, 0, 2 * Math.PI); c.fill(); break;
+            case "usb": L([0.5, 0.88, 0.5, 0.14]); L([0.38, 0.26, 0.5, 0.12, 0.62, 0.26]); L([0.5, 0.62, 0.28, 0.48, 0.28, 0.36]); L([0.5, 0.52, 0.72, 0.4, 0.72, 0.3]); break;
+            case "batt": c.strokeRect(0.12 * s, 0.3 * s, 0.66 * s, 0.4 * s); c.fillRect(0.2 * s, 0.38 * s, 0.38 * s, 0.24 * s); L([0.86, 0.42, 0.86, 0.58]); break;
             case "bar": c.strokeRect(0.12 * s, 0.18 * s, 0.76 * s, 0.64 * s); L([0.12, 0.32, 0.88, 0.32]); L([0.35, 0.7, 0.65, 0.7]); break;
             case "user": c.beginPath(); c.arc(0.5 * s, 0.36 * s, 0.17 * s, 0, 2 * Math.PI); c.stroke(); c.beginPath(); c.arc(0.5 * s, 0.95 * s, 0.32 * s, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke(); break;
             case "gear": c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.16 * s, 0, 2 * Math.PI); c.stroke();

@@ -40,7 +40,7 @@ ColumnLayout {
         }
 
         Item { implicitHeight: 4 }
-        Entry { label: "Informazioni su ForkOS"; cmd: "kinfocenter" }
+        Entry { label: "Informazioni su ForkOS"; cmd: "forkos-informazioni" }
         Sep {}
         Entry { label: "Impostazioni…"; cmd: "forkos-impostazioni" }
         Entry { label: "Centro software…"; cmd: "plasma-discover" }

@@ -12,6 +12,8 @@ Theme=WhiteSur
 [KDE]
 LookAndFeelPackage=org.forkos.desktop
 widgetStyle=kvantum
+# icone accanto alle voci dei menu (come su Windows)
+ShowIconsInMenuItems=true
 
 [WM]
 activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1

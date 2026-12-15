@@ -9,10 +9,12 @@ PlasmaCore.Dialog {
     property var island
     property int edge: 3
     location: edge
-    type: PlasmaCore.Dialog.PopupMenu
+    // AppletPopup (non PopupMenu): con "sempre in primo piano" libplasma
+    // trasformerebbe una PopupMenu in un pannello, che non prende mai il fuoco.
+    // Così la finestra riceve il fuoco e un clic fuori (desktop, finestre,
+    // barra) la chiude; e il primo clic su una voce funziona subito.
+    type: PlasmaCore.Dialog.AppletPopup
     backgroundHints: PlasmaCore.Dialog.NoBackground
-    // clic fuori dall'isola (desktop, altre finestre): Plasma la nasconde,
-    // come fa con il Centro di controllo
     hideOnWindowDeactivate: true
     flags: Qt.WindowStaysOnTopHint
     visible: false
@@ -31,9 +33,8 @@ PlasmaCore.Dialog {
             closeTimer.restart();     // la finestra sparisce a fine animazione
         }
     }
-    // come il Centro di controllo: niente requestActivate, il fuoco lo dà KWin
-    // (così il clic sul desktop la toglie dal fuoco e la chiude)
-    Timer { id: openTimer; interval: 16; onTriggered: card.open = true }
+    // l'isola prende il fuoco: un clic fuori la toglie dal fuoco e la chiude
+    Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; dlg.requestActivate(); } }
     Timer { id: closeTimer; interval: 290; onTriggered: if (!dlg.wantOpen) dlg.visible = false }
 
     mainItem: IslandCard {

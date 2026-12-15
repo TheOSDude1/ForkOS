@@ -8,3 +8,5 @@ layer-shell-qt
 # anteprime in Dolphin di video (ffmpegthumbs) e PDF (kdegraphics-thumbnailers)
 ffmpegthumbs
 kdegraphics-thumbnailers
+pciutils
+usbutils
