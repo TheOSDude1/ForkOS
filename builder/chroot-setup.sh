@@ -202,6 +202,15 @@ command -v kscreen-doctor >/dev/null || echo "::warning::kscreen-doctor mancante
 command -v notify-send >/dev/null || echo "::warning::notify-send mancante: i Promemoria non avviseranno"
 test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+# Impostazioni ForkOS
+test -x /usr/bin/forkos-impostazioni && test -f /usr/share/forkos/impostazioni/Main.qml
+
+# Stile ForkOS per le app (Kvantum): pulsanti e caselle arrotondati, colore blu di serie
+log "Tema Kvantum ForkOS"
+/usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12
+test -f /usr/share/Kvantum/ForkOS/ForkOS.svg && test -f /usr/share/Kvantum/ForkOSDark/ForkOSDark.kvconfig
+ls /usr/lib/*/qt6/plugins/styles/ 2>/dev/null | grep -qi kvantum || { echo "ERRORE: manca lo stile Kvantum per Qt 6"; exit 1; }
+
 # Schermata di accesso ForkOS: anche se un altro file di SDDM sceglie un tema, vince ForkOS
 # (nel registro della build: configurazione di SDDM e driver di input di Xorg)
 for f in /usr/lib/sddm/sddm.conf.d/*.conf /etc/sddm.conf /etc/sddm.conf.d/*.conf; do

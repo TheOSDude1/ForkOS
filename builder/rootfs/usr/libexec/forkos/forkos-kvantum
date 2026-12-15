@@ -1,0 +1,683 @@
+#!/usr/bin/env python3
+# ForkOS — genera il tema Kvantum "ForkOS" (chiaro) e "ForkOSDark" (scuro):
+# pulsanti, caselle, elenchi e menu con gli angoli arrotondati e il colore scelto.
+# Licenza GPL-3.0-or-later. Usa solo la libreria standard di Python.
+#
+#   forkos-kvantum CARTELLA [--accent "#2563EB"] [--radius 12]
+#
+# Crea CARTELLA/ForkOS e CARTELLA/ForkOSDark. Gli elementi che questo tema non
+# disegna li prende Kvantum dal suo tema predefinito.
+import argparse
+import os
+
+P = 10  # lato dei pezzi in unità SVG: Kvantum li ridimensiona (angolo = raggio)
+
+
+def rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def hexc(c):
+    return "#%02x%02x%02x" % tuple(max(0, min(255, round(v))) for v in c)
+
+
+def mix(a, b, t):
+    """t = quanto di a (0..1) sopra b"""
+    a, b = rgb(a), rgb(b)
+    return hexc([a[i] * t + b[i] * (1 - t) for i in range(3)])
+
+
+PALETTES = {
+    "light": dict(window="#f1f3f6", base="#ffffff", alt="#f7f8fa", btn="#e8ebf1", field="#e7eaf0",
+                  text="#15171c", text2="#5d6472", border="#d5dae2", menu="#ffffff",
+                  tip="#2a2d35", tiptext="#f3f4f7", track="#dde1e8", scroll="#b9bfca"),
+    "dark": dict(window="#171a20", base="#1d2027", alt="#22262e", btn="#2a2e37", field="#262a33",
+                 text="#eceef3", text2="#99a0ad", border="#3a3f4b", menu="#23262e",
+                 tip="#eceef3", tiptext="#15171c", track="#343944", scroll="#555c6b"),
+}
+
+
+class Svg:
+    def __init__(self):
+        self.parts = []
+        self.x = 0
+        self.y = 0
+        self.rowh = 0
+
+    def slot(self, w, h):
+        """posto libero sulla tela (gli elementi non devono sovrapporsi)"""
+        if self.x + w > 1200:
+            self.x, self.y, self.rowh = 0, self.y + self.rowh + 4, 0
+        x, y = self.x, self.y
+        self.x += w + 4
+        self.rowh = max(self.rowh, h)
+        return x, y
+
+    def add(self, s):
+        self.parts.append(s)
+
+    # --- cornice a 9 pezzi con angoli a quarto di cerchio ---
+    def frame(self, name, fill, border=None, bw=1.0, inner=True):
+        """name es. 'button-normal': crea name, name-top, ... name-bottomright"""
+        f = 'fill="%s"' % fill if fill else 'fill="none"'
+        b = border
+        # interno
+        if inner:
+            x, y = self.slot(P, P)
+            self.add('<rect id="%s" x="%g" y="%g" width="%g" height="%g" %s/>' % (name, x, y, P, P, f if fill else 'fill="#000" fill-opacity="0"'))
+        # lati
+        for side in ("top", "bottom", "left", "right"):
+            x, y = self.slot(P, P)
+            g = ['<g id="%s-%s">' % (name, side),
+                 '<rect x="%g" y="%g" width="%g" height="%g" %s/>' % (x, y, P, P, f if fill else 'fill="#000" fill-opacity="0"')]
+            if b:
+                if side == "top":
+                    g.append('<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>' % (x, y, P, bw, b))
+                elif side == "bottom":
+                    g.append('<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>' % (x, y + P - bw, P, bw, b))
+                elif side == "left":
+                    g.append('<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>' % (x, y, bw, P, b))
+                else:
+                    g.append('<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>' % (x + P - bw, y, bw, P, b))
+            g.append('</g>')
+            self.add("".join(g))
+        # angoli: centro del cerchio nell'angolo interno del pezzo
+        for corner in ("topleft", "topright", "bottomleft", "bottomright"):
+            x, y = self.slot(P, P)
+            cx = x + (P if "left" in corner else 0)
+            cy = y + (P if "top" in corner else 0)
+            ox = x if "left" in corner else x + P          # bordo esterno orizzontale
+            oy = y if "top" in corner else y + P           # bordo esterno verticale
+            # quarto di disco: dal punto sul lato verticale al punto sul lato orizzontale
+            p1 = (ox, cy)
+            p2 = (cx, oy)
+            sweep = 1 if corner in ("topleft", "bottomright") else 0
+            # rettangolo invisibile: i confini del pezzo sono esattamente P×P
+            g = ['<g id="%s-%s"><rect x="%g" y="%g" width="%g" height="%g" fill="#000" fill-opacity="0"/>' % (name, corner, x, y, P, P)]
+            if fill:
+                g.append('<path d="M%g,%g A%g,%g 0 0 %d %g,%g L%g,%g Z" %s/>' % (p1 + (P, P, sweep) + p2 + (cx, cy) + (f,)))
+            if b:
+                # bordo come anello pieno (un tratto uscirebbe dai confini del pezzo)
+                ri = P - bw
+                i1 = (cx + (ox - cx) * ri / P, cy)
+                i2 = (cx, cy + (oy - cy) * ri / P)
+                g.append('<path d="M%g,%g A%g,%g 0 0 %d %g,%g L%g,%g A%g,%g 0 0 %d %g,%g Z" fill="%s"/>'
+                         % (p1 + (P, P, sweep) + p2 + i2 + (ri, ri, 1 - sweep) + i1 + (b,)))
+            g.append('</g>')
+            self.add("".join(g))
+
+    def marker(self, name):
+        """elemento "expand-": dice a Kvantum di arrotondare sempre gli angoli"""
+        x, y = self.slot(2, 2)
+        self.add('<rect id="expand-%s" x="%g" y="%g" width="2" height="2" fill="#000" fill-opacity="0"/>' % (name, x, y))
+
+    def whole(self, name, body, w=20, h=20):
+        x, y = self.slot(w, h)
+        self.add('<g id="%s" transform="translate(%g,%g)"><rect width="%g" height="%g" fill="#000" fill-opacity="0"/>%s</g>' % (name, x, y, w, h, body))
+
+    def text(self):
+        return ('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="%d" viewBox="0 0 1200 %d">\n%s\n</svg>\n'
+                % (self.y + self.rowh + 4, self.y + self.rowh + 4, "\n".join(self.parts)))
+
+
+def build_svg(c, acc):
+    s = Svg()
+    on_acc = "#ffffff"
+    hover = mix(c["text"], c["btn"], 0.06)
+    press = mix(c["text"], c["btn"], 0.13)
+    tint = mix(acc, c["base"], 0.20)
+    tint_hover = mix(acc, c["base"], 0.12)
+
+    # pulsanti (anche menu a tendina, schede, spin box)
+    for el in ("button", "tbutton"):
+        s.frame(el + "-normal", c["btn"])
+        s.frame(el + "-focused", hover)
+        s.frame(el + "-pressed", press)
+        s.frame(el + "-toggled", tint)
+        s.frame(el + "-disabled", mix(c["btn"], c["window"], 0.6))
+        s.marker(el + "-normal")
+    s.whole("button-default-indicator", '<rect width="20" height="20" fill="#000" fill-opacity="0"/>')
+
+    # caselle di testo e di ricerca: piene, bordo colorato quando sono attive
+    s.frame("lineedit-normal", c["field"])
+    s.frame("lineedit-focused", c["base"], acc, 2.0)
+    s.frame("lineedit-disabled", mix(c["field"], c["window"], 0.5))
+    s.marker("lineedit-normal")
+
+    # righe degli elenchi (Dolphin, Impostazioni...): selezione tinta, non piena
+    s.frame("itemview-focused", tint_hover)
+    s.frame("itemview-pressed", tint)
+    s.frame("itemview-toggled", tint)
+    s.marker("itemview-normal")
+
+    # menu e voci dei menu
+    s.frame("menu-normal", c["menu"], c["border"], 1.0)
+    s.marker("menu-normal")
+    s.frame("menuitem-focused", mix(acc, c["menu"], 0.14))
+    s.marker("menuitem-normal")
+    s.frame("menubaritem-focused", hover)
+    s.frame("menubaritem-toggled", tint)
+    s.frame("menubar-normal", c["window"])
+
+    # suggerimenti
+    s.frame("tooltip-normal", c["tip"])
+    s.marker("tooltip-normal")
+
+    # cornici generiche, gruppi, schede
+    for el in ("common", "group", "tabframe", "dock"):
+        s.frame(el + "-normal", None, c["border"], 1.0)
+        s.marker(el + "-normal")
+    s.frame("common-focused", None, acc, 1.5)
+
+    # intestazioni delle tabelle: piatte, con una riga sotto
+    for st, fill in (("normal", c["alt"]), ("focused", hover), ("pressed", press), ("toggled", c["alt"])):
+        x, y = s.slot(P, P)
+        s.add('<rect id="header-%s" x="%g" y="%g" width="%g" height="%g" fill="%s"/>' % (st, x, y, P, P, fill))
+        for side in ("top", "left", "right", "topleft", "topright"):
+            x, y = s.slot(P, P)
+            s.add('<rect id="header-%s-%s" x="%g" y="%g" width="%g" height="%g" fill="%s"/>' % (st, side, x, y, P, P, fill))
+        for side in ("bottom", "bottomleft", "bottomright"):
+            x, y = s.slot(P, P)
+            s.add('<g id="header-%s-%s"><rect x="%g" y="%g" width="%g" height="%g" fill="%s"/><rect x="%g" y="%g" width="%g" height="1" fill="%s"/></g>'
+                  % (st, side, x, y, P, P, fill, x, y + P - 1, P, c["border"]))
+
+    # barre di avanzamento e cursori: binario + parte colorata, a pillola
+    s.frame("progress-normal", c["track"])
+    s.marker("progress-normal")
+    s.frame("progress-pattern-normal", acc)
+    s.frame("progress-pattern-disabled", mix(acc, c["track"], 0.4))
+    s.marker("progress-pattern-normal")
+    s.frame("slider-normal", c["track"])
+    s.frame("slider-toggled", acc)
+    s.frame("slider-disabled", c["track"])
+    s.marker("slider-normal")
+    knob = '<circle cx="10" cy="10" r="9" fill="%s"/><circle cx="10" cy="10" r="4" fill="%s"/>'
+    s.whole("slidercursor-normal", knob % (acc, on_acc))
+    s.whole("slidercursor-focused", knob % (mix(acc, "#000000", 0.9), on_acc))
+    s.whole("slidercursor-pressed", knob % (mix(acc, "#000000", 0.8), on_acc))
+    s.whole("slidercursor-disabled", knob % (c["track"], c["base"]))
+
+    # barre di scorrimento: pillole sottili
+    s.frame("scrollbarslider-normal", c["scroll"])
+    s.frame("scrollbarslider-focused", mix(c["text"], c["scroll"], 0.35))
+    s.frame("scrollbarslider-pressed", mix(c["text"], c["scroll"], 0.55))
+    s.marker("scrollbarslider-normal")
+
+    # caselle di spunta e pulsanti di scelta
+    box = '<rect x="2" y="2" width="16" height="16" rx="5" fill="%s" stroke="%s" stroke-width="%g"/>'
+    check = '<path d="M5.5,10.3 L8.6,13.3 L14.6,6.9" fill="none" stroke="%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' % on_acc
+    dash = '<rect x="6" y="9" width="8" height="2.2" rx="1.1" fill="%s"/>' % on_acc
+    s.whole("checkbox-normal", box % ("none", c["text2"], 1.8))
+    s.whole("checkbox-focused", box % (tint_hover, acc, 1.8))
+    s.whole("checkbox-pressed", box % (tint, acc, 1.8))
+    s.whole("checkbox-disabled", box % ("none", mix(c["text2"], c["window"], 0.4), 1.8))
+    for st, col in (("normal", acc), ("focused", mix(acc, "#000000", 0.9)), ("pressed", mix(acc, "#000000", 0.8)),
+                    ("disabled", mix(acc, c["window"], 0.4))):
+        s.whole("checkbox-checked-" + st, (box % (col, col, 1.8)) + check)
+        s.whole("checkbox-tristate-" + st, (box % (col, col, 1.8)) + dash)
+        s.whole("item-checkbox-checked-" + st, (box % (col, col, 1.8)) + check)
+    ring = '<circle cx="10" cy="10" r="8" fill="%s" stroke="%s" stroke-width="%g"/>'
+    s.whole("radio-normal", ring % ("none", c["text2"], 1.8))
+    s.whole("radio-focused", ring % (tint_hover, acc, 1.8))
+    s.whole("radio-pressed", ring % (tint, acc, 1.8))
+    s.whole("radio-disabled", ring % ("none", mix(c["text2"], c["window"], 0.4), 1.8))
+    for st, col in (("normal", acc), ("focused", mix(acc, "#000000", 0.9)), ("pressed", mix(acc, "#000000", 0.8)),
+                    ("disabled", mix(acc, c["window"], 0.4))):
+        s.whole("radio-checked-" + st, (ring % ("none", col, 1.8)) + '<circle cx="10" cy="10" r="4.2" fill="%s"/>' % col)
+
+    # frecce (menu a tendina, spin box, alberi)
+    chev = {"down": "M5,8 L10,13 L15,8", "up": "M5,12 L10,7 L15,12",
+            "left": "M12,5 L7,10 L12,15", "right": "M8,5 L13,10 L8,15"}
+    plus = "M10,5 L10,15 M5,10 L15,10"
+    minus = "M5,10 L15,10"
+    for st, col in (("normal", c["text2"]), ("focused", c["text"]), ("pressed", c["text"]),
+                    ("toggled", c["text"]), ("disabled", mix(c["text2"], c["window"], 0.45))):
+        for d, path in list(chev.items()) + [("plus", plus), ("minus", minus)]:
+            s.whole("arrow-%s-%s" % (d, st),
+                    '<rect width="20" height="20" fill="#000" fill-opacity="0"/><path d="%s" fill="none" stroke="%s" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' % (path, col))
+    return s.text()
+
+
+def build_config(c, acc, radius, dark):
+    r = max(4, min(24, int(radius)))
+    big = 2 * r                 # pulsanti e caselle: angolo = r
+    small = max(8, r)           # righe e voci dei menu: angolo = r/2
+    panel = min(2 * r, 24)      # menu, suggerimenti, cornici
+    text = c["text"]
+    lines = """[%%General]
+author=ForkOS
+comment=ForkOS: controlli arrotondati e colore a scelta (generato da forkos-kvantum)
+x11drag=menubar_and_primary_toolbar
+alt_mnemonic=true
+left_tabs=false
+attach_active_tab=false
+embedded_tabs=false
+mirror_doc_tabs=false
+group_toolbar_buttons=false
+spread_progressbar=true
+composite=true
+menu_shadow_depth=0
+tooltip_shadow_depth=0
+spread_menuitems=true
+scroll_width=10
+scroll_arrows=false
+scroll_min_extent=40
+transient_scrollbar=true
+transient_groove=true
+slider_width=6
+slider_handle_width=20
+slider_handle_length=20
+check_size=18
+textless_progressbar=false
+progressbar_thickness=6
+menubar_mouse_tracking=true
+toolbutton_style=0
+translucent_windows=false
+blurring=false
+popup_blurring=false
+vertical_spin_indicators=false
+inline_spin_indicators=true
+combo_as_lineedit=true
+combo_menu=true
+combo_focus_rect=false
+fill_rubberband=true
+merge_menubar_with_toolbar=false
+small_icon_size=16
+large_icon_size=32
+button_icon_size=16
+toolbar_icon_size=22
+remove_extra_frames=true
+animate_states=true
+no_inactiveness=true
+dark_titlebar=%(dark)s
+
+[GeneralColors]
+window.color=%(window)s
+base.color=%(base)s
+alt.base.color=%(alt)s
+button.color=%(btn)s
+light.color=%(light)s
+mid.light.color=%(midlight)s
+dark.color=%(darkc)s
+mid.color=%(mid)s
+highlight.color=%(acc)s
+inactive.highlight.color=%(acc)s
+text.color=%(text)s
+window.text.color=%(text)s
+button.text.color=%(text)s
+disabled.text.color=%(disabled)s
+tooltip.text.color=%(tiptext)s
+highlight.text.color=#ffffff
+link.color=%(acc)s
+link.visited.color=%(visited)s
+progress.indicator.text.color=%(text)s
+
+[Hacks]
+transparent_ktitle_label=true
+transparent_dolphin_view=false
+respect_darkness=false
+force_size_grip=false
+iconless_pushbutton=false
+iconless_menu=false
+transparent_arrow_button=true
+single_top_toolbar=true
+no_selection_tint=true
+centered_forms=false
+kcapacitybar_as_progressbar=true
+
+[PanelButtonCommand]
+frame=true
+frame.element=button
+interior=true
+interior.element=button
+frame.top=3
+frame.bottom=3
+frame.left=3
+frame.right=3
+frame.expansion=%(big)d
+indicator.element=arrow
+indicator.size=12
+text.margin.top=6
+text.margin.bottom=6
+text.margin.left=12
+text.margin.right=12
+text.iconspacing=6
+text.normal.color=%(text)s
+text.focus.color=%(text)s
+text.press.color=%(text)s
+text.toggle.color=%(text)s
+min_width=5font
+min_height=2font
+
+[PanelButtonTool]
+inherits=PanelButtonCommand
+frame.element=tbutton
+interior.element=tbutton
+text.margin.left=6
+text.margin.right=6
+min_width=0
+min_height=0
+
+[ToolbarButton]
+inherits=PanelButtonTool
+
+[DropDownButton]
+inherits=PanelButtonCommand
+indicator.element=arrow
+
+[IndicatorSpinBox]
+inherits=PanelButtonCommand
+frame=false
+interior=false
+indicator.element=arrow
+indicator.size=12
+
+[IndicatorArrow]
+indicator.element=arrow
+indicator.size=12
+
+[ComboBox]
+inherits=PanelButtonCommand
+
+[RadioButton]
+inherits=PanelButtonCommand
+frame=false
+interior.element=radio
+text.margin.left=4
+
+[CheckBox]
+inherits=PanelButtonCommand
+frame=false
+interior.element=checkbox
+text.margin.left=4
+
+[LineEdit]
+inherits=PanelButtonCommand
+frame.element=lineedit
+interior.element=lineedit
+frame.top=3
+frame.bottom=3
+frame.left=3
+frame.right=3
+text.margin.top=6
+text.margin.bottom=6
+text.margin.left=10
+text.margin.right=10
+
+[GenericFrame]
+inherits=PanelButtonCommand
+frame=true
+interior=false
+frame.element=common
+interior.element=common
+frame.top=1
+frame.bottom=1
+frame.left=1
+frame.right=1
+frame.expansion=%(panel)d
+
+[GroupBox]
+inherits=GenericFrame
+frame.element=group
+text.bold=true
+text.margin=0
+
+[TabFrame]
+inherits=GenericFrame
+frame.element=tabframe
+
+[Dock]
+inherits=GenericFrame
+frame.element=dock
+
+[DockTitle]
+inherits=PanelButtonCommand
+frame=false
+interior=false
+text.bold=true
+
+[Tab]
+inherits=PanelButtonCommand
+text.margin.left=12
+text.margin.right=12
+text.margin.top=5
+text.margin.bottom=5
+indicator.element=tab
+indicator.size=12
+focusFrame=false
+min_width=4font
+min_height=1.8font
+
+[TabBarFrame]
+inherits=GenericFrame
+frame=false
+interior=false
+
+[ToolboxTab]
+inherits=PanelButtonCommand
+
+[TreeExpander]
+inherits=PanelButtonCommand
+frame=false
+interior=false
+indicator.size=12
+indicator.element=arrow
+
+[HeaderSection]
+inherits=PanelButtonCommand
+frame.element=header
+interior.element=header
+frame.expansion=0
+frame.top=0
+frame.left=0
+frame.right=0
+frame.bottom=1
+text.margin.left=8
+text.margin.right=8
+text.margin.top=4
+text.margin.bottom=4
+min_width=0
+min_height=0
+
+[SizeGrip]
+indicator.element=resize-grip
+
+[Toolbar]
+inherits=PanelButtonCommand
+frame=false
+interior=false
+indicator.element=toolbar
+indicator.size=5
+text.margin=0
+
+[Slider]
+inherits=PanelButtonCommand
+frame.element=slider
+interior.element=slider
+frame.top=3
+frame.bottom=3
+frame.left=3
+frame.right=3
+frame.expansion=48
+
+[SliderCursor]
+inherits=PanelButtonCommand
+frame=false
+interior.element=slidercursor
+
+[Progressbar]
+inherits=PanelButtonCommand
+frame.element=progress
+interior.element=progress
+frame.top=3
+frame.bottom=3
+frame.left=3
+frame.right=3
+frame.expansion=48
+text.margin=0
+text.bold=false
+
+[ProgressbarContents]
+inherits=PanelButtonCommand
+frame=true
+frame.element=progress-pattern
+interior.element=progress-pattern
+frame.top=3
+frame.bottom=3
+frame.left=3
+frame.right=3
+frame.expansion=48
+
+[ItemView]
+inherits=PanelButtonCommand
+frame.element=itemview
+interior.element=itemview
+frame.top=2
+frame.bottom=2
+frame.left=2
+frame.right=2
+frame.expansion=%(small)d
+text.margin.top=2
+text.margin.bottom=2
+text.margin.left=4
+text.margin.right=4
+text.normal.color=%(text)s
+text.focus.color=%(text)s
+text.press.color=%(text)s
+text.toggle.color=%(text)s
+min_width=0
+min_height=0
+
+[Splitter]
+indicator.size=32
+
+[Scrollbar]
+inherits=PanelButtonCommand
+indicator.element=arrow
+indicator.size=10
+
+[ScrollbarSlider]
+inherits=PanelButtonCommand
+frame.element=scrollbarslider
+interior.element=scrollbarslider
+frame.top=3
+frame.bottom=3
+frame.left=3
+frame.right=3
+frame.expansion=48
+indicator.element=none
+
+[ScrollbarGroove]
+inherits=PanelButtonCommand
+frame=false
+interior=false
+
+[Menu]
+inherits=PanelButtonCommand
+frame.element=menu
+interior.element=menu
+frame.top=6
+frame.bottom=6
+frame.left=6
+frame.right=6
+frame.expansion=%(panel)d
+text.normal.color=%(text)s
+
+[MenuItem]
+inherits=PanelButtonCommand
+frame=true
+frame.element=menuitem
+interior.element=menuitem
+indicator.element=arrow
+frame.top=3
+frame.bottom=3
+frame.left=3
+frame.right=3
+frame.expansion=%(small)d
+text.margin.top=4
+text.margin.bottom=4
+text.margin.left=8
+text.margin.right=8
+text.normal.color=%(text)s
+text.focus.color=%(text)s
+min_width=0
+min_height=0
+
+[MenuBar]
+inherits=PanelButtonCommand
+frame=false
+interior=false
+frame.expansion=0
+
+[MenuBarItem]
+inherits=PanelButtonCommand
+frame.element=menubaritem
+interior.element=menubaritem
+frame.top=2
+frame.bottom=2
+frame.left=2
+frame.right=2
+frame.expansion=%(small)d
+text.margin.left=8
+text.margin.right=8
+text.margin.top=3
+text.margin.bottom=3
+min_width=0
+min_height=0
+
+[TitleBar]
+inherits=PanelButtonCommand
+frame=false
+interior=false
+text.bold=true
+
+[ToolTip]
+inherits=GenericFrame
+frame.element=tooltip
+interior=true
+interior.element=tooltip
+frame.top=4
+frame.bottom=4
+frame.left=6
+frame.right=6
+frame.expansion=%(small)d
+text.normal.color=%(tiptext)s
+text.margin=0
+
+[StatusBar]
+inherits=GenericFrame
+frame=false
+interior=false
+
+[Window]
+interior=false
+""" % dict(dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
+           light=mix("#ffffff", c["btn"], 0.5), midlight=mix("#ffffff", c["btn"], 0.2),
+           darkc=c["border"], mid=c["border"], acc=acc, text=text,
+           disabled=mix(text, c["window"], 0.45), tiptext=c["tiptext"],
+           visited=mix(acc, text, 0.7), big=big, small=small, panel=panel)
+    return lines
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--accent", default="#2563EB")
+    ap.add_argument("--radius", type=int, default=12)
+    a = ap.parse_args()
+    acc = hexc(rgb(a.accent))
+    for name, mode in (("ForkOS", "light"), ("ForkOSDark", "dark")):
+        c = PALETTES[mode]
+        # nello scuro il colore è un po' più chiaro, come nello schema ForkOSDark
+        ac = acc if mode == "light" else mix("#ffffff", acc, 0.12)
+        d = os.path.join(a.out, name)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, name + ".svg"), "w") as f:
+            f.write(build_svg(c, ac))
+        with open(os.path.join(d, name + ".kvconfig"), "w") as f:
+            f.write(build_config(c, ac, a.radius, mode == "dark"))
+
+
+if __name__ == "__main__":
+    main()

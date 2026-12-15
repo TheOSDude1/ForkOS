@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Impostazioni
+GenericName=Impostazioni di sistema
+Comment=Wi-Fi, schermo, suono, aspetto e altro
+Exec=forkos-impostazioni
+Icon=preferences-system
+Terminal=false
+Categories=Qt;Settings;System;
+Keywords=impostazioni;preferenze;configurazione;settings;wifi;schermo;suono;aspetto;sfondo;
+StartupWMClass=org.forkos.impostazioni

@@ -5,7 +5,7 @@ var forkosLaunchers = [
     "applications:org.kde.konsole.desktop",
     "applications:vlc.desktop",
     "applications:org.kde.discover.desktop",
-    "applications:systemsettings.desktop"
+    "applications:org.forkos.impostazioni.desktop"
 ];
 
 function forkosClearPanels() {

@@ -42,7 +42,7 @@ ColumnLayout {
         Item { implicitHeight: 4 }
         Entry { label: "Informazioni su ForkOS"; cmd: "kinfocenter" }
         Sep {}
-        Entry { label: "Impostazioni di sistema…"; cmd: "systemsettings" }
+        Entry { label: "Impostazioni…"; cmd: "forkos-impostazioni" }
         Entry { label: "Centro software…"; cmd: "plasma-discover" }
         Sep {}
         Entry { label: "Sospendi"; cmd: "systemctl suspend" }

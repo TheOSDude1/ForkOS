@@ -14,6 +14,8 @@ language-pack-gnome-it
 # --- Desktop KDE Plasma 6 (Wayland) e login
 kubuntu-desktop
 sddm
+# stile dei controlli ForkOS (pulsanti e caselle arrotondati), tema generato da forkos-kvantum
+qt6-style-kvantum
 # la schermata di accesso usa KWin (Wayland) come il desktop: serve layer-shell-qt
 kwin-wayland
 layer-shell-qt

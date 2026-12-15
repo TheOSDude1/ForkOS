@@ -5,6 +5,8 @@
 #   forkos-style toggle    passa da uno stile all'altro
 #   forkos-style light     aspetto chiaro
 #   forkos-style dark      aspetto scuro
+#   forkos-style accent "#2563EB"   colore di pulsanti, selezioni e caselle
+#   forkos-style radius 12          arrotondamento dei controlli (8, 12 o 18)
 #   forkos-style status    mostra lo stile attuale
 set -eu
 
@@ -43,6 +45,24 @@ apply_appearance() {
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$deco"
     dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure || true
+    kvantum_theme "$1"
+}
+
+# Stile delle app (Kvantum): tema chiaro o scuro. Le app già aperte lo prendono
+# alla prossima apertura.
+kvantum_theme() {
+    mkdir -p "$HOME/.config/Kvantum"
+    if [ "$1" = dark ]; then t=ForkOSDark; else t=ForkOS; fi
+    printf '[General]\ntheme=%s\n' "$t" > "$HOME/.config/Kvantum/kvantum.kvconfig"
+}
+
+# Colore e arrotondamento: rigenera il tema Kvantum dell'utente e dice a Plasma
+# il nuovo colore principale.
+apply_controls() {
+    accent=$(get Accent "#2563EB"); radius=$(get Radius 12)
+    /usr/libexec/forkos/forkos-kvantum "$HOME/.config/Kvantum" --accent "$accent" --radius "$radius"
+    kvantum_theme "$(get Appearance light)"
+    plasma-apply-colorscheme --accent-color "$accent" >/dev/null 2>&1 || true
 }
 
 case "${1:-}" in
@@ -50,6 +70,12 @@ case "${1:-}" in
     tray) apply_tray "${2:-0}" ;;
     toggle) if [ "$(get Mode mac)" = mac ]; then apply_layout windows; else apply_layout mac; fi ;;
     light|dark) apply_appearance "$1" ;;
-    status) echo "Stile: $(get Mode mac) · Aspetto: $(get Appearance light)" ;;
-    *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    accent)
+        case "${2:-}" in \#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;; *) echo "colore non valido: ${2:-}" >&2; exit 2 ;; esac
+        set_ Accent "$2"; apply_controls ;;
+    radius)
+        case "${2:-}" in 8|12|18) ;; *) echo "arrotondamento: 8, 12 o 18" >&2; exit 2 ;; esac
+        set_ Radius "$2"; apply_controls ;;
+    status) echo "Stile: $(get Mode mac) · Aspetto: $(get Appearance light) · Colore: $(get Accent "#2563EB") · Arrotondamento: $(get Radius 12)" ;;
+    *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

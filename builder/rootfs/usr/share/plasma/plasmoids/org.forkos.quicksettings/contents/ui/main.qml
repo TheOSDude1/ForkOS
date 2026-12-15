@@ -109,7 +109,7 @@ PlasmoidItem {
     }
     function openApp(cmd) { panelOpen = false; root.expanded = false; run(cmd); }
 
-    function openSettings() { panelOpen = false; root.expanded = false; run("systemsettings"); }
+    function openSettings() { panelOpen = false; root.expanded = false; run("forkos-impostazioni"); }
 
     // Non disturbare
     Loader { id: dnd; source: "Dnd.qml" }

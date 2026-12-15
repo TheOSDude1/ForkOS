@@ -1,0 +1,9 @@
+# ForkOS: le Impostazioni di KDE restano (Impostazioni ForkOS → Generali →
+# "Tutte le impostazioni di KDE"), ma non compaiono due volte nel menu.
+[Desktop Entry]
+Type=Application
+Name=Impostazioni di sistema di KDE
+Exec=systemsettings
+Icon=preferences-system
+NoDisplay=true
+X-KDE-StartupNotify=true

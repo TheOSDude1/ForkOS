@@ -1,0 +1,325 @@
+#!/usr/bin/python3
+# Impostazioni ForkOS (GPL-3.0-or-later): le impostazioni più usate in pagine
+# semplici; le opzioni avanzate di KDE si aprono in una finestra a parte.
+# Anteprima approvata: docs/mockups/forkos-controlli-impostazioni.html
+#
+#   forkos-impostazioni [pagina]      es. forkos-impostazioni schermo
+import glob
+import json
+import os
+import pwd
+import re
+import shutil
+import socket
+import subprocess
+import sys
+
+QML = os.environ.get("FORKOS_QML", "/usr/share/forkos/impostazioni/Main.qml")
+LIBEXEC = "/usr/libexec/forkos"
+
+
+def run(*args, timeout=10):
+    try:
+        env = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8")
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, "", str(e)
+
+
+# ------------------------------------------------------------------ dati
+def os_release():
+    d = {}
+    try:
+        for line in open("/etc/os-release"):
+            if "=" in line:
+                k, v = line.rstrip("\n").split("=", 1)
+                d[k] = v.strip('"')
+    except OSError:
+        pass
+    return d
+
+
+def info():
+    r = os_release()
+    cpu = ""
+    try:
+        for line in open("/proc/cpuinfo"):
+            if line.startswith("model name"):
+                cpu = re.sub(r"\s+", " ", line.split(":", 1)[1]).strip()
+                break
+    except OSError:
+        pass
+    mem = 0
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemTotal:"):
+                mem = int(line.split()[1]) * 1024
+                break
+    except OSError:
+        pass
+    du = shutil.disk_usage("/")
+    pw = pwd.getpwuid(os.getuid())
+    real = pw.pw_gecos.split(",")[0] if pw.pw_gecos else ""
+    face = ""
+    for f in ("/var/lib/AccountsService/icons/" + pw.pw_name, os.path.expanduser("~/.face.icon"), os.path.expanduser("~/.face")):
+        if os.path.isfile(f) and os.access(f, os.R_OK):
+            face = f
+            break
+    return {"name": r.get("NAME", "ForkOS"), "version": r.get("VERSION", r.get("VERSION_ID", "")),
+            "pretty": r.get("PRETTY_NAME", "ForkOS"), "host": socket.gethostname(), "cpu": cpu,
+            "cores": os.cpu_count() or 0, "memory": mem, "diskTotal": du.total, "diskUsed": du.used,
+            "kernel": os.uname().release, "user": pw.pw_name, "realName": real, "face": face}
+
+
+def wallpapers():
+    out, seen = [], set()
+    roots = ["/usr/share/wallpapers", os.path.expanduser("~/.local/share/wallpapers")]
+    for root in roots:
+        for d in sorted(glob.glob(root + "/*")):
+            if os.path.isdir(d + "/contents/images"):
+                imgs = glob.glob(d + "/contents/images/*")
+                if not imgs:
+                    continue
+                def size(p):
+                    m = re.search(r"(\d+)x(\d+)", os.path.basename(p))
+                    return int(m.group(1)) * int(m.group(2)) if m else 0
+                big = max(imgs, key=size)
+                small = min(imgs, key=lambda p: abs(size(p) - 640 * 360) if size(p) else 1 << 40)
+                name = os.path.basename(d)
+                try:
+                    meta = json.load(open(d + "/metadata.json"))
+                    name = meta.get("KPlugin", {}).get("Name", name)
+                except (OSError, ValueError):
+                    pass
+                if d not in seen:
+                    seen.add(d)
+                    out.append({"name": name, "path": d, "file": big, "thumb": small})
+            elif os.path.isfile(d) and d.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                out.append({"name": os.path.basename(d), "path": d, "file": d, "thumb": d})
+    return out
+
+
+def screens():
+    rc, out, _ = run("kscreen-doctor", "-j")
+    res = []
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return {"ok": False, "screens": []}
+    for o in data.get("outputs", []):
+        if not o.get("connected", True):
+            continue
+        modes, seen = [], set()
+        for m in o.get("modes", []):
+            w, h = m.get("size", {}).get("width", 0), m.get("size", {}).get("height", 0)
+            key = (w, h)
+            if key in seen:
+                continue
+            seen.add(key)
+            modes.append({"id": str(m.get("id")), "w": w, "h": h, "hz": round(m.get("refreshRate", 0))})
+        modes.sort(key=lambda m: -m["w"] * m["h"])
+        cur = next((m for m in o.get("modes", []) if str(m.get("id")) == str(o.get("currentModeId"))), None)
+        pref = (o.get("preferredModes") or [None])[0]
+        res.append({"name": o.get("name"), "enabled": o.get("enabled", False), "modes": modes,
+                    "current": "%dx%d" % (cur["size"]["width"], cur["size"]["height"]) if cur else "",
+                    "preferred": str(pref) if pref is not None else "", "scale": o.get("scale", 1),
+                    "primary": o.get("priority", 0) == 1, "type": o.get("type", 0)})
+    return {"ok": True, "screens": res}
+
+
+def sinks():
+    """uscite audio da 'wpctl status' (sezione Audio → Sinks)"""
+    rc, out, _ = run("wpctl", "status")
+    res, section, audio = [], "", False
+    for line in out.splitlines():
+        s = line.strip(" │├└─")
+        if line.startswith("Audio"):
+            audio = True
+        elif line and not line[0].isspace() and not line.startswith(("│", "├", "└")):
+            audio = line.startswith("Audio")
+        if s.endswith(":") and audio:
+            section = s[:-1]
+            continue
+        if audio and section == "Sinks":
+            m = re.match(r"^(\*)?\s*(\d+)\.\s+(.*?)(\s+\[vol:.*\])?$", s.strip())
+            if m:
+                res.append({"id": m.group(2), "name": m.group(3).strip(), "default": bool(m.group(1))})
+    return res
+
+
+def bt_devices():
+    rc, out, _ = run("bluetoothctl", "devices", timeout=4)
+    devs = []
+    rc2, conn, _ = run("bluetoothctl", "devices", "Connected", timeout=4)
+    connected = set(l.split()[1] for l in conn.splitlines() if l.startswith("Device "))
+    for line in out.splitlines():
+        p = line.split(" ", 2)
+        if len(p) == 3 and p[0] == "Device":
+            devs.append({"mac": p[1], "name": p[2], "connected": p[1] in connected})
+    rc, show, _ = run("bluetoothctl", "show", timeout=4)
+    return {"available": bool(show.strip()), "on": "Powered: yes" in show, "devices": devs}
+
+
+def kread(file, group, key, default=""):
+    args = ["kreadconfig6", "--file", file]
+    for g in group.split("/"):
+        args += ["--group", g]
+    args += ["--key", key, "--default", default]
+    rc, out, _ = run(*args)
+    return out.strip() if rc == 0 else default
+
+
+def kwrite(file, group, key, value):
+    args = ["kwriteconfig6", "--file", file]
+    for g in group.split("/"):
+        args += ["--group", g]
+    args += ["--key", key]
+    if value is None:
+        args += ["--delete"]
+    else:
+        args += ["--", value]
+    run(*args)
+
+
+def prefs():
+    """valori letti dai file di configurazione per le pagine"""
+    return {
+        "appearance": kread("forkosrc", "Style", "Appearance", "light"),
+        "mode": kread("forkosrc", "Style", "Mode", "mac"),
+        "accent": kread("forkosrc", "Style", "Accent", "#2563EB"),
+        "radius": kread("forkosrc", "Style", "Radius", "12"),
+        "nightActive": kread("kwinrc", "NightColor", "Active", "false") == "true",
+        "nightMode": kread("kwinrc", "NightColor", "Mode", "Automatic"),
+        "nightTemp": kread("kwinrc", "NightColor", "NightTemperature", "4500"),
+        "autolock": kread("kscreenlockerrc", "Daemon", "Autolock", "true") == "true",
+        "lockTimeout": kread("kscreenlockerrc", "Daemon", "Timeout", "5"),
+        "lockOnResume": kread("kscreenlockerrc", "Daemon", "LockOnResume", "true") == "true",
+        "dnd": kread("plasmanotifyrc", "DoNotDisturb", "Until", "") != "",
+        "wallpaper": kread("plasma-org.kde.plasma.desktop-appletsrc", "Containments/1/Wallpaper/org.kde.image/General", "Image", ""),
+    }
+
+
+def apply(what, value):
+    """comandi che cambiano qualcosa; restituisce un dizionario JSON"""
+    if what == "night":
+        kwrite("kwinrc", "NightColor", "Active", "true" if value == "on" else "false")
+    elif what == "nightMode":
+        kwrite("kwinrc", "NightColor", "Mode", value)
+    elif what == "nightTemp":
+        kwrite("kwinrc", "NightColor", "NightTemperature", str(int(value)))
+    elif what == "autolock":
+        kwrite("kscreenlockerrc", "Daemon", "Autolock", "true" if value == "on" else "false")
+    elif what == "lockTimeout":
+        kwrite("kscreenlockerrc", "Daemon", "Timeout", str(int(value)))
+    elif what == "lockOnResume":
+        kwrite("kscreenlockerrc", "Daemon", "LockOnResume", "true" if value == "on" else "false")
+    elif what == "lockWallpaper":
+        kwrite("kscreenlockerrc", "Greeter/Wallpaper/org.kde.image/General", "Image", "file://" + value)
+        kwrite("kscreenlockerrc", "Greeter/Wallpaper/org.kde.image/General", "PreviewImage", "file://" + value)
+    elif what == "dnd":
+        kwrite("plasmanotifyrc", "DoNotDisturb", "Until", "2099,1,1,0,0,0" if value == "on" else None)
+    else:
+        return {"ok": False}
+    if what.startswith("night"):
+        run("dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure")
+    if what in ("autolock", "lockTimeout", "lockOnResume"):
+        run("dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.ScreenSaver",
+            "/ScreenSaver", "org.kde.screensaver.configure")
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ app
+def main(hook=None):
+    from PySide6.QtCore import QObject, QProcess, QUrl, Signal, Slot
+    from PySide6.QtGui import QGuiApplication, QIcon
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    class Sys(QObject):
+        result = Signal(str, str)          # etichetta, JSON
+
+        def __init__(self):
+            super().__init__()
+            self.procs = []
+
+        # comandi lenti: in un processo a parte, risposta con result(tag, json)
+        @Slot(str, str)
+        def call(self, tag, argsJson):
+            args = json.loads(argsJson)
+            p = QProcess(self)
+            self.procs.append(p)
+
+            def done(*_a):
+                out = bytes(p.readAllStandardOutput()).decode("utf-8", "replace").strip()
+                self.result.emit(tag, out if out else "{}")
+                self.procs.remove(p)
+                p.deleteLater()
+            p.finished.connect(done)
+            p.errorOccurred.connect(lambda _e: done() if p in self.procs and p.state() == QProcess.NotRunning else None)
+            p.start(args[0], args[1:])
+
+        # comandi interni (stesso script, in un processo a parte)
+        @Slot(str, str)
+        def ask(self, tag, argsJson):
+            self.call(tag, json.dumps([sys.executable, os.path.abspath(__file__), "--json"] + json.loads(argsJson)))
+
+        @Slot(str)
+        def open(self, cmdline):
+            parts = cmdline.split()
+            QProcess.startDetached(parts[0], parts[1:])
+
+        @Slot(result=str)
+        def info(self):
+            return json.dumps(info(), ensure_ascii=False)
+
+        @Slot(result=str)
+        def prefs(self):
+            return json.dumps(prefs(), ensure_ascii=False)
+
+        @Slot(result=str)
+        def wallpapers(self):
+            return json.dumps(wallpapers(), ensure_ascii=False)
+
+        @Slot(str, str, result=str)
+        def apply(self, what, value):
+            return json.dumps(apply(what, value))
+
+    qa = QGuiApplication(sys.argv)
+    qa.setApplicationName("Impostazioni")
+    qa.setOrganizationName("ForkOS")
+    qa.setDesktopFileName("org.forkos.impostazioni")
+    qa.setWindowIcon(QIcon.fromTheme("preferences-system"))
+    s = Sys()
+    eng = QQmlApplicationEngine()
+    eng.rootContext().setContextProperty("sys", s)
+    eng.rootContext().setContextProperty("startPage", sys.argv[1] if len(sys.argv) > 1 else "")
+    eng.load(QUrl.fromLocalFile(QML))
+    if not eng.rootObjects():
+        sys.exit(1)
+    if hook:
+        hook(qa, eng)
+    sys.exit(qa.exec())
+
+
+def cli(a):
+    cmd = a[0] if a else ""
+    if cmd == "screens":
+        r = screens()
+    elif cmd == "sinks":
+        r = {"sinks": sinks()}
+    elif cmd == "bt":
+        r = bt_devices()
+    elif cmd == "wallpapers":
+        r = wallpapers()
+    elif cmd == "info":
+        r = info()
+    else:
+        r = {"error": "uso: --json screens|sinks|bt|wallpapers|info"}
+    print(json.dumps(r, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--json":
+        cli(sys.argv[2:])
+    else:
+        main()

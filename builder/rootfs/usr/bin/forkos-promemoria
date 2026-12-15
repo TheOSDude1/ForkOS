@@ -103,7 +103,7 @@ def avvisi():
                     continue
                 body = ("Oggi alle " + it["time"]) if it.get("time") and when.date() == now.date() else \
                        ("Scaduto il " + when.strftime("%d/%m") if when.date() < now.date() else "Oggi")
-                subprocess.run(["notify-send", "--app-name=Promemoria", "--icon=view-calendar-tasks",
+                subprocess.run(["notify-send", "--app-name=Promemoria", "--icon=org.forkos.promemoria",
                                 "--hint=string:desktop-entry:org.forkos.promemoria",
                                 it.get("text") or "Promemoria", body], timeout=10)
                 it["notified"] = True
@@ -176,7 +176,7 @@ def app(hook=None):
     qa.setApplicationName("Promemoria")
     qa.setOrganizationName("ForkOS")
     qa.setDesktopFileName("org.forkos.promemoria")
-    qa.setWindowIcon(QIcon.fromTheme("view-calendar-tasks"))
+    qa.setWindowIcon(QIcon.fromTheme("org.forkos.promemoria", QIcon("/usr/share/icons/hicolor/scalable/apps/org.forkos.promemoria.svg")))
     store = Store()
     eng = QQmlApplicationEngine()
     eng.rootContext().setContextProperty("store", store)
