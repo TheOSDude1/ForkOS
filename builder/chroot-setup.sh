@@ -207,10 +207,10 @@ echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/l
 for f in /usr/lib/sddm/sddm.conf.d/*.conf /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
     [ -f "$f" ] && { echo "--- $f"; cat "$f"; }
 done
-ls /usr/lib/xorg/modules/input/ 2>/dev/null || echo "ATTENZIONE: nessun driver di input per Xorg"
+command -v kwin_wayland >/dev/null || { echo "ERRORE: manca kwin_wayland per la schermata di accesso"; exit 1; }
 test -f /usr/share/sddm/themes/forkos/Main.qml
 for f in /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
-    [ -f "$f" ] && [ "$(basename "$f")" != zz-forkos.conf ] && sed -i -e 's/^Current=.*/Current=forkos/' -e 's/^InputMethod=.*/InputMethod=/' "$f"
+    [ -f "$f" ] && [ "$(basename "$f")" != zz-forkos.conf ] && sed -i -e 's/^Current=.*/Current=forkos/' -e 's/^InputMethod=.*/InputMethod=/' -e '/^DisplayServer=/d' -e '/^CompositorCommand=/d' -e '/^GreeterEnvironment=/d' "$f"
 done
 # Collegamenti dell'installer e simili che riportano ancora "Kubuntu"
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)
