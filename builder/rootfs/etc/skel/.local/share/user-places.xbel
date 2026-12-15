@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE xbel>
+<!-- ForkOS: barra a sinistra di Dolphin e delle finestre "Apri/Salva".
+     Il file non ha voci: al primo avvio KDE aggiunge da solo Home, Scrivania,
+     Documenti, Download, Musica, Immagini, Video, Cestino e Rete con i percorsi
+     giusti. Qui si dice solo di non aggiungere "Salvati di recente" e "Cerca". -->
+<xbel xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info" xmlns:kdepriv="http://www.kde.org/kdepriv">
+ <info>
+  <metadata owner="http://www.kde.org">
+   <withRecentlyUsed>true</withRecentlyUsed>
+   <withBaloo>true</withBaloo>
+   <GroupState-RecentlySaved-IsHidden>true</GroupState-RecentlySaved-IsHidden>
+   <GroupState-SearchFor-IsHidden>true</GroupState-SearchFor-IsHidden>
+  </metadata>
+ </info>
+</xbel>

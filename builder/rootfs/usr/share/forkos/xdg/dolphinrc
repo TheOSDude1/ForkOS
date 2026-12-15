@@ -1,0 +1,23 @@
+# ForkOS: Dolphin personalizzato (anteprima docs/mockups/forkos-dolphin.html).
+# Le scelte fatte dall'utente in Dolphin restano in ~/.config/dolphinrc.
+
+[General]
+# barra in basso con il cursore dello zoom e lo spazio libero
+ShowStatusBar=FullWidth
+ShowZoomSlider=true
+
+[MainWindow]
+MenuBar=Disabled
+
+[ContextMenu]
+# tasto destro più corto: le voci usate di rado restano nel menu ☰
+ShowAddToPlaces=false
+ShowSortBy=false
+ShowViewMode=false
+ShowOpenInNewTab=false
+ShowOpenInNewWindow=false
+ShowOpenInSplitView=false
+ShowCopyLocation=false
+ShowDuplicateHere=false
+ShowCopyMoveMenu=false
+ShowOpenTerminal=true

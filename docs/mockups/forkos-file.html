@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS — nuovo gestore file (anteprima)</title>
+<style>
+:root{--acc:#2563EB;--accc:color-mix(in oklab,var(--acc) 16%,white);--r:12px;
+  --bg:#f3f4f7;--win:#fcfcfe;--side:#f1f3f7;--grp:#f3f4f7;--ink:#15171c;--ink2:#6b7280;--line:#e6e9ef;--chip:#e8ebf1;--card:#fff;
+  --fold:color-mix(in oklab,var(--acc) 72%,white);--fold2:color-mix(in oklab,var(--acc) 88%,white)}
+body.dark{--bg:#101116;--win:#16181e;--side:#1d2027;--grp:#1f2229;--ink:#eceef3;--ink2:#8a909c;--line:rgba(255,255,255,.07);--chip:#2a2e37;--card:#262a33;
+  --accc:color-mix(in oklab,var(--acc) 30%,#16181e);--fold:color-mix(in oklab,var(--acc) 78%,white);--fold2:color-mix(in oklab,var(--acc) 92%,white)}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);transition:background .3s,color .3s}
+.wrap{max-width:1160px;margin:0 auto;padding:28px 24px 70px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:40px 0 6px}
+p.sub{color:var(--ink2);margin:0 0 16px;font-size:14px;line-height:1.55}
+.opts{display:flex;gap:18px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px;position:sticky;top:10px;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.06);margin-bottom:22px}
+.opts b{font-size:13px;color:var(--ink2);font-weight:600}
+.sw{width:24px;height:24px;border-radius:50%;border:0;padding:0;outline-offset:2px}
+.sw.on{outline:2px solid var(--ink)}
+.seg{display:inline-flex;background:var(--chip);border-radius:calc(var(--r) + 2px);padding:3px;gap:2px}
+.seg button{border:0;background:none;color:var(--ink);padding:5px 11px;border-radius:var(--r);font:inherit;font-size:13px;display:flex;align-items:center;gap:6px}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+svg.g{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- finestra ---------- */
+.fm{display:flex;height:620px;background:var(--win);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.14);position:relative;user-select:none}
+.sb{width:236px;background:var(--side);padding:12px 10px;display:flex;flex-direction:column;gap:1px;flex:none;overflow:auto}
+.sb .cap{font-size:11px;font-weight:600;color:var(--ink2);margin:12px 10px 4px;letter-spacing:.02em}
+.si{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;font-size:14px;position:relative;cursor:default;transition:background .14s}
+.si:hover{background:color-mix(in oklab,var(--ink) 5%,transparent)}
+.si i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none}
+.si i svg{width:14px;height:14px}
+.si.on{background:var(--accc)}
+.si.on::before{content:"";position:absolute;left:-6px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
+.si .t{flex:1;min-width:0}
+.si small{display:block;font-size:11px;color:var(--ink2);margin-top:3px}
+.bar{height:4px;border-radius:2px;background:var(--chip);margin-top:4px;overflow:hidden}.bar b{display:block;height:100%;background:var(--acc);border-radius:2px}
+.ej{color:var(--ink2);opacity:0;transition:opacity .15s;padding:3px;border-radius:6px}.si:hover .ej{opacity:1}.ej:hover{background:var(--chip)}
+
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.tb{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ib{width:32px;height:32px;border-radius:var(--r);display:grid;place-items:center;color:var(--ink);border:0;background:none;transition:background .14s}
+.ib:hover{background:var(--chip)}.ib:disabled{opacity:.3;background:none}
+.ib.on{background:var(--accc);color:var(--acc)}
+.crumbs{display:flex;align-items:center;gap:2px;flex:1;min-width:0;overflow:hidden}
+.crumbs span{padding:5px 9px;border-radius:var(--r);font-size:13px;white-space:nowrap;color:var(--ink2);transition:background .14s}
+.crumbs span:hover{background:var(--chip);color:var(--ink)}
+.crumbs span.last{color:var(--ink);font-weight:600}
+.crumbs em{color:var(--ink2);font-style:normal;opacity:.6;font-size:12px}
+.find{display:flex;align-items:center;gap:7px;height:32px;padding:0 11px;border-radius:var(--r);background:var(--chip);color:var(--ink2);font-size:13px;width:170px;border:2px solid transparent;transition:width .25s,background .2s,border-color .2s}
+.find:focus-within{width:240px;background:var(--card);border-color:var(--acc)}
+.find input{border:0;background:none;outline:none;font:inherit;color:var(--ink);width:100%}
+
+.body{flex:1;display:flex;min-height:0}
+.view{flex:1;overflow:auto;padding:16px 24px 40px;position:relative}
+.view h3{font-size:24px;margin:2px 0 2px}
+.view .cnt{font-size:13px;color:var(--ink2);margin-bottom:18px;display:flex;align-items:center;gap:10px}
+.page{animation:pin .32s cubic-bezier(.2,.9,.3,1.15)}
+.page.back{animation:pback .32s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes pin{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes pback{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;border-radius:14px;cursor:default;transition:background .12s}
+.tile:hover{background:color-mix(in oklab,var(--ink) 5%,transparent)}
+.tile.sel{background:var(--accc)}
+.tile .nm{font-size:12.5px;text-align:center;line-height:1.3;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;padding:1px 6px;border-radius:6px}
+.tile.sel .nm{background:var(--acc);color:#fff}
+.tile .ic{width:64px;height:56px;display:grid;place-items:end center}
+
+.list{background:var(--grp);border-radius:16px;overflow:hidden}
+.lh,.lr{display:grid;grid-template-columns:minmax(0,1fr) 150px 90px 120px;align-items:center;gap:12px;padding:0 16px}
+.lh{font-size:11.5px;color:var(--ink2);font-weight:600;padding-top:8px;padding-bottom:4px}
+.lr{height:44px;font-size:13.5px;border-top:1px solid var(--line);cursor:default}
+.lr:hover{background:color-mix(in oklab,var(--acc) 7%,transparent)}
+.lr.sel{background:var(--accc)}
+.lr .n{display:flex;align-items:center;gap:10px;min-width:0}.lr .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr .ic{width:26px;height:24px;display:grid;place-items:center;flex:none}
+.lr .m{color:var(--ink2);font-size:12.5px}
+
+.info{width:0;overflow:hidden;border-left:1px solid var(--line);background:var(--win);transition:width .3s cubic-bezier(.2,.9,.3,1.1)}
+.info.open{width:250px}
+.info .in{width:250px;padding:18px}
+.info .pv{height:150px;border-radius:14px;background:var(--grp);display:grid;place-items:center;margin-bottom:14px;overflow:hidden}
+.info h4{margin:0 0 2px;font-size:15px;word-break:break-word}
+.info .k{display:flex;justify-content:space-between;font-size:12.5px;padding:7px 0;border-top:1px solid var(--line)}
+.info .k span:first-child{color:var(--ink2)}
+.btn{border:0;font:inherit;font-size:13px;font-weight:500;padding:0 14px;height:32px;border-radius:var(--r);background:var(--chip);color:var(--ink)}
+.btn.p{background:var(--acc);color:#fff}.btn.d{background:color-mix(in oklab,#ef4444 14%,var(--chip));color:#dc2626}
+
+.status{display:flex;align-items:center;gap:12px;padding:7px 16px;font-size:12px;color:var(--ink2);border-top:1px solid var(--line)}
+.status .sp{flex:1}
+.empty{text-align:center;color:var(--ink2);padding:70px 0;font-size:14px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin:10px 0 4px}
+
+/* menu e avvisi */
+.menu{position:absolute;z-index:10;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.18);transform-origin:top left;animation:pop .22s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.menu div{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;font-size:13px}
+.menu div:hover{background:var(--accc)}
+.menu div kbd{margin-left:auto;font:inherit;font-size:11.5px;color:var(--ink2)}
+.menu div.red{color:#dc2626}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+.toast{position:absolute;left:50%;bottom:-70px;transform:translateX(-50%);background:var(--ink);color:var(--win);border-radius:16px;padding:10px 16px;font-size:13px;display:flex;align-items:center;gap:12px;min-width:280px;transition:bottom .45s cubic-bezier(.2,.9,.3,1.35);z-index:9}
+.toast.show{bottom:46px}
+.toast .pb{flex:1;height:5px;border-radius:3px;background:color-mix(in oklab,var(--win) 25%,transparent);overflow:hidden}
+.toast .pb b{display:block;height:100%;width:0;background:var(--acc);border-radius:3px;transition:width .2s}
+
+/* confronto */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;font-size:14px;line-height:1.55}
+.opt h4{margin:0 0 6px;font-size:16px}
+.opt.rec{border:2px solid var(--acc)}
+.opt .tag{display:inline-block;font-size:11px;font-weight:600;background:var(--acc);color:#fff;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:2px}
+.opt ul{margin:6px 0 0;padding-left:18px}.opt li{margin:3px 0}
+.pro{color:#16a34a;font-weight:600}.con{color:#dc2626;font-weight:600}
+.mini{height:200px;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin:10px 0 12px;display:flex;font-size:11px}
+ul.notes{font-size:14px;line-height:1.6;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Nuovo gestore file — anteprima</h1>
+<p class="sub">Stesso stile delle Impostazioni: barra a sinistra sempre visibile, titolo grande, angoli arrotondati e il colore che scegli tu (anche le cartelle prendono quel colore). È tutto cliccabile: prova a cliccare la barra a sinistra, aprire le cartelle con doppio clic, il tasto destro su un file, cambiare vista, aprire il pannello ⓘ e andare nel Cestino.</p>
+
+<div class="opts">
+  <b>Colore</b><span id="sws" style="display:flex;gap:8px"></span>
+  <b>Tema</b><span class="seg" id="theme"><button class="on" data-v="light">Chiaro</button><button data-v="dark">Scuro</button></span>
+  <b>Angoli</b><span class="seg" id="rad"><button data-v="8">Leggero</button><button class="on" data-v="12">Medio</button><button data-v="18">Ampio</button></span>
+</div>
+
+<div class="fm" id="fm">
+  <aside class="sb" id="side"></aside>
+  <section class="main">
+    <div class="tb">
+      <button class="ib" id="bk" title="Indietro"></button>
+      <button class="ib" id="fw" title="Avanti"></button>
+      <div class="crumbs" id="crumbs"></div>
+      <label class="find"><span id="fi"></span><input id="q" placeholder="Cerca in questa cartella"></label>
+      <span class="seg" id="vw"><button class="on" data-v="grid" title="Icone"></button><button data-v="list" title="Elenco"></button></span>
+      <button class="ib" id="nf" title="Nuova cartella"></button>
+      <button class="ib" id="inf" title="Informazioni"></button>
+    </div>
+    <div class="body">
+      <div class="view" id="view"></div>
+      <aside class="info" id="info"><div class="in" id="infoin"></div></aside>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="toast" id="toast"><span id="tt"></span><span class="pb"><b id="tp"></b></span></div>
+  </section>
+</div>
+
+<h2>Cosa cambia rispetto a Dolphin di oggi</h2>
+<ul class="notes">
+  <li><b>Barra a sinistra</b> divisa in <i>Preferiti</i>, <i>Dispositivi</i> (con lo spazio libero e il tasto per espellere le chiavette) e <i>Altro</i>, con le stesse icone colorate delle Impostazioni.</li>
+  <li><b>In alto</b> solo l'essenziale: avanti/indietro, il percorso cliccabile, la ricerca, icone/elenco, nuova cartella e informazioni. Niente barra dei menu: tutto il resto è nel tasto destro.</li>
+  <li><b>Vista a elenco</b> come i gruppi delle Impostazioni (riquadro arrotondato, righe con nome, data, dimensione e tipo).</li>
+  <li><b>Pannello ⓘ</b> a destra con anteprima e dettagli del file selezionato.</li>
+  <li><b>Copia e spostamento</b> con l'avviso in basso che mostra l'avanzamento, come nelle Impostazioni.</li>
+</ul>
+
+<h2>Come realizzarlo: scegli tu</h2>
+<p class="sub">Ci sono due strade. Il risultato visivo dell'anteprima si ottiene davvero solo con la seconda.</p>
+<div class="two">
+  <div class="opt">
+    <h4>A · Dolphin personalizzato</h4>
+    Resta Dolphin, lo configuro: niente barra dei menu, barra in alto ridotta, pannello a sinistra con le voci ordinate, angoli e colori dal tema ForkOS che c'è già.
+    <ul>
+      <li><span class="pro">Pro:</span> tutto quello che Dolphin sa fare (schede, pannello doppio, terminale, rete, archivi, anteprime di video e PDF, servizi KDE), affidabile.</li>
+      <li><span class="con">Contro:</span> l'aspetto si avvicina all'anteprima ma non è uguale: niente icone colorate nella barra, niente titolo grande, l'elenco resta una tabella classica, niente pannello ⓘ animato.</li>
+    </ul>
+  </div>
+  <div class="opt rec">
+    <h4>B · Nuova app «File» di ForkOS <span class="tag">consigliata</span></h4>
+    Una app nuova fatta come le Impostazioni, identica all'anteprima. Dolphin resta installato: dal tasto destro o dal menu «⋯» c'è <i>Apri in Dolphin</i> per le cose avanzate.
+    <ul>
+      <li><span class="pro">Pro:</span> aspetto e animazioni esattamente come qui; copia, cestino, rete e chiavette passano dai servizi di KDE (stesse finestre di avanzamento e di conflitto di Dolphin); anteprime di immagini, video e PDF con i generatori di KDE.</li>
+      <li><span class="con">Contro:</span> più lavoro e più cose da provare; alcune funzioni avanzate (schede, pannello doppio, terminale integrato) all'inizio restano solo in Dolphin.</li>
+    </ul>
+  </div>
+</div>
+</div>
+
+<script>
+const G={back:'<path d="M15 5l-7 7 7 7"/>',fwd:'<path d="M9 5l7 7-7 7"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',
+grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+newf:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>',
+clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',desk:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 20h6M12 17v3"/>',
+doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',down:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',img:'<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/>',
+music:'<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>',video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
+disk:'<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M11 12h6"/>',usb:'<path d="M9 3h6v5H9zM7 8h10v13H7z"/>',
+net:'<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>',trash:'<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>',
+eject:'<path d="M12 5l7 8H5zM5 18h14"/>',star:'<path d="M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/>'};
+const sv=(k,s)=>`<svg class="g" viewBox="0 0 24 24" ${s?`style="width:${s}px;height:${s}px"`:""}>${G[k]}</svg>`;
+
+// --- file finti ---
+const D=(n,id)=>({n,t:"dir",id}), F=(n,t,s,d,g)=>({n,t,s,d,g});
+const fs={
+ recenti:{title:"Recenti",items:[F("Relazione finale.odt","doc","48 KB","Oggi, 10:12"),F("Spiaggia.jpg","img","3,1 MB","Oggi, 09:40","linear-gradient(160deg,#7dd3fc,#fde68a 60%,#f59e0b)"),F("Bilancio 2026.ods","sheet","22 KB","Ieri, 18:03"),F("Curriculum.pdf","pdf","210 KB","Ieri, 11:30")]},
+ home:{title:"Home",items:[D("Scrivania","scrivania"),D("Documenti","documenti"),D("Download","download"),D("Immagini","immagini"),D("Musica","musica"),D("Video","video"),F("promemoria.txt","txt","2 KB","3 dic")]},
+ scrivania:{title:"Scrivania",parent:"home",items:[F("Relazione finale.odt","doc","48 KB","Oggi, 10:12")]},
+ documenti:{title:"Documenti",parent:"home",items:[D("Scuola","scuola"),D("Lavoro","lavoro"),F("Curriculum.pdf","pdf","210 KB","Ieri, 11:30"),F("Bilancio 2026.ods","sheet","22 KB","Ieri, 18:03"),F("Lettera.odt","doc","31 KB","28 nov"),F("Ricetta tiramisù.txt","txt","1 KB","12 nov")]},
+ scuola:{title:"Scuola",parent:"documenti",items:[D("Matematica","vuota"),D("Storia","vuota"),F("Tesina.odt","doc","96 KB","2 dic"),F("Presentazione.odp","slides","4,2 MB","30 nov")]},
+ lavoro:{title:"Lavoro",parent:"documenti",items:[F("Preventivo.pdf","pdf","88 KB","1 dic"),F("Contatti.ods","sheet","12 KB","20 nov")]},
+ vuota:{title:"Matematica",parent:"scuola",items:[]},
+ download:{title:"Download",parent:"home",items:[F("forkos-1.0.0-amd64.iso","iso","3,4 GB","Oggi, 08:55"),F("foto-vacanze.zip","zip","182 MB","Ieri, 21:10"),F("Manuale.pdf","pdf","1,8 MB","5 dic")]},
+ immagini:{title:"Immagini",parent:"home",items:[D("Screenshot","vuota"),F("Spiaggia.jpg","img","3,1 MB","Oggi, 09:40","linear-gradient(160deg,#7dd3fc,#fde68a 60%,#f59e0b)"),F("Montagna.jpg","img","2,7 MB","2 dic","linear-gradient(170deg,#c7d2fe,#64748b 55%,#334155)"),F("Tramonto.png","img","4,0 MB","1 dic","linear-gradient(180deg,#fb7185,#f97316 50%,#7c2d12)"),F("Bosco.jpg","img","2,2 MB","24 nov","linear-gradient(160deg,#bbf7d0,#16a34a 60%,#14532d)"),F("Città.jpg","img","3,6 MB","18 nov","linear-gradient(170deg,#e0e7ff,#818cf8 50%,#1e1b4b)")]},
+ musica:{title:"Musica",parent:"home",items:[F("Canzone preferita.mp3","audio","6,2 MB","10 nov"),F("Podcast 12.mp3","audio","41 MB","8 nov")]},
+ video:{title:"Video",parent:"home",items:[F("Compleanno.mp4","video","412 MB","30 ott")]},
+ disco:{title:"ForkOS (disco)",items:[D("home","home"),D("usr","vuota"),D("etc","vuota"),D("var","vuota")]},
+ usb:{title:"CHIAVETTA",items:[F("Foto da stampare.zip","zip","96 MB","1 dic"),F("Tesina.odt","doc","96 KB","2 dic")]},
+ rete:{title:"Rete",items:[D("Condivisioni di Windows","vuota"),D("Stampanti e scanner","vuota")]},
+ cestino:{title:"Cestino",trash:true,items:[F("vecchia bozza.odt","doc","40 KB","Eliminato oggi"),F("IMG_2041.jpg","img","2,9 MB","Eliminato ieri","linear-gradient(160deg,#fecaca,#f87171)")]}
+};
+const side=[["Preferiti"],["recenti","Recenti","clock","#64748b"],["home","Home","home","#2563EB"],["scrivania","Scrivania","desk","#0891B2"],["documenti","Documenti","doc","#2563EB"],["download","Download","down","#16A34A"],["immagini","Immagini","img","#DB2777"],["musica","Musica","music","#EA580C"],["video","Video","video","#7C3AED"],
+ ["Dispositivi"],["disco","ForkOS","disk","#475569","38 GB liberi su 64 GB",41],["usb","CHIAVETTA","usb","#CA8A04","12 GB liberi su 16 GB",25,true],["Altro"],["rete","Rete","net","#0891B2"],["cestino","Cestino","trash","#6b7280"]];
+const TYPES={doc:["Documento","#2563EB","DOC"],pdf:["PDF","#DC2626","PDF"],sheet:["Foglio di calcolo","#16A34A","ODS"],slides:["Presentazione","#EA580C","ODP"],txt:["Testo","#64748b","TXT"],
+ img:["Immagine","#DB2777",""],audio:["Audio","#EA580C","♪"],video:["Video","#7C3AED","▶"],zip:["Archivio","#CA8A04","ZIP"],iso:["Immagine disco","#475569","ISO"],dir:["Cartella","",""]};
+
+function icon(it,big){const w=big?56:24,h=big?48:20;
+ if(it.t==="dir")return `<svg viewBox="0 0 56 48" width="${w}" height="${h}"><path d="M4 8a4 4 0 0 1 4-4h13l5 5h22a4 4 0 0 1 4 4v27a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="var(--fold)"/><path d="M4 16a4 4 0 0 1 4-4h40a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="var(--fold2)"/></svg>`;
+ if(it.t==="img")return `<span style="display:block;width:${big?60:24}px;height:${big?46:18}px;border-radius:${big?8:4}px;background:${it.g};box-shadow:0 1px 3px rgba(0,0,0,.2)"></span>`;
+ const [_,c,lab]=TYPES[it.t];const W=big?40:18,H=big?50:22;
+ return `<svg viewBox="0 0 40 50" width="${W}" height="${H}"><path d="M4 4a3 3 0 0 1 3-3h19l11 11v34a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="var(--card)" stroke="color-mix(in oklab,var(--ink2) 45%,transparent)" stroke-width="1.5"/><path d="M26 1v8a3 3 0 0 0 3 3h8" fill="none" stroke="color-mix(in oklab,var(--ink2) 45%,transparent)" stroke-width="1.5"/>${big?`<rect x="2" y="30" width="${lab.length>1?26:16}" height="11" rx="3" fill="${c}"/><text x="${lab.length>1?15:10}" y="38.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle" font-family="Inter,sans-serif">${lab}</text>`:`<rect x="2" y="28" width="28" height="14" rx="3" fill="${c}"/>`}</svg>`;
+}
+
+let cur="home",hist=["home"],hi=0,view="grid",sel=null,infoOpen=false,q="";
+const $=id=>document.getElementById(id);
+$("bk").innerHTML=sv("back");$("fw").innerHTML=sv("fwd");$("fi").innerHTML=sv("search",14);$("nf").innerHTML=sv("newf");$("inf").innerHTML=sv("info");
+$("vw").children[0].innerHTML=sv("grid",15);$("vw").children[1].innerHTML=sv("list",15);
+function drawSide(){const top=(()=>{let p=cur;while(fs[p]&&fs[p].parent&&!side.some(s=>s[0]===p))p=fs[p].parent;return p})();
+ $("side").innerHTML=side.map(s=>s.length===1?`<div class="cap">${s[0]}</div>`:
+ `<div class="si ${top===s[0]?"on":""}" onclick="go('${s[0]}',false,true)"><i style="background:${s[3]}">${sv(s[2])}</i><span class="t">${s[1]}${s[4]?`<small>${s[4]}</small><div class="bar"><b style="width:${s[5]}%"></b></div>`:""}</span>${s[6]?`<span class="ej" title="Espelli" onclick="event.stopPropagation();toast('CHIAVETTA si può scollegare',0)">${sv("eject",14)}</span>`:""}</div>`).join("");}
+function path(id){const p=[];let x=id;while(x){p.unshift(x);x=fs[x].parent}return p}
+function draw(back){const d=fs[cur];const items=d.items.filter(i=>!q||i.n.toLowerCase().includes(q));
+ $("crumbs").innerHTML=path(cur).map((p,i,a)=>`${i?"<em>›</em>":""}<span class="${i===a.length-1?"last":""}" onclick="go('${p}')">${fs[p].title}</span>`).join("");
+ $("bk").disabled=hi===0;$("fw").disabled=hi>=hist.length-1;
+ let h=`<div class="page ${back?"back":""}"><h3>${d.title}</h3><div class="cnt">${d.items.length} element${d.items.length===1?"o":"i"}${d.trash&&d.items.length?`<span style="flex:1"></span><button class="btn d" onclick="emptyTrash()">Svuota cestino</button>`:""}</div>`;
+ if(!items.length)h+=`<div class="empty">${sv(q?"search":d.trash?"trash":"newf",40)}<b>${q?"Nessun risultato":d.trash?"Il cestino è vuoto":"Cartella vuota"}</b>${q?"Prova con un'altra parola":d.trash?"":"Trascina qui dei file o crea una nuova cartella"}</div>`;
+ else if(view==="grid")h+=`<div class="grid">${items.map((it,i)=>`<div class="tile ${sel===i?"sel":""}" onclick="pick(${i})" ondblclick="openIt(${i})" oncontextmenu="ctx(event,${i})"><div class="ic">${icon(it,1)}</div><div class="nm">${it.n}</div></div>`).join("")}</div>`;
+ else h+=`<div class="list"><div class="lh"><span>Nome</span><span>Modificato</span><span>Dimensione</span><span>Tipo</span></div>${items.map((it,i)=>`<div class="lr ${sel===i?"sel":""}" onclick="pick(${i})" ondblclick="openIt(${i})" oncontextmenu="ctx(event,${i})"><span class="n"><span class="ic">${icon(it,0)}</span><span>${it.n}</span></span><span class="m">${it.d||"—"}</span><span class="m">${it.s||"—"}</span><span class="m">${TYPES[it.t][0]}</span></div>`).join("")}</div>`;
+ $("view").innerHTML=h+"</div>";drawSide();drawInfo();
+ $("status").innerHTML=`<span>${sel!==null&&d.items[sel]?`«${d.items[sel].n}» selezionato`:`${d.items.length} elementi`}</span><span class="sp"></span><span>38 GB liberi</span>`;}
+function go(id,back,fromSide){if(id===cur&&!back)return;closeMenu();sel=null;q="";$("q").value="";if(!back){hist=hist.slice(0,hi+1);hist.push(id);hi++}cur=id;draw(back);}
+function pick(i){sel=i;closeMenu();draw2()}
+function draw2(){document.querySelectorAll(".tile,.lr").forEach((e,i)=>e.classList.toggle("sel",i===sel));drawInfo();const d=fs[cur];$("status").firstChild.textContent=sel!==null?`«${d.items.filter(i=>!q||i.n.toLowerCase().includes(q))[sel].n}» selezionato`:`${d.items.length} elementi`}
+function openIt(i){const it=fs[cur].items.filter(x=>!q||x.n.toLowerCase().includes(q))[i];if(it.t==="dir"){go(it.id)}else toast(`Apertura di «${it.n}»…`,0)}
+$("bk").onclick=()=>{if(hi>0){hi--;cur=hist[hi];sel=null;draw(true)}};
+$("fw").onclick=()=>{if(hi<hist.length-1){hi++;cur=hist[hi];sel=null;draw(false)}};
+$("q").oninput=e=>{q=e.target.value.toLowerCase();sel=null;draw()};
+seg("vw",v=>{view=v;draw()});
+$("inf").onclick=()=>{infoOpen=!infoOpen;$("info").classList.toggle("open",infoOpen);$("inf").classList.toggle("on",infoOpen)};
+$("nf").onclick=()=>{const d=fs[cur];if(d.trash||cur==="recenti")return;let n="Nuova cartella",k=2;while(d.items.some(i=>i.n===n))n="Nuova cartella "+k++;d.items.unshift(D(n,"vuota"));sel=0;draw()};
+function drawInfo(){const d=fs[cur],items=d.items.filter(i=>!q||i.n.toLowerCase().includes(q)),it=sel!==null?items[sel]:null;
+ $("infoin").innerHTML=it?`<div class="pv">${it.t==="img"?`<span style="display:block;width:100%;height:100%;background:${it.g}"></span>`:`<span style="transform:scale(1.5)">${icon(it,1)}</span>`}</div><h4>${it.n}</h4><div style="font-size:12.5px;color:var(--ink2);margin-bottom:12px">${TYPES[it.t][0]}</div>
+ <div class="k"><span>Dimensione</span><span>${it.s||"—"}</span></div><div class="k"><span>Modificato</span><span>${it.d||"—"}</span></div><div class="k"><span>Posizione</span><span>${d.title}</span></div>
+ <div style="display:flex;gap:8px;margin-top:14px"><button class="btn p" style="flex:1" onclick="openIt(${sel})">Apri</button><button class="btn" onclick="toast('Condividi con KDE Connect…',0)">Condividi</button></div>`
+ :`<div class="pv">${icon({t:"dir"},1)}</div><h4>${d.title}</h4><div style="font-size:12.5px;color:var(--ink2);margin-bottom:12px">${d.items.length} elementi</div><div class="k"><span>Spazio libero</span><span>38 GB</span></div><div style="font-size:12.5px;color:var(--ink2);margin-top:10px">Seleziona un file per vederne i dettagli.</div>`;}
+// menu del tasto destro
+let menuEl=null;
+function closeMenu(){if(menuEl){menuEl.remove();menuEl=null}}
+function ctx(e,i){e.preventDefault();sel=i;draw2();closeMenu();const it=fs[cur].items.filter(x=>!q||x.n.toLowerCase().includes(q))[i];const fm=$("fm").getBoundingClientRect();
+ const trash=fs[cur].trash;
+ menuEl=document.createElement("div");menuEl.className="menu";
+ menuEl.innerHTML=trash?`<div onclick="restore(${i})">Ripristina</div><hr><div class="red" onclick="delForever(${i})">Elimina per sempre</div>`:
+ `<div onclick="openIt(${i})">Apri<kbd>Invio</kbd></div><div>Apri con<kbd>›</kbd></div><hr><div onclick="copyToast('${it.n}','Copia')">Copia<kbd>Ctrl+C</kbd></div><div onclick="copyToast('${it.n}','Spostamento')">Taglia<kbd>Ctrl+X</kbd></div><div onclick="closeMenu()">Rinomina<kbd>F2</kbd></div><div onclick="copyToast('${it.n}','Compressione')">Comprimi</div><div onclick="toast('Condividi con KDE Connect…',0)">Condividi…</div><hr><div class="red" onclick="toTrash(${i})">Sposta nel cestino<kbd>Canc</kbd></div><hr><div onclick="closeMenu();infoOpen=true;$('info').classList.add('open');$('inf').classList.add('on')">Informazioni</div><div onclick="toast('Si apre Dolphin in questa cartella',0)">Apri in Dolphin</div>`;
+ menuEl.style.left=Math.min(e.clientX-fm.left,fm.width-235)+"px";menuEl.style.top=Math.min(e.clientY-fm.top,fm.height-(trash?100:360))+"px";
+ menuEl.onclick=ev=>ev.stopPropagation();$("fm").appendChild(menuEl);}
+document.addEventListener("click",closeMenu);
+function toTrash(i){closeMenu();const it=fs[cur].items.splice(i,1)[0];fs.cestino.items.unshift(F(it.n,it.t,it.s,"Eliminato ora",it.g));sel=null;draw();toast(`«${it.n}» spostato nel cestino`,0)}
+function restore(i){closeMenu();const it=fs.cestino.items.splice(i,1)[0];fs.documenti.items.push(it);sel=null;draw();toast(`«${it.n}» ripristinato in Documenti`,0)}
+function delForever(i){closeMenu();fs.cestino.items.splice(i,1);sel=null;draw();toast("Eliminato per sempre",0)}
+function emptyTrash(){fs.cestino.items=[];sel=null;draw();toast("Cestino svuotato",0)}
+let tt=null,ti=null;
+function toast(t,prog){clearTimeout(tt);clearInterval(ti);$("tt").textContent=t;$("tp").parentNode.style.display=prog?"block":"none";$("toast").classList.add("show");tt=setTimeout(()=>$("toast").classList.remove("show"),2400)}
+function copyToast(n,what){closeMenu();toast(`${what} di «${n}»…`,1);let p=0;$("tp").style.width="0";clearTimeout(tt);ti=setInterval(()=>{p+=7+Math.random()*12;$("tp").style.width=Math.min(p,100)+"%";if(p>=100){clearInterval(ti);$("tt").textContent=`${what} completata`;tt=setTimeout(()=>$("toast").classList.remove("show"),1600)}},160)}
+// opzioni
+const accents=["#2563EB","#7C3AED","#DB2777","#DC2626","#EA580C","#CA8A04","#16A34A","#0891B2","#475569"];
+accents.forEach((c,i)=>{const b=document.createElement("button");b.className="sw"+(i?"":" on");b.style.background=c;b.onclick=()=>{document.querySelectorAll(".sw").forEach(x=>x.classList.remove("on"));b.classList.add("on");document.documentElement.style.setProperty("--acc",c)};$("sws").appendChild(b)});
+function seg(id,f){const s=$(id);s.querySelectorAll("button").forEach(b=>b.onclick=()=>{s.querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.classList.add("on");f(b.dataset.v)})}
+seg("theme",v=>document.body.classList.toggle("dark",v==="dark"));
+seg("rad",v=>document.documentElement.style.setProperty("--r",v+"px"));
+draw();
+</script>
+</body>
+</html>

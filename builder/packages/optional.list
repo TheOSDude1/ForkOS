@@ -5,3 +5,6 @@ qt6-style-kvantum
 # la schermata di accesso usa KWin come il desktop
 kwin-wayland
 layer-shell-qt
+# anteprime in Dolphin di video (ffmpegthumbs) e PDF (kdegraphics-thumbnailers)
+ffmpegthumbs
+kdegraphics-thumbnailers

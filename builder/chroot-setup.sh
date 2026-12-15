@@ -215,6 +215,12 @@ command -v kscreen-doctor >/dev/null || echo "::warning::kscreen-doctor mancante
 command -v notify-send >/dev/null || echo "::warning::notify-send mancante: i Promemoria non avviseranno"
 test -f /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/logout/Logout.qml
 echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/libexec/forkos/forkos-apps | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+# Dolphin ForkOS: barra in alto, tasto destro, barra a sinistra
+test -f /usr/share/forkos/data/kxmlgui5/dolphin/dolphinui.rc && test -f /usr/share/forkos/xdg/dolphinrc
+test -f /etc/skel/.local/share/user-places.xbel
+grep -q 'version="148"' /usr/share/forkos/data/kxmlgui5/dolphin/dolphinui.rc
+dpkg-query -W -f='Dolphin ${Version}\n' dolphin || true
+
 # Impostazioni ForkOS
 test -x /usr/bin/forkos-impostazioni && test -f /usr/share/forkos/impostazioni/Main.qml
 
