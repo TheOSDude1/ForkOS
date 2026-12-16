@@ -38,7 +38,7 @@ jobs:
     steps:
       - id: set
         env:
-          ARCH_INPUT: ${{ github.event.inputs.arch || 'amd64' }}
+          ARCH_INPUT: ${{ github.event.inputs.arch || 'arm64' }}  # TEMPORANEO: ISO per VMware Fusion su Mac Apple Silicon
         run: |
           amd='{"arch":"amd64","runner":"ubuntu-24.04"}'
           arm='{"arch":"arm64","runner":"ubuntu-24.04-arm"}'
