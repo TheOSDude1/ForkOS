@@ -6,6 +6,7 @@
  *   - a riposo: un puntino con l'anello del colore d'accento
  *   - musica:   copertina, titolo, artista e barre animate
  *   - timer:    icona, "Timer" e conto alla rovescia arancione
+ *   - Claude:   cronometro mentre Claude Code risponde (hook in ~/.claude/settings.json)
  * Cliccando si apre l'isola grande, sotto la barra (o sopra la taskbar):
  *   - Sistema (temperature, CPU, RAM) + avvio rapido del timer
  *   - Musica (comandi e barra di avanzamento ondulata)
@@ -27,6 +28,7 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     toolTipMainText: "Fork Island"
     toolTipSubText: root.timerActive ? "Timer: " + root.fmt(root.timerLeft)
+                  : root.hasClaude ? "Claude Code: " + root.fmt(root.claudeSecs)
                   : root.hasMusic ? root.track + " · " + root.artist
                   : "Clic per stato del sistema e timer"
 
@@ -46,6 +48,7 @@ PlasmoidItem {
     readonly property bool showTimer: prefs.Timer !== "false"
     readonly property bool showSystem: prefs.System !== "false"
     readonly property bool showQuick: prefs.QuickTimer !== "false"
+    readonly property bool showClaude: prefs.Claude !== "false"
     readonly property bool bounce: prefs.Bounce !== "false"
     readonly property string borderStyle: prefs.Border || "accent"      // accent | custom | none
     readonly property color borderColor: borderStyle === "none" ? "transparent"
@@ -110,11 +113,37 @@ PlasmoidItem {
     }
 
     Loader { id: alarm; source: "Alarm.qml" }
+
+    // ------------------------------------------------------------------ Claude Code
+    // Mentre Claude risponde: stellina che gira e cronometro; a risposta finita,
+    // "pronta" con il tempo totale per 6 secondi.
+    readonly property color claudeColor: "#e9a07a"
+    Loader { id: claudeSrc; source: "ClaudeSource.qml" }
+    readonly property var claude: claudeSrc.item
+    property double nowMs: Date.now()
+    Timer {
+        interval: 500; repeat: true
+        running: !!root.claude && root.claude.state !== "idle"
+        triggeredOnStart: true
+        onTriggered: root.nowMs = Date.now()
+    }
+    readonly property string claudeState: {
+        if (!claude || !showClaude) return "idle";
+        var st = claude.state;
+        if (st === "done" && nowMs - claude.end > 6000) return "idle";
+        return st;
+    }
+    readonly property bool hasClaude: claudeState !== "idle"
+    readonly property real claudeSecs: !claude ? 0
+        : Math.max(0, ((claudeState === "done" ? claude.end : nowMs) - claude.start) / 1000)
+    readonly property string claudeCwd: claude ? claude.cwd : ""
+    readonly property int claudeRunning: claude ? claude.running : 0
+    function shellQuote(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'"; }
     function runCommand(cmd) { if (alarm.item) alarm.item.run(cmd); }
 
     // ------------------------------------------------------------------ stato
-    // "rest" | "music" | "timer": il timer ha la precedenza sulla musica
-    readonly property string mode: timerActive && showTimer ? "timer" : (hasMusic ? "music" : "rest")
+    // "rest" | "music" | "timer" | "claude": timer, poi Claude, poi musica
+    readonly property string mode: timerActive && showTimer ? "timer" : hasClaude ? "claude" : (hasMusic ? "music" : "rest")
     property bool islandOpen: false
 
     // ------------------------------------------------------------------ pillola nella barra
@@ -122,7 +151,7 @@ PlasmoidItem {
         id: compact
         readonly property real pillH: Math.max(14, Math.min(height - 4, 26))
         readonly property real baseW: root.mode === "rest" ? 12
-                                    : root.mode === "timer" ? 150 : 232
+                                    : root.mode === "timer" ? 150 : root.mode === "claude" ? 172 : 232
         // al passaggio del mouse l'isola si gonfia un po', come la Dynamic Island
         readonly property bool hot: area.containsMouse || root.islandOpen || root.expanded
         readonly property real targetW: baseW + (hot ? (root.mode === "rest" ? 6 : 12) : 0)
@@ -181,6 +210,31 @@ PlasmoidItem {
                 Item { Layout.fillWidth: true }
                 Text { text: root.fmt(root.timerLeft); color: root.timerColor; font.pixelSize: 12; font.weight: Font.DemiBold }
             }
+        }
+        // Claude Code compatto
+        RowLayout {
+            parent: pill
+            anchors.fill: parent
+            anchors.leftMargin: 7; anchors.rightMargin: 10
+            spacing: 6
+            visible: opacity > 0
+            opacity: root.mode === "claude" && pill.width > 140 ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            Item {
+                Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                Sparkle { anchors.fill: parent; visible: root.claudeState !== "done"; color: root.claudeColor; spinning: root.claudeState === "run" }
+                Rectangle {
+                    anchors.fill: parent; radius: 8; color: "#22c55e"; visible: root.claudeState === "done"
+                    Text { anchors.centerIn: parent; text: "✓"; color: "white"; font.pixelSize: 10; font.weight: Font.Bold }
+                }
+            }
+            Text {
+                text: root.claudeState === "done" ? "Claude · pronta" : root.claudeState === "wait" ? "Claude · tocca a te" : "Claude"
+                color: root.claudeState === "run" ? root.textColor : root.subColor
+                font.pixelSize: 12
+            }
+            Item { Layout.fillWidth: true }
+            Text { text: root.fmt(root.claudeSecs); color: root.claudeColor; font.pixelSize: 12; font.weight: Font.DemiBold }
         }
         MouseArea {
             id: area

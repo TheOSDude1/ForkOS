@@ -20,9 +20,16 @@ PlasmoidItem {
         root.menuOpen = false;
         if (runner.item) runner.item.run(cmd);
     }
-    // Riavvia/Spegni/Termina subito, al primo clic: org.kde.Shutdown di Plasma
-    // (la richiesta di conferma org.kde.LogoutPrompt obbligava a un secondo clic)
-    readonly property string shutdown: "dbus-send --session --type=method_call --dest=org.kde.Shutdown /Shutdown org.kde.Shutdown."
+    // Riavvia/Spegni/Termina: schermata di Plasma con le opzioni (org.kde.LogoutPrompt).
+    // Al primo clic il servizio non è ancora avviato e la richiesta andava persa
+    // (serviva un secondo clic): prima lo si avvia e si aspetta la chiusura del menu.
+    function prompt(what) {
+        return "sh -c 'sleep 0.25; "
+             + "dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.StartServiceByName string:org.kde.LogoutPrompt uint32:0 >/dev/null 2>&1; "
+             + "for i in 1 2 3 4 5 6 7 8 9 10; do "
+             + "dbus-send --session --print-reply --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt." + what + " >/dev/null 2>&1 && exit 0; sleep 0.3; done; "
+             + "exit 1' # " + what
+    }
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: height * 1.3

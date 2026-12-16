@@ -8,6 +8,18 @@ var forkosLaunchers = [
     "applications:org.forkos.impostazioni.desktop"
 ];
 
+// Vetro smerigliato sempre (anche con una finestra ingrandita): "Opacità" del pannello
+// = traslucido. Se l'interfaccia di scripting cambiasse, resta il valore di Plasma.
+function forkosGlass(panel) {
+    try {
+        var views = new ConfigFile("plasmashellrc", "PlasmaViews");
+        var cfg = new ConfigFile(views, "Panel " + panel.id);
+        cfg.writeEntry("panelOpacity", 2);
+    } catch (e) {
+        print("ForkOS: opacità del pannello non impostata: " + e);
+    }
+}
+
 function forkosClearPanels() {
     var list = panels();
     for (var i = 0; i < list.length; i++) {
@@ -73,6 +85,8 @@ apps.globalShortcut = "Alt+F1";
 forkosTasks(dock);
 dock.addWidget("org.kde.plasma.marginsseparator");
 dock.addWidget("org.kde.plasma.trash");
+forkosGlass(bar);
+forkosGlass(dock);
 // ForkOS: sfondo predefinito "Biforcazione" (versione chiara o scura automatica).
 var forkosDesktops = desktops();
 for (var d = 0; d < forkosDesktops.length; d++) {

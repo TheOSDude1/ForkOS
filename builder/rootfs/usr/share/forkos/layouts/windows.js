@@ -18,3 +18,4 @@ forkosTray(bar);
 forkosClock(bar);
 bar.addWidget("org.forkos.island");
 bar.addWidget("org.kde.plasma.showdesktop");
+forkosGlass(bar);

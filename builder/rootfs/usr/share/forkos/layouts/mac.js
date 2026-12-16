@@ -25,3 +25,5 @@ apps.globalShortcut = "Alt+F1";
 forkosTasks(dock);
 dock.addWidget("org.kde.plasma.marginsseparator");
 dock.addWidget("org.kde.plasma.trash");
+forkosGlass(bar);
+forkosGlass(dock);

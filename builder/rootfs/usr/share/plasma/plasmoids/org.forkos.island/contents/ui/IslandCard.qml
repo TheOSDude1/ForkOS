@@ -10,10 +10,10 @@ Item {
     property var island
     property bool open: false
     property bool fromBottom: false        // isola nella taskbar in basso
-    readonly property string view: !island ? "info" : island.mode === "timer" ? "timer" : (island.mode === "music" ? "music" : "info")
-    readonly property real fullW: view === "music" ? 390 : view === "timer" ? 340 : 380
-    readonly property real fullH: view === "music" ? 190 : view === "timer" ? 176 : 232
-    readonly property real pillW: view === "music" ? 232 : view === "timer" ? 150 : 40
+    readonly property string view: !island ? "info" : island.mode === "timer" ? "timer" : island.mode === "claude" ? "claude" : (island.mode === "music" ? "music" : "info")
+    readonly property real fullW: view === "music" ? 390 : view === "timer" || view === "claude" ? 340 : 380
+    readonly property real fullH: view === "music" ? 190 : view === "timer" ? 176 : view === "claude" ? 150 : 232
+    readonly property real pillW: view === "music" ? 232 : view === "timer" ? 150 : view === "claude" ? 172 : 40
     width: fullW
     height: fullH
     // finestra nascosta di colpo (clic fuori): la prossima apertura riparte piccola
@@ -72,7 +72,7 @@ Item {
                     id: viewLoader
                     anchors.fill: parent; anchors.margins: 18
                     active: !!card.island
-                    source: card.view === "music" ? "MusicView.qml" : card.view === "timer" ? "TimerView.qml" : "InfoView.qml"
+                    source: card.view === "music" ? "MusicView.qml" : card.view === "timer" ? "TimerView.qml" : card.view === "claude" ? "ClaudeView.qml" : "InfoView.qml"
                     onLoaded: item.island = card.island
                 }
                 Text {

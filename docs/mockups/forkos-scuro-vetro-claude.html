@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS – tema scuro, vetro smerigliato, Claude sulla Fork Island, Centro software offline</title>
+<style>
+:root{
+  --acc:#3b82f6;--ink:#eceef3;--ink2:#9aa1ad;--line:rgba(255,255,255,.09);
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#0e1014;color:var(--ink);padding:28px 32px 60px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:19px;margin:40px 0 6px}
+p.mut{color:var(--ink2);margin:0 0 14px;font-size:14px;max-width:920px;line-height:1.5}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px;align-items:center}
+.seg{display:inline-flex;background:#1d2027;border-radius:14px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:7px 14px;border-radius:11px;cursor:pointer}
+.seg button.on{background:#323743}
+.btn{border:0;border-radius:17px;padding:8px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#2a2e37;color:var(--ink)}
+.btn.pri{background:var(--acc);color:#fff}
+.lbl{font-size:12px;color:var(--ink2)}
+
+/* ---------- desktop ---------- */
+.fk{position:relative;width:100%;max-width:1100px;height:600px;border-radius:18px;overflow:hidden;
+  background:
+   radial-gradient(60% 70% at 18% 25%,#3b1d6e 0,transparent 60%),
+   radial-gradient(50% 60% at 85% 20%,#0f4c81 0,transparent 60%),
+   radial-gradient(70% 60% at 60% 95%,#7c2d55 0,transparent 60%),
+   #0b0d12;}
+.blob{position:absolute;border-radius:50%;filter:blur(2px)}
+.win{position:absolute;left:120px;top:70px;width:560px;height:330px;border-radius:14px;background:#1d2027;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden;border:1px solid var(--line)}
+.win .tb{height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#23262e}
+.win .tb i{width:12px;height:12px;border-radius:50%;display:block}
+.win .body{padding:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.win .body div{height:70px;border-radius:12px;background:linear-gradient(135deg,#f97316,#db2777)}
+.win .body div:nth-child(2){background:linear-gradient(135deg,#22c55e,#0ea5e9)}
+.win .body div:nth-child(3){background:linear-gradient(135deg,#eab308,#ef4444)}
+.win .body div:nth-child(4){background:linear-gradient(135deg,#8b5cf6,#3b82f6)}
+.win .body div:nth-child(5){background:linear-gradient(135deg,#14b8a6,#84cc16)}
+.win .body div:nth-child(6){background:linear-gradient(135deg,#f43f5e,#a855f7)}
+/* vetro */
+.glass{transition:background .4s,backdrop-filter .4s,border-color .4s}
+.fk[data-g=old] .glass{background:rgba(30,33,40,.94);backdrop-filter:none;-webkit-backdrop-filter:none}
+.fk[data-g=new] .glass{background:rgba(22,24,30,.42);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);border-color:rgba(255,255,255,.12)}
+.bar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:16px;padding:0 12px;font-size:13px;z-index:30;border-bottom:1px solid var(--line)}
+.bar .logo{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#60a5fa,#a78bfa)}
+.bar b{font-weight:600}
+.bar .rt{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--ink)}
+.dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px;padding:8px;border-radius:22px;border:1px solid var(--line);z-index:30;transition:opacity .4s}
+.ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-weight:700;color:#fff;font-size:16px}
+.task{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;padding:0 10px;border-top:1px solid var(--line);z-index:30}
+.task .mid{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.task .ic{width:36px;height:36px;border-radius:10px;font-size:14px}
+.task .rt{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:12px}
+.fk[data-l=mac] .task,.fk[data-l=win] .dock,.fk[data-l=win] .bar{display:none}
+
+/* ---------- Fork Island ---------- */
+.isw{position:relative;width:12px;height:30px;transition:width .55s var(--spring)}
+.isl{position:absolute;right:0;top:4px;background:#050608;color:#f3f4f7;overflow:hidden;cursor:pointer;z-index:40;
+  transition:width .6s var(--spring),height .6s var(--spring),border-radius .6s var(--spring),top .6s var(--spring),box-shadow .4s;box-shadow:0 0 0 1px rgba(255,255,255,.07)}
+.task .isw{height:46px}.task .isl{top:auto;bottom:9px}
+.isl[data-s=rest]{width:12px;height:12px;border-radius:6px;top:9px;box-shadow:0 0 0 2px rgba(59,130,246,.7)}
+.task .isl[data-s=rest]{bottom:17px}
+.isl[data-s=run],.isl[data-s=done]{width:170px;height:24px;border-radius:12px}
+.isl[data-s=full]{width:340px;height:150px;border-radius:30px;box-shadow:0 20px 50px rgba(0,0,0,.55)}
+.pn{position:absolute;inset:0;opacity:0;transition:opacity .25s;pointer-events:none}
+.isl[data-s=run] .p-run,.isl[data-s=done] .p-done,.isl[data-s=full] .p-full{opacity:1;pointer-events:auto;transition-delay:.18s}
+.p-run,.p-done{display:flex;align-items:center;gap:7px;padding:0 10px 0 6px;font-size:12px;white-space:nowrap}
+.spark{width:16px;height:16px;flex:none;color:#e9a07a}
+.isl[data-s=run] .spark{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tm{margin-left:auto;font-variant-numeric:tabular-nums;color:#e9a07a;font-weight:600}
+.dots i{display:inline-block;width:4px;height:4px;border-radius:2px;background:#9aa1ad;margin-left:2px;animation:dot 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,100%{opacity:.25}50%{opacity:1}}
+.ok{width:16px;height:16px;border-radius:8px;background:#22c55e;display:grid;place-items:center;flex:none}
+.p-full{padding:18px 22px}
+.p-full .row{display:flex;align-items:center;gap:10px}
+.p-full .big{font-size:42px;font-weight:300;letter-spacing:-.02em;color:#e9a07a;font-variant-numeric:tabular-nums;line-height:1;margin:12px 0 6px}
+.p-full .sub{font-size:12px;color:#9aa1ad}
+.p-full .stop{margin-left:auto;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px;padding:6px 12px;cursor:pointer}
+
+/* ---------- Centro software ---------- */
+.sw{width:100%;max-width:1100px;height:560px;border-radius:16px;overflow:hidden;display:flex;background:#16181e;border:1px solid var(--line)}
+.side{width:230px;background:#1d2027;padding:14px 12px;display:flex;flex-direction:column;gap:3px;flex:none}
+.srch{height:36px;border-radius:12px;background:#2a2e37;color:var(--ink2);font-size:13px;display:flex;align-items:center;padding:0 12px;margin-bottom:10px}
+.si{height:34px;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 8px;font-size:14px}
+.si.on{background:rgba(59,130,246,.26)}
+.si i{width:24px;height:24px;border-radius:7px;display:block;flex:none}
+.sh{font-size:12px;color:var(--ink2);font-weight:600;margin:8px 8px 4px}
+.main{flex:1;padding:26px 30px;overflow:hidden;position:relative}
+.main h3{font-size:26px;margin:0 0 6px}
+.off{display:none}
+.sw[data-n=off] .off{display:flex}
+.sw[data-n=off] .onl{display:none}
+.offbox{align-items:center;gap:16px;background:#1f2229;border-radius:16px;padding:16px 18px;margin:8px 0 22px}
+.offbox .wi{width:46px;height:46px;border-radius:23px;background:#2a2e37;display:grid;place-items:center;flex:none}
+.offbox b{display:block;font-size:16px;margin-bottom:3px}
+.offbox span{font-size:13px;color:var(--ink2)}
+.offbox .btn{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{height:72px;border-radius:16px;background:#1f2229;display:flex;align-items:center;gap:12px;padding:12px}
+.card .ai{width:48px;height:48px;border-radius:12px;flex:none}
+.card .tx{flex:1;min-width:0}
+.card .tx b{display:block;font-size:14px}.card .tx span{font-size:12px;color:var(--ink2)}
+.card .get{border-radius:14px;background:#2a2e37;color:#60a5fa;font-size:13px;font-weight:700;padding:6px 13px}
+.sk{position:relative;overflow:hidden;background:#262a33}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);animation:sh 1.4s infinite}
+@keyframes sh{to{transform:translateX(100%)}}
+.line{height:10px;border-radius:5px;margin:5px 0}
+.hero{height:150px;border-radius:18px;margin-bottom:22px}
+.hero.real{background:linear-gradient(90deg,#1d3c8f,#5b2c83 60%,#c0506e);display:flex;align-items:flex-end;padding:22px;font-size:22px;font-weight:700}
+.secT{font-size:16px;font-weight:600;margin:4px 0 10px}
+.note{font-size:13px;color:var(--ink2);margin-top:8px}
+</style>
+</head>
+<body>
+<h1>ForkOS – tema scuro, vetro smerigliato, Claude e Centro software senza rete</h1>
+<p class="mut">Anteprima da approvare prima di applicare le modifiche. Tutto è già nel nuovo <b>tema scuro predefinito</b>; il tema chiaro si può ancora scegliere nelle Impostazioni.</p>
+
+<h2>1 · Barra dei menu, dock e barra «Windows» in vetro smerigliato</h2>
+<p class="mut">La barra e la dock diventano semitrasparenti con sfocatura di quello che c'è dietro (effetto «Sfocatura» di KWin, già incluso in Plasma). Confronta con <b>Prima</b> e prova anche la barra in modalità Windows.</p>
+<div class="ctl">
+  <span class="lbl">Layout</span>
+  <div class="seg" id="lay"><button class="on" data-v="mac">Barra e dock</button><button data-v="win">Windows</button></div>
+  <span class="lbl" style="margin-left:12px">Barre</span>
+  <div class="seg" id="gl"><button data-v="old">Prima (piene)</button><button class="on" data-v="new">Dopo (vetro)</button></div>
+</div>
+<div class="fk" id="fk" data-l="mac" data-g="new">
+  <div class="blob" style="left:620px;top:20px;width:260px;height:260px;background:#f59e0b;opacity:.55"></div>
+  <div class="blob" style="left:300px;top:430px;width:380px;height:220px;background:#22c55e;opacity:.45"></div>
+  <div class="win"><div class="tb"><i style="background:#ef4444"></i><i style="background:#eab308"></i><i style="background:#22c55e"></i><span style="margin-left:8px;font-size:13px;color:#9aa1ad">Foto</span></div>
+    <div class="body"><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+
+  <div class="bar glass">
+    <div class="logo"></div><b>Foto</b><span>File</span><span>Modifica</span><span>Vista</span>
+    <div class="rt"><span>⌃</span><span>🔔</span><span>◐</span><span>mer 16 dic&nbsp; 11:42</span>
+      <div class="isw" id="isw1"></div></div>
+  </div>
+  <div class="dock glass">
+    <div class="ic" style="background:#3b82f6">F</div><div class="ic" style="background:#f97316">🦊</div>
+    <div class="ic" style="background:#334155">&gt;_</div><div class="ic" style="background:#ea580c">▶</div>
+    <div class="ic" style="background:#2563eb">⬇</div><div class="ic" style="background:#475569">⚙</div>
+  </div>
+  <div class="task glass">
+    <div class="mid"><div class="ic" style="background:transparent;font-size:18px">◆</div>
+      <div class="ic" style="background:#3b82f6">F</div><div class="ic" style="background:#f97316">🦊</div>
+      <div class="ic" style="background:#334155">&gt;_</div><div class="ic" style="background:#2563eb">⬇</div></div>
+    <div class="rt"><span>⌃</span><span>🔔</span><span>◐</span><span style="text-align:right;line-height:1.25">11:42<br>16/12/2026</span>
+      <div class="isw" id="isw2"></div></div>
+  </div>
+</div>
+
+<h2>2 · Claude sulla Fork Island</h2>
+<p class="mut">Mentre Claude scrive una risposta, la Fork Island mostra un cronometro che conta i secondi; quando finisce mostra «Pronta» con il tempo totale per qualche secondo. Cliccandola si apre la vista grande. Prova la simulazione (la Fork Island è nel desktop qui sopra).</p>
+<div class="ctl">
+  <button class="btn pri" id="ask">Simula: invio un messaggio a Claude</button>
+  <span class="lbl">poi clicca la Fork Island per la vista grande</span>
+</div>
+
+<h2>3 · Centro software senza connessione</h2>
+<p class="mut">Le app si vedevano anche offline perché il catalogo è salvato sul computer (quello di Flathub è già nella ISO). Senza rete il Centro software lo dice chiaramente e al posto delle app mostra riquadri «segnaposto» che scorrono, come YouTube quando non carica. «Installate» resta utilizzabile (aprire e togliere app funziona anche senza rete). Quando la rete torna, la pagina si ricarica da sola.</p>
+<div class="ctl">
+  <span class="lbl">Rete</span>
+  <div class="seg" id="net"><button data-v="on">Connesso</button><button class="on" data-v="off">Connessione assente</button></div>
+</div>
+<div class="sw" id="sw" data-n="off">
+  <div class="side">
+    <div class="srch">⌕&nbsp; Cerca app</div>
+    <div class="si on"><i style="background:#2563eb"></i>Scopri</div>
+    <div class="sh">Categorie</div>
+    <div class="si"><i style="background:#2563eb"></i>Internet</div>
+    <div class="si"><i style="background:#16a34a"></i>Ufficio</div>
+    <div class="si"><i style="background:#db2777"></i>Grafica</div>
+    <div class="si"><i style="background:#ea580c"></i>Multimedia</div>
+    <div class="si"><i style="background:#7c3aed"></i>Giochi</div>
+    <div class="si"><i style="background:#0891b2"></i>Sviluppo</div>
+    <div class="si"><i style="background:#475569"></i>Sistema</div>
+    <div style="height:1px;background:var(--line);margin:6px"></div>
+    <div class="si"><i style="background:#16a34a"></i>Installate</div>
+    <div class="si"><i style="background:#ea580c"></i>Aggiornamenti</div>
+  </div>
+  <div class="main">
+    <h3>Scopri</h3>
+    <div class="off offbox">
+      <div class="wi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#eceef3" stroke-width="2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="#eceef3"/><path d="M3 3l18 18" stroke="#ef4444"/></svg></div>
+      <div><b>Connessione assente</b><span>Controlla il Wi‑Fi o il cavo di rete. Le app installate restano disponibili in «Installate».</span></div>
+      <button class="btn">Riprova</button>
+    </div>
+    <div class="off" style="display:none" id="offsk"></div>
+    <div id="content"></div>
+  </div>
+</div>
+
+<script>
+function seg(id,fn){const s=document.getElementById(id);s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...s.children].forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v)})}
+const fk=document.getElementById('fk');
+seg('lay',v=>{fk.dataset.l=v;placeIsland()});
+seg('gl',v=>fk.dataset.g=v);
+
+// Fork Island
+const isl=document.createElement('div');isl.className='isl';isl.dataset.s='rest';
+isl.innerHTML=`<div class="pn p-run"><svg class="spark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg><span>Claude</span><span class="dots"><i></i><i></i><i></i></span><span class="tm" id="t1">0:00</span></div>
+<div class="pn p-done"><span class="ok"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4"><path d="M4 12l5 5L20 6"/></svg></span><span>Claude · pronta</span><span class="tm" id="t2">0:00</span></div>
+<div class="pn p-full"><div class="row"><svg class="spark" style="width:20px;height:20px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg><b>Claude</b><span class="sub" id="fst">sta scrivendo…</span><button class="stop" id="openb">Apri</button></div>
+<div class="big" id="t3">0:00</div><div class="sub" id="fsub">Terminale · cartella ForkOS</div></div>`;
+function placeIsland(){(fk.dataset.l==='mac'?document.getElementById('isw1'):document.getElementById('isw2')).appendChild(isl)}
+placeIsland();
+let t0=0,timer=null,state='rest',last=0,doneT=null;
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function setW(){const w={rest:12,run:170,done:170,full:340}[isl.dataset.s];isl.parentNode.style.width=(isl.dataset.s==='full'?170:w)+'px'}
+function show(s){isl.dataset.s=s;setW()}
+document.getElementById('ask').onclick=()=>{
+  clearInterval(timer);clearTimeout(doneT);t0=Date.now();state='run';show('run');
+  document.getElementById('fst').textContent='sta scrivendo…';
+  const dur=6000+Math.random()*6000;
+  timer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);['t1','t3'].forEach(i=>document.getElementById(i).textContent=fmt(s));
+    if(Date.now()-t0>dur){clearInterval(timer);state='done';last=s;document.getElementById('t2').textContent=fmt(s);
+      document.getElementById('fst').textContent='risposta pronta in '+s+' s';document.getElementById('t3').textContent=fmt(s);
+      if(isl.dataset.s!=='full')show('done');doneT=setTimeout(()=>{state='rest';if(isl.dataset.s!=='full')show('rest')},5000)}},250);
+};
+isl.addEventListener('click',e=>{if(e.target.id==='openb')return;
+  if(isl.dataset.s==='full')show(state==='run'?'run':state==='done'?'done':'rest');
+  else if(state!=='rest')show('full')});
+
+// Centro software
+const sw=document.getElementById('sw'),content=document.getElementById('content');
+const apps=[['GIMP','Crea immagini e modifica foto','#16a34a'],['VLC','Riproduce video e musica','#ea580c'],['OBS Studio','Registra e trasmetti in diretta','#7c3aed'],
+  ['Krita','Pittura digitale','#db2777'],['LibreOffice','Documenti, fogli e presentazioni','#2563eb'],['Blender','Grafica 3D e animazione','#f97316']];
+function render(){
+  if(sw.dataset.n==='off'){
+    let h='<div class="hero sk"></div><div class="secT" style="width:140px"><div class="line sk" style="width:120px;height:14px"></div></div><div class="grid">';
+    for(let i=0;i<6;i++)h+='<div class="card"><div class="ai sk"></div><div class="tx"><div class="line sk" style="width:70%"></div><div class="line sk" style="width:45%"></div></div><div class="sk" style="width:70px;height:28px;border-radius:14px"></div></div>';
+    content.innerHTML=h+'</div>';
+  }else{
+    let h='<div class="hero real">GIMP</div><div class="secT">Le più usate</div><div class="grid">';
+    apps.forEach(a=>h+=`<div class="card"><div class="ai" style="background:${a[2]}"></div><div class="tx"><b>${a[0]}</b><span>${a[1]}</span></div><span class="get">Installa</span></div>`);
+    content.innerHTML=h+'</div>';
+  }
+}
+seg('net',v=>{sw.dataset.n=v;render()});render();
+</script>
+</body>
+</html>

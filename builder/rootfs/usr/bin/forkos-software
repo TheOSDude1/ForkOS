@@ -447,7 +447,8 @@ def pk(a):
 
 # ------------------------------------------------------------------ app
 def main(hook=None):
-    from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QSize, Qt, QUrl, Signal, Slot
+    from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QSize, Qt, QTimer, QUrl, Signal, Slot, Property
+    from PySide6.QtNetwork import QNetworkInformation
     from PySide6.QtGui import QGuiApplication, QIcon, QPixmap
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickImageProvider
@@ -471,10 +472,57 @@ def main(hook=None):
         result = Signal(str, str)               # etichetta, JSON
         progress = Signal(str, int, str)        # etichetta, percentuale (-1 = non si sa), testo
         finished = Signal(str, bool, str)       # etichetta, riuscito, messaggio
+        onlineChanged = Signal()
 
         def __init__(self):
             super().__init__()
             self.procs = []
+            # Connessione: la segnala NetworkManager tramite Qt (subito, senza attese);
+            # se quel modulo manca si chiede a nmcli ogni 10 secondi.
+            self._online = os.environ.get("FORKOS_SW_OFFLINE") != "1"     # "1": prove senza rete
+            self.netinfo = None
+            if os.environ.get("FORKOS_SW_OFFLINE"):
+                return
+            try:
+                if QNetworkInformation.loadBackendByFeatures(QNetworkInformation.Feature.Reachability):
+                    self.netinfo = QNetworkInformation.instance()
+                    self.netinfo.reachabilityChanged.connect(self._from_qt)
+                    self._from_qt(self.netinfo.reachability())
+            except Exception as e:
+                print("forkos-software: QNetworkInformation:", e, file=sys.stderr)
+            if self.netinfo is None:
+                self.poll = QTimer(self)
+                self.poll.setInterval(10000)
+                self.poll.timeout.connect(self.checkOnline)
+                self.poll.start()
+                self.checkOnline()
+
+        def _set_online(self, v):
+            if v != self._online:
+                self._online = v
+                self.onlineChanged.emit()
+
+        def _from_qt(self, r):
+            R = QNetworkInformation.Reachability
+            # Unknown: non si sa, meglio non bloccare niente
+            self._set_online(r not in (R.Disconnected, R.Local))
+
+        @Slot()
+        def checkOnline(self):
+            if os.environ.get("FORKOS_SW_OFFLINE"):          # solo per le prove
+                self._set_online(os.environ["FORKOS_SW_OFFLINE"] != "1")
+                return
+            if self.netinfo is not None:
+                self._from_qt(self.netinfo.reachability())
+                return
+            rc, out, _ = run("nmcli", "-t", "-f", "CONNECTIVITY", "general", timeout=5)
+            state = out.strip().lower()
+            if rc == 0 and state:
+                self._set_online(state not in ("none", "limited"))
+
+        def _get_online(self):
+            return self._online
+        online = Property(bool, _get_online, notify=onlineChanged)
 
         def _start(self, args, on_out=None, on_done=None, c_locale=False):
             p = QProcess(self)

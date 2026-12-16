@@ -63,7 +63,7 @@ Window {
                 win.hasUbuntu = !!r.ubuntu; win.hasFlathub = !!r.flathub;
                 win.loaded = true;
                 // catalogo mancante (dopo l'installazione gli elenchi di apt sono vuoti): si scarica
-                if ((!r.ubuntu || !r.flathub) && win.refreshing === "" && !win.triedRefresh) { win.triedRefresh = true; win.refreshCatalog(); }
+                if ((!r.ubuntu || !r.flathub) && win.online && win.refreshing === "" && !win.triedRefresh) { win.triedRefresh = true; win.refreshCatalog(); }
                 if (startApp !== "" && win.byId[startApp.toLowerCase()]) win.push("app:" + startApp.toLowerCase());
             } else if (tag === "installed") {
                 var d = {}, f = {};
@@ -106,6 +106,19 @@ Window {
         }
     }
     property bool triedRefresh: false
+    // senza rete: "Connessione assente" con riquadri segnaposto (Installate resta usabile)
+    readonly property bool online: sys ? sys.online : true
+    onOnlineChanged: if (online) {
+        ask("updates", ["updates"]);
+        if ((!hasUbuntu || !hasFlathub) && refreshing === "") refreshCatalog();
+    }
+    function pageTitle() {
+        if (page === "aggiornamenti") return "Aggiornamenti";
+        if (page === "cerca") return "Risultati per «" + query.trim() + "»";
+        if (page.indexOf("cat:") === 0) return page.slice(4);
+        if (page.indexOf("app:") === 0 && byId[page.slice(4)]) return byId[page.slice(4)].name;
+        return "Scopri";
+    }
     property var details: ({})
 
     Component.onCompleted: {
@@ -270,7 +283,8 @@ Window {
                     Loader {
                         id: pageLoader
                         Layout.fillWidth: true
-                        sourceComponent: !win.loaded ? pLoading
+                        sourceComponent: !win.online && win.page !== "installate" ? pOffline
+                                         : !win.loaded ? pLoading
                                          : win.page === "scopri" ? pScopri
                                          : win.page === "cerca" ? pCerca
                                          : win.page === "installate" ? pInstallate
@@ -290,6 +304,73 @@ Window {
     }
 
     // ================================================================ pagine
+    Component {
+        id: pOffline
+        ColumnLayout {
+            spacing: 0
+            Text { text: win.pageTitle(); color: win.ink; font.pixelSize: 26; font.weight: Font.Bold; Layout.bottomMargin: 14; Layout.fillWidth: true; elide: Text.ElideRight }
+            Rectangle {
+                Layout.fillWidth: true; Layout.bottomMargin: 22
+                implicitHeight: offRow.implicitHeight + 32; radius: 16; color: win.group
+                RowLayout {
+                    id: offRow
+                    anchors.fill: parent; anchors.margins: 16; spacing: 16
+                    Rectangle {
+                        Layout.preferredWidth: 46; Layout.preferredHeight: 46; radius: 23; color: win.chip
+                        Glyph { anchors.centerIn: parent; kind: "nowifi"; color: win.ink; size: 24 }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 3
+                        Text { text: "Connessione assente"; color: win.ink; font.pixelSize: 16; font.weight: Font.DemiBold }
+                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: win.ink2; font.pixelSize: 13
+                               text: "Controlla il Wi‑Fi o il cavo di rete. Le app installate restano disponibili in «Installate»." }
+                    }
+                    Button2 { text: "Riprova"; onClicked: sys.checkOnline() }
+                }
+            }
+            Skel { Layout.fillWidth: true; Layout.preferredHeight: 150; radius: 18; Layout.bottomMargin: 22 }
+            Skel { Layout.preferredWidth: 130; Layout.preferredHeight: 14; radius: 7; Layout.bottomMargin: 14 }
+            Flow {
+                id: skGrid
+                Layout.fillWidth: true
+                spacing: 12
+                readonly property int cols: width > 900 ? 4 : width > 560 ? 3 : 2
+                readonly property real cardW: (width - (cols - 1) * spacing) / cols
+                Repeater {
+                    model: 6
+                    Rectangle {
+                        width: skGrid.cardW; height: 72; radius: 16; color: win.group
+                        RowLayout {
+                            anchors.fill: parent; anchors.margins: 12; spacing: 12
+                            Skel { Layout.preferredWidth: 48; Layout.preferredHeight: 48; radius: 12 }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Skel { Layout.fillWidth: true; Layout.rightMargin: 30; Layout.preferredHeight: 10; radius: 5 }
+                                Skel { Layout.preferredWidth: 80; Layout.preferredHeight: 10; radius: 5 }
+                            }
+                            Skel { Layout.preferredWidth: 70; Layout.preferredHeight: 28; radius: 14 }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // riquadro segnaposto con un riflesso che scorre (come YouTube mentre carica)
+    component Skel: Rectangle {
+        id: sk
+        color: win.dark ? "#262a33" : "#e6e9ef"
+        clip: true
+        Rectangle {
+            width: Math.max(60, sk.width * 0.5); height: sk.height
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 0.5; color: win.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.6) }
+                GradientStop { position: 1; color: "transparent" }
+            }
+            NumberAnimation on x { from: -sk.width * 0.5; to: sk.width; duration: 1400; loops: Animation.Infinite }
+        }
+    }
     Component {
         id: pLoading
         ColumnLayout {
@@ -877,6 +958,11 @@ Window {
             case "game": c.beginPath(); c.moveTo(0.5 * s, 0.14 * s); c.lineTo(0.86 * s, 0.5 * s); c.lineTo(0.5 * s, 0.86 * s); c.lineTo(0.14 * s, 0.5 * s); c.closePath(); c.fill(); break;
             case "code": L([0.36, 0.28, 0.14, 0.5, 0.36, 0.72]); L([0.64, 0.28, 0.86, 0.5, 0.64, 0.72]); break;
             case "gear": O(0.5, 0.5, 0.16); for (var k = 0; k < 8; k++) { var a2 = k * Math.PI / 4; L([0.5 + 0.26 * Math.cos(a2), 0.5 + 0.26 * Math.sin(a2), 0.5 + 0.38 * Math.cos(a2), 0.5 + 0.38 * Math.sin(a2)]); } break;
+            case "nowifi":
+                c.beginPath(); c.arc(0.5 * s, 0.86 * s, 0.62 * s, -0.78 * Math.PI, -0.22 * Math.PI); c.stroke();
+                c.beginPath(); c.arc(0.5 * s, 0.86 * s, 0.40 * s, -0.75 * Math.PI, -0.25 * Math.PI); c.stroke();
+                c.beginPath(); c.arc(0.5 * s, 0.86 * s, 0.07 * s, 0, 2 * Math.PI); c.fill();
+                c.strokeStyle = "#ef4444"; L([0.14, 0.12, 0.86, 0.84]); break;
             case "sync": c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.32 * s, -0.2 * Math.PI, 1.1 * Math.PI); c.stroke(); L([0.12, 0.34, 0.2, 0.6, 0.42, 0.5]); break;
             }
         }

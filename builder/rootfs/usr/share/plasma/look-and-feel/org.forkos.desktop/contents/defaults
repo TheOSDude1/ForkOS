@@ -2,10 +2,10 @@
 widgetStyle=kvantum
 
 [kdeglobals][General]
-ColorScheme=ForkOSLight
+ColorScheme=ForkOSDark
 
 [kdeglobals][Icons]
-Theme=WhiteSur
+Theme=WhiteSur-dark
 
 [plasmarc][Theme]
 name=ForkOS
@@ -15,7 +15,7 @@ cursorTheme=WhiteSur-cursors
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__ForkOS
+theme=__aurorae__svg__ForkOS-Dark
 
 [kwinrc][WindowSwitcher]
 LayoutName=org.kde.breeze.desktop

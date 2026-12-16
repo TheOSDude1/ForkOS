@@ -1,0 +1,73 @@
+#!/usr/bin/python3
+# Fork Island + Claude Code (GPL-3.0-or-later).
+# Claude Code chiama questo programma (hook in ~/.claude/settings.json, messi da
+# ForkOS per i nuovi utenti) quando invii un messaggio, quando usa uno strumento,
+# quando aspetta te e quando ha finito. Qui si scrive solo lo stato in
+# $XDG_RUNTIME_DIR/forkos/claude.json; la Fork Island lo legge e mostra il cronometro.
+# Non stampa niente e finisce sempre con successo: non deve mai disturbare Claude.
+import json
+import os
+import sys
+import time
+
+
+def main():
+    try:
+        ev = json.load(sys.stdin)
+    except Exception:
+        return
+    name = ev.get("hook_event_name", "")
+    sid = ev.get("session_id") or "?"
+    run_dir = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp/forkos-%d" % os.getuid(), "forkos")
+    os.makedirs(run_dir, mode=0o700, exist_ok=True)
+    path = os.path.join(run_dir, "claude.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        data = {}
+    sessions = data.get("sessions") or {}
+    now = int(time.time() * 1000)
+    s = sessions.get(sid) or {}
+    if name == "UserPromptSubmit":
+        s = {"state": "run", "start": now, "end": 0}
+    elif name == "PostToolUse":
+        if s.get("state") == "wait":          # permesso dato: Claude riprende
+            s["state"] = "run"
+        elif not s:
+            s = {"state": "run", "start": now, "end": 0}
+    elif name == "Notification":
+        if s.get("state") == "run":           # chiede un permesso o una risposta
+            s["state"] = "wait"
+    elif name == "Stop":
+        if s:
+            s["state"] = "done"
+            s["end"] = now
+    elif name == "SessionEnd":
+        sessions.pop(sid, None)
+        s = None
+    if s is not None:
+        s["cwd"] = ev.get("cwd") or s.get("cwd", "")
+        s["seen"] = now
+        sessions[sid] = s
+    # sessioni dimenticate (es. terminale chiuso a forza): via dopo 6 ore
+    sessions = {k: v for k, v in sessions.items() if now - v.get("seen", now) < 6 * 3600 * 1000}
+    # quella da mostrare: una che lavora (o aspetta te), la più recente; se no l'ultima finita
+    active = [v for v in sessions.values() if v.get("state") in ("run", "wait")]
+    if active:
+        show = max(active, key=lambda v: v.get("start", 0))
+    else:
+        done = [v for v in sessions.values() if v.get("state") == "done"]
+        show = max(done, key=lambda v: v.get("end", 0)) if done else {"state": "idle"}
+    out = {"sessions": sessions, "show": show, "running": len(active)}
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(out, f)
+    os.replace(tmp, path)
+
+
+try:
+    main()
+except Exception:
+    pass
+sys.exit(0)

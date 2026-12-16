@@ -121,7 +121,7 @@ Window {
         { id: "aspetto", name: "Aspetto", color: "#475569", glyph: "look", keys: "tema scuro chiaro colore arrotondamento" },
         { id: "sfondo", name: "Sfondo e stili", color: "#0891B2", glyph: "wall", keys: "immagine desktop blocco lock screen orologio" },
         { id: "barra", name: "Barra e Dock", color: "#475569", glyph: "bar", keys: "dock taskbar stile mac windows" },
-        { id: "island", name: "Fork Island", color: "#111827", glyph: "island", keys: "isola pillola musica timer bordo" },
+        { id: "island", name: "Fork Island", color: "#111827", glyph: "island", keys: "isola pillola musica timer bordo claude" },
         null,
         { id: "utenti", name: "Utenti", color: "#16A34A", glyph: "user", keys: "account password foto" },
         { id: "privacy", name: "Privacy e sicurezza", color: "#475569", glyph: "lock", keys: "blocco schermo password" },
@@ -277,7 +277,7 @@ Window {
     }
     function leadOf(id) {
         return ({ barra: "Scegli tra queste 2 opzioni per avere un look sempre familiare e riconoscibile.",
-                  island: "La pillola nera al centro della barra: musica, timer e stato del sistema.",
+                  island: "La pillola nera al centro della barra: musica, timer, Claude Code e stato del sistema.",
                   sfondo: "Sfondo del desktop e della schermata di blocco, e l'aspetto dell'orologio.",
                   lockscreen: "Come appare lo schermo quando il computer è bloccato o torna dallo standby.",
                   sfondi: "Scegli un'immagine per il desktop e per la schermata di blocco." })[id] || "";
@@ -885,7 +885,8 @@ Window {
                 Label2 { text: "Cosa mostra" }
                 Group {
                     Repeater {
-                        model: [{ k: "Music", t: "Musica in riproduzione", s: "Copertina, titolo e comandi (Spotify, Firefox, VLC…)" },
+                        model: [{ k: "Claude", t: "Claude Code", s: "Cronometro mentre Claude risponde nel Terminale" },
+                                { k: "Music", t: "Musica in riproduzione", s: "Copertina, titolo e comandi (Spotify, Firefox, VLC…)" },
                                 { k: "Timer", t: "Timer", s: "Il conto alla rovescia nella pillola" },
                                 { k: "System", t: "Stato del sistema", s: "Temperatura, processore e memoria nell'isola aperta" },
                                 { k: "QuickTimer", t: "Avvio rapido del timer", s: "1, 5, 10 e 25 minuti nell'isola aperta" }]

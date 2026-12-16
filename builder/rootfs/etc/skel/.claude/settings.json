@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "/usr/libexec/forkos/forkos-claude-hook" }] }],
+    "PostToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/usr/libexec/forkos/forkos-claude-hook" }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "/usr/libexec/forkos/forkos-claude-hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/libexec/forkos/forkos-claude-hook" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "/usr/libexec/forkos/forkos-claude-hook" }] }]
+  }
+}

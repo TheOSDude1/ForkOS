@@ -1,5 +1,5 @@
 [General]
-ColorScheme=ForkOSLight
+ColorScheme=ForkOSDark
 font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
@@ -7,7 +7,7 @@ smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 fixed=Monospace,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [Icons]
-Theme=WhiteSur
+Theme=WhiteSur-dark
 
 [KDE]
 LookAndFeelPackage=org.forkos.desktop

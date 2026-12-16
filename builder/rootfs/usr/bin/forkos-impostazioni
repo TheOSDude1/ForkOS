@@ -414,7 +414,7 @@ def kwrite(file, group, key, value):
 def prefs():
     """valori letti dai file di configurazione per le pagine"""
     return {
-        "appearance": kread("forkosrc", "Style", "Appearance", "light"),
+        "appearance": kread("forkosrc", "Style", "Appearance", "dark"),
         "mode": kread("forkosrc", "Style", "Mode", "mac"),
         "accent": kread("forkosrc", "Style", "Accent", "#2563EB"),
         "radius": kread("forkosrc", "Style", "Radius", "12"),

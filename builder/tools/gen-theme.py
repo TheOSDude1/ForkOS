@@ -446,6 +446,11 @@ write(PT / "dialogs" / "background.svg", menu_frame(20, 12, 0.97, 0.10, 14, 0.16
 write(PT / "translucent" / "dialogs" / "background.svg", menu_frame(20, 12, 0.80, 0.10, 14, 0.16))
 write(PT / "widgets" / "tooltip.svg", menu_frame(10, 6, 0.97, 0.10, 6, 0.10, 5))
 write(PT / "translucent" / "widgets" / "tooltip.svg", menu_frame(10, 6, 0.86, 0.10, 6, 0.10, 5))
+# Barra in alto, dock e barra "Windows" (approvato: docs/mockups/forkos-scuro-vetro-claude.html):
+# vetro smerigliato. La versione "translucent" (con l'effetto Sfocatura di KWin) è molto
+# trasparente; quella piena resta per quando la sfocatura non c'è.
+write(PT / "widgets" / "panel-background.svg", menu_frame(18, 4, 0.96, 0.08, 8, 0.14, 6))
+write(PT / "translucent" / "widgets" / "panel-background.svg", menu_frame(18, 4, 0.50, 0.10, 8, 0.14, 6))
 write(PT / "metadata.json", """{
     "KPlugin": {
         "Authors": [ { "Name": "TheOSDude1" } ],

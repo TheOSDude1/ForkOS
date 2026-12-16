@@ -43,7 +43,11 @@ PlasmoidItem {
     }
     function shutdown() {
         root.expanded = false;
-        if (runner.item) runner.item.run("dbus-send --session --type=method_call --dest=org.kde.Shutdown /Shutdown org.kde.Shutdown.logoutAndShutdown || systemctl poweroff");
+        // schermata di Plasma con le opzioni; il servizio si avvia prima (vedi logomenu)
+        if (runner.item) runner.item.run("sh -c 'sleep 0.25; "
+            + "dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.StartServiceByName string:org.kde.LogoutPrompt uint32:0 >/dev/null 2>&1; "
+            + "for i in 1 2 3 4 5 6 7 8 9 10; do "
+            + "dbus-send --session --print-reply --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptShutDown >/dev/null 2>&1 && exit 0; sleep 0.3; done; exit 1'");
     }
     onExpandedChanged: if (expanded) { query = ""; refresh(); }
     Component.onCompleted: refresh()

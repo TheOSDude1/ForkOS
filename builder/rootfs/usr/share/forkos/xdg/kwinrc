@@ -1,14 +1,20 @@
 [org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__ForkOS
+theme=__aurorae__svg__ForkOS-Dark
 ButtonsOnLeft=
 ButtonsOnRight=IAX
 BorderSize=Normal
 BorderSizeAuto=false
 
 [Plugins]
+# vetro smerigliato di barra, dock e menu
+blurEnabled=true
 magiclampEnabled=true
 squashEnabled=false
 forkos_springEnabled=true
 scaleEnabled=false
 glideEnabled=false
+
+[Effect-blur]
+BlurStrength=12
+NoiseStrength=0

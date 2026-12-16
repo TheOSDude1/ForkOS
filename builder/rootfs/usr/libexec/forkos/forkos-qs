@@ -32,7 +32,7 @@ status() {
         if [ -n "$out" ]; then bt_av=1; printf '%s' "$out" | grep -q 'Powered: yes' && bt_on=1; fi
     fi
     # aspetto e stile
-    dark=0; [ "$(kreadconfig6 --file forkosrc --group Style --key Appearance --default light)" = dark ] && dark=1
+    dark=0; [ "$(kreadconfig6 --file forkosrc --group Style --key Appearance --default dark)" = dark ] && dark=1
     mode="$(kreadconfig6 --file forkosrc --group Style --key Mode --default mac)"
     # risparmio energetico
     saver_av=0; saver=0

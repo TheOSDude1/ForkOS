@@ -67,7 +67,7 @@ kvantum_theme() {
 apply_controls() {
     accent=$(get Accent "#2563EB"); radius=$(get Radius 12)
     /usr/libexec/forkos/forkos-kvantum "$HOME/.config/Kvantum" --accent "$accent" --radius "$radius"
-    kvantum_theme "$(get Appearance light)"
+    kvantum_theme "$(get Appearance dark)"
     plasma-apply-colorscheme --accent-color "$accent" >/dev/null 2>&1 || true
 }
 
@@ -82,6 +82,6 @@ case "${1:-}" in
     radius)
         case "${2:-}" in 8|12|18) ;; *) echo "arrotondamento: 8, 12 o 18" >&2; exit 2 ;; esac
         set_ Radius "$2"; apply_controls ;;
-    status) echo "Stile: $(get Mode mac) · Aspetto: $(get Appearance light) · Colore: $(get Accent "#2563EB") · Arrotondamento: $(get Radius 12)" ;;
+    status) echo "Stile: $(get Mode mac) · Aspetto: $(get Appearance dark) · Colore: $(get Accent "#2563EB") · Arrotondamento: $(get Radius 12)" ;;
     *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
