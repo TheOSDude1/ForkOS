@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS – Fork Island: chiusura col clic sul desktop, notifiche, più attività insieme</title>
+<style>
+:root{--acc:#3b82f6;--ink:#eceef3;--ink2:#9aa1ad;--line:rgba(255,255,255,.09);--spring:cubic-bezier(.34,1.56,.64,1);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#0e1014;color:var(--ink);padding:28px 32px 60px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:18px;margin:26px 0 6px}
+p.mut{color:var(--ink2);margin:0 0 12px;font-size:14px;max-width:940px;line-height:1.5}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 14px}
+.btn{border:0;border-radius:17px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:#2a2e37;color:var(--ink)}
+.btn.on{background:var(--acc);color:#fff}
+.fk{position:relative;max-width:1100px;height:520px;border-radius:18px;overflow:hidden;cursor:default;
+  background:radial-gradient(60% 70% at 18% 25%,#3b1d6e 0,transparent 60%),radial-gradient(50% 60% at 85% 20%,#0f4c81 0,transparent 60%),radial-gradient(70% 60% at 60% 95%,#7c2d55 0,transparent 60%),#0b0d12}
+.bar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:16px;padding:0 12px;font-size:13px;z-index:30;
+  background:rgba(22,24,30,.42);backdrop-filter:blur(26px) saturate(170%);border-bottom:1px solid rgba(255,255,255,.12)}
+.bar .logo{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#60a5fa,#a78bfa)}
+.bar .rt{margin-left:auto;display:flex;align-items:center;gap:14px}
+.hint{position:absolute;left:24px;bottom:20px;color:rgba(255,255,255,.55);font-size:13px}
+/* gruppo di isole */
+.grp{display:flex;align-items:center;gap:6px;height:30px}
+.pill{background:#050608;color:#f3f4f7;height:24px;border-radius:12px;display:flex;align-items:center;gap:7px;padding:0 10px 0 6px;font-size:12px;white-space:nowrap;overflow:hidden;
+  box-shadow:0 0 0 1.5px rgba(59,130,246,.55);transition:width .55s var(--spring),opacity .3s,transform .55s var(--spring);cursor:pointer}
+.pill.rest{width:12px;height:12px;padding:0;box-shadow:0 0 0 2px rgba(59,130,246,.7)}
+.bub{width:24px;height:24px;border-radius:12px;background:#050608;display:grid;place-items:center;box-shadow:0 0 0 1.5px rgba(59,130,246,.55);cursor:pointer;
+  animation:pop .5s var(--spring)}
+@keyframes pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.tm{font-variant-numeric:tabular-nums;font-weight:600;margin-left:auto}
+.cover{width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,#f97316,#db2777 55%,#4f46e5);flex:none}
+.eq{display:flex;gap:2px;align-items:flex-end;height:11px}
+.eq i{width:2.5px;background:var(--acc);border-radius:2px;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.4s}.eq i:nth-child(3){animation-delay:-.7s}
+@keyframes eq{0%,100%{height:3px}50%{height:11px}}
+.spark{width:14px;height:14px;color:#e9a07a;animation:spin 2.4s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* isola grande e notifica */
+.big{position:absolute;top:36px;background:#050608;color:#f3f4f7;border-radius:30px;overflow:hidden;z-index:40;box-shadow:0 20px 50px rgba(0,0,0,.55),0 0 0 1.5px rgba(59,130,246,.55);
+  transform-origin:top right;transition:transform .45s var(--spring),opacity .25s;right:12px}
+.big.hide{transform:scale(.06,.12);opacity:0;pointer-events:none;transition:transform .32s cubic-bezier(.4,0,.6,1),opacity .28s}
+.big .pad{padding:18px 20px}
+.nrow{display:flex;gap:12px;align-items:center}
+.nic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;flex:none}
+.nt{font-size:14px;font-weight:600}.ns{font-size:12px;color:#a3a9b6;margin-top:2px}
+.prog{height:3px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:12px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc);width:100%}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btns span{background:rgba(255,255,255,.12);border-radius:14px;padding:6px 12px;font-size:12px}
+.bigt{font-size:42px;font-weight:300;font-variant-numeric:tabular-nums;line-height:1;margin:10px 0 4px}
+.sub{font-size:12px;color:#a3a9b6}
+.note{font-size:13px;color:var(--ink2);max-width:940px;line-height:1.5}
+.note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<h1>Fork Island – chiusura, notifiche e più attività insieme</h1>
+<p class="mut">Anteprima da approvare. Accendi una o più attività con i pulsanti, fai arrivare una notifica, apri l'isola cliccandola e poi <b>clicca sul desktop</b> (lo sfondo) per vederla rientrare nella pillola.</p>
+<div class="ctl">
+  <button class="btn" data-a="timer">Timer</button>
+  <button class="btn" data-a="music">Musica</button>
+  <button class="btn" data-a="claude">Claude Code</button>
+  <button class="btn" id="notif" style="margin-left:14px">Arriva una notifica</button>
+  <button class="btn" id="notif2">Arriva un messaggio (con risposta)</button>
+</div>
+<div class="fk" id="fk">
+  <div class="bar"><div class="logo"></div><b>Dolphin</b><span>File</span><span>Modifica</span>
+    <div class="rt"><span>⌃</span><span>🔔</span><span>◐</span><span>mer 16 dic&nbsp; 11:42</span><div class="grp" id="grp"></div></div></div>
+  <div class="big hide" id="big"></div>
+  <div class="hint">Clic qui sul desktop: l'isola aperta rientra nella pillola</div>
+</div>
+
+<h2>Come funziona</h2>
+<p class="note"><b>1 · Clic sul desktop.</b> L'isola aperta si richiude rimpicciolendosi dentro la pillola, come fa il Centro di controllo (stesso metodo: la finestra dell'isola prende subito il fuoco, e il clic sul desktop glielo toglie).</p>
+<p class="note"><b>2 · Notifiche nell'isola.</b> Le notifiche non compaiono più come riquadri separati: la pillola si allarga e mostra icona, titolo e testo (con i pulsanti, se la notifica li ha). Dopo 7 secondi rientra da sola nella pillola; se il mouse è sopra resta aperta. Cliccandola si apre l'app che l'ha mandata. Se ne arrivano più insieme, si mostrano una dopo l'altra. Restano tutte nella campanella; con «Non disturbare» l'isola non si allarga.</p>
+<p class="note"><b>3 · Più attività insieme.</b> Come la Dynamic Island: la più importante resta nella pillola grande, le altre diventano palline accanto (fino a 3 in tutto). Ordine: timer, Claude Code, musica. Clic su una pallina: si apre quella.</p>
+
+<script>
+const grp=document.getElementById('grp'),big=document.getElementById('big'),fk=document.getElementById('fk');
+const on={timer:false,music:false,claude:false};let tLeft=299,cSecs=0,openView=null,notifQ=[],notifShow=null,notifTimer=null;
+const order=['timer','claude','music'];
+const spark='<svg class="spark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/></svg>';
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function pillHTML(k){
+  if(k==='timer')return `<span style="color:#fb923c">⏱</span><span style="color:#a3a9b6">Timer</span><span class="tm" style="color:#fb923c">${fmt(tLeft)}</span>`;
+  if(k==='music')return `<span class="cover"></span><b>Canzone preferita</b><span style="color:#a3a9b6">Artista</span><span class="eq" style="margin-left:auto"><i></i><i></i><i></i></span>`;
+  return `${spark}<span>Claude</span><span class="tm" style="color:#e9a07a">${fmt(cSecs)}</span>`;
+}
+function bubHTML(k){
+  if(k==='timer')return `<span style="color:#fb923c;font-size:11px">⏱</span>`;
+  if(k==='music')return `<span class="eq"><i></i><i></i><i></i></span>`;
+  return spark;
+}
+const W={timer:150,music:232,claude:172};
+let last='';
+function render(){
+  const act=order.filter(k=>on[k]);
+  const key=act.join(',')+'|'+(notifShow?1:0);
+  if(key!==last){
+    last=key;grp.innerHTML='';
+    if(!act.length){const p=document.createElement('div');p.className='pill rest';p.onclick=e=>{e.stopPropagation();toggle('info')};grp.appendChild(p)}
+    else{
+      act.slice(1).reverse().forEach(k=>{const b=document.createElement('div');b.className='bub';b.dataset.k=k;b.onclick=e=>{e.stopPropagation();toggle(k)};grp.appendChild(b)});
+      const p=document.createElement('div');p.className='pill';p.id='main';p.style.width=W[act[0]]+'px';p.onclick=e=>{e.stopPropagation();toggle(act[0])};grp.appendChild(p);
+    }
+  }
+  const m=document.getElementById('main');if(m)m.innerHTML=pillHTML(act[0]);
+  grp.querySelectorAll('.bub').forEach(b=>b.innerHTML=bubHTML(b.dataset.k));
+  if(openView&&!notifShow)big.innerHTML=bigHTML(openView);
+}
+function bigHTML(v){
+  if(v==='timer')return `<div class="pad" style="width:320px"><div class="sub">Timer</div><div class="bigt" style="color:#fb923c">${fmt(tLeft)}</div><div class="btns"><span>Pausa</span><span>+1 min</span><span>Annulla</span></div></div>`;
+  if(v==='music')return `<div class="pad" style="width:380px"><div class="nrow"><div class="nic" style="background:linear-gradient(135deg,#f97316,#db2777 55%,#4f46e5);width:56px;height:56px"></div><div><div class="nt">Canzone preferita</div><div class="ns">Artista · Spotify</div></div></div><div class="btns" style="justify-content:center"><span>⏮</span><span>⏸</span><span>⏭</span></div></div>`;
+  if(v==='claude')return `<div class="pad" style="width:320px"><div class="nrow" style="gap:8px">${spark}<b>Claude Code</b><span class="sub">sta scrivendo…</span></div><div class="bigt" style="color:#e9a07a">${fmt(cSecs)}</div><div class="sub">~/Progetti/ForkOS</div></div>`;
+  return `<div class="pad" style="width:340px"><b>Sistema</b><div class="sub" style="margin-top:8px">CPU 12% · RAM 3,1 / 8 GB · 48 °C</div><div class="btns"><span>1 min</span><span>5 min</span><span>10 min</span><span>25 min</span></div></div>`;
+}
+function openBig(html){big.innerHTML=html;big.classList.remove('hide')}
+function closeBig(){big.classList.add('hide');openView=null}
+function toggle(v){if(notifShow)return;if(openView===v){closeBig();return}openView=v;openBig(bigHTML(v))}
+fk.addEventListener('click',e=>{if(e.target.closest('.big')||e.target.closest('.grp'))return;if(notifShow){endNotif();return}closeBig()});
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const k=b.dataset.a;on[k]=!on[k];b.classList.toggle('on',on[k]);if(k==='timer')tLeft=299;if(k==='claude')cSecs=0;render()});
+setInterval(()=>{if(on.timer&&tLeft>0)tLeft--;if(on.claude)cSecs++;render()},1000);
+// notifiche
+const N=[{ic:'#16a34a',t:'Download completato',s:'ForkOS-1.0.0-amd64.iso · 4,3 GB',a:'F',btn:[]},
+         {ic:'#2563eb',t:'Marco',s:'Ci vediamo dopo per la presentazione?',a:'M',btn:['Rispondi','Segna come letto']}];
+document.getElementById('notif').onclick=()=>{notifQ.push(N[0]);nextNotif()};
+document.getElementById('notif2').onclick=()=>{notifQ.push(N[1]);nextNotif()};
+function nextNotif(){if(notifShow||!notifQ.length)return;notifShow=notifQ.shift();closeBig();
+  setTimeout(()=>{openBig(`<div class="pad" style="width:380px"><div class="nrow"><div class="nic" style="background:${notifShow.ic}">${notifShow.a}</div><div style="min-width:0"><div class="nt">${notifShow.t}</div><div class="ns">${notifShow.s}</div></div><span class="sub" style="margin-left:auto;align-self:flex-start">ora</span></div>${notifShow.btn.length?'<div class="btns">'+notifShow.btn.map(x=>'<span>'+x+'</span>').join('')+'</div>':''}<div class="prog"><i id="pb"></i></div></div>`);
+    const pb=document.getElementById('pb');pb.style.transition='none';pb.style.width='100%';requestAnimationFrame(()=>{pb.style.transition='width 7s linear';pb.style.width='0%'});
+    notifTimer=setTimeout(endNotif,7000)},300)}
+function endNotif(){clearTimeout(notifTimer);big.classList.add('hide');notifShow=null;setTimeout(nextNotif,600)}
+render();
+</script>
+</body>
+</html>

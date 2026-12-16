@@ -10,7 +10,8 @@ Item {
     property var island
     property bool open: false
     property bool fromBottom: false        // isola nella taskbar in basso
-    readonly property string view: !island ? "info" : island.mode === "timer" ? "timer" : island.mode === "claude" ? "claude" : (island.mode === "music" ? "music" : "info")
+    readonly property string shown: !island ? "rest" : (island.openView !== "" ? island.openView : island.mode)
+    readonly property string view: shown === "timer" ? "timer" : shown === "claude" ? "claude" : shown === "music" ? "music" : "info"
     readonly property real fullW: view === "music" ? 390 : view === "timer" || view === "claude" ? 340 : 380
     readonly property real fullH: view === "music" ? 190 : view === "timer" ? 176 : view === "claude" ? 150 : 232
     readonly property real pillW: view === "music" ? 232 : view === "timer" ? 150 : view === "claude" ? 172 : 40
@@ -45,8 +46,8 @@ Item {
             id: closeAnim
             NumberAnimation { target: shape; property: "scale"; to: card.island && !card.island.bounce ? 1 : 1.03; duration: 90; easing.type: Easing.OutQuad }
             ParallelAnimation {
-                NumberAnimation { target: shape; property: "scale"; to: 0.88; duration: 170; easing.type: Easing.InCubic }
-                NumberAnimation { target: shape; property: "opacity"; to: 0; duration: 170; easing.type: Easing.InCubic }
+                NumberAnimation { target: shape; property: "scale"; to: 0.3; duration: 200; easing.type: Easing.InCubic }
+                NumberAnimation { target: shape; property: "opacity"; to: 0; duration: 200; easing.type: Easing.InQuart }
             }
         }
         Connections {

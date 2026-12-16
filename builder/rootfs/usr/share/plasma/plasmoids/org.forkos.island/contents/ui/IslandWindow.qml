@@ -15,12 +15,23 @@ PlasmaCore.Dialog {
     // barra) la chiude; e il primo clic su una voce funziona subito.
     type: PlasmaCore.Dialog.AppletPopup
     backgroundHints: PlasmaCore.Dialog.NoBackground
-    hideOnWindowDeactivate: true
+    // Come il Centro di controllo: la finestra chiede il fuoco appena compare, così
+    // un clic sul desktop (o su un'altra finestra) glielo toglie e l'isola si chiude.
+    // Non "hideOnWindowDeactivate": la finestra sparirebbe di colpo; invece l'isola
+    // rientra nella pillola con l'animazione e poi la finestra si nasconde.
+    hideOnWindowDeactivate: false
     flags: Qt.WindowStaysOnTopHint
     visible: false
 
-    onActiveChanged: if (!active && island && island.islandOpen) island.islandOpen = false
-    onVisibleChanged: if (!visible) { card.open = false; card.reset(); if (island && island.islandOpen) island.islandOpen = false; }
+    property bool wasActive: false
+    onActiveChanged: {
+        if (active) wasActive = true;
+        else if (wasActive && island && island.islandOpen) island.islandOpen = false;
+    }
+    onVisibleChanged: {
+        if (visible) Qt.callLater(requestActivate);
+        else { wasActive = false; card.open = false; card.reset(); if (island && island.islandOpen) island.islandOpen = false; }
+    }
 
     readonly property bool wantOpen: island ? island.islandOpen : false
     onWantOpenChanged: {
@@ -34,7 +45,7 @@ PlasmaCore.Dialog {
         }
     }
     // l'isola prende il fuoco: un clic fuori la toglie dal fuoco e la chiude
-    Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; dlg.requestActivate(); } }
+    Timer { id: openTimer; interval: 16; onTriggered: { card.open = true; if (!dlg.active) dlg.requestActivate(); } }
     Timer { id: closeTimer; interval: 290; onTriggered: if (!dlg.wantOpen) dlg.visible = false }
 
     // clic sul desktop: chiude l'isola (vedi Catcher.qml)

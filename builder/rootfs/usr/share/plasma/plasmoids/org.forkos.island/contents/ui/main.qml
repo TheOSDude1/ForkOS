@@ -49,6 +49,7 @@ PlasmoidItem {
     readonly property bool showSystem: prefs.System !== "false"
     readonly property bool showQuick: prefs.QuickTimer !== "false"
     readonly property bool showClaude: prefs.Claude !== "false"
+    readonly property bool showNotifs: prefs.Notifications !== "false"
     readonly property bool bounce: prefs.Bounce !== "false"
     readonly property string borderStyle: prefs.Border || "accent"      // accent | custom | none
     readonly property color borderColor: borderStyle === "none" ? "transparent"
@@ -144,6 +145,19 @@ PlasmoidItem {
     // ------------------------------------------------------------------ stato
     // "rest" | "music" | "timer" | "claude": timer, poi Claude, poi musica
     readonly property string mode: timerActive && showTimer ? "timer" : hasClaude ? "claude" : (hasMusic ? "music" : "rest")
+    // Più attività insieme (come la Dynamic Island): la prima nella pillola,
+    // le altre come palline accanto (al massimo 3 in tutto).
+    readonly property var activities: {
+        var a = [];
+        if (timerActive && showTimer) a.push("timer");
+        if (hasClaude) a.push("claude");
+        if (hasMusic) a.push("music");
+        return a;
+    }
+    readonly property var extras: activities.slice(1, 3)
+    // vista dell'isola aperta: "" = quella della pillola; o una pallina cliccata
+    property string openView: ""
+    onActivitiesChanged: if (openView !== "" && activities.indexOf(openView) < 0) openView = ""
     property bool islandOpen: false
 
     // ------------------------------------------------------------------ pillola nella barra
@@ -164,13 +178,18 @@ PlasmoidItem {
         // pillola restava disegnata fuori posto); riaccesa torna com'era
         property real onW: root.showIsland ? 1 : 0
         Behavior on onW { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        Layout.minimumWidth: Math.ceil((animW + Kirigami.Units.smallSpacing * 2) * onW)
+        readonly property real bubbleW: root.extras.length * 30
+        property real animB: bubbleW
+        Behavior on animB { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }
+        Layout.minimumWidth: Math.ceil((animW + animB + Kirigami.Units.smallSpacing * 2) * onW)
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
 
         Rectangle {
             id: pill
-            anchors.centerIn: parent
+            anchors.right: parent.right
+            anchors.rightMargin: Kirigami.Units.smallSpacing
+            anchors.verticalCenter: parent.verticalCenter
             width: compact.animW
             height: (root.mode === "rest" ? 12 : compact.pillH) + (compact.hot ? (root.mode === "rest" ? 6 : 2) : 0)
             radius: height / 2
@@ -242,7 +261,52 @@ PlasmoidItem {
             enabled: root.showIsland
             hoverEnabled: true
             cursorShape: Qt.ArrowCursor
-            onClicked: root.toggleIsland()
+            onClicked: root.toggleIsland("")
+        }
+        // palline delle altre attività, a sinistra della pillola
+        Row {
+            anchors.right: pill.left
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            layoutDirection: Qt.RightToLeft
+            visible: compact.onW > 0
+            opacity: compact.onW
+            Repeater {
+                model: root.extras
+                Rectangle {
+                    id: bub
+                    width: 24; height: 24; radius: 12
+                    color: root.islandColor
+                    border.width: root.borderStyle === "none" ? 0 : 1.5
+                    border.color: Qt.rgba(root.borderColor.r, root.borderColor.g, root.borderColor.b, 0.55)
+                    scale: 0.2
+                    Component.onCompleted: grow.start()
+                    SpringAnimation { id: grow; target: bub; property: "scale"; to: 1; spring: 3.4; damping: 0.3; epsilon: 0.005 }
+                    Kirigami.Icon {
+                        anchors.centerIn: parent; width: 13; height: 13
+                        visible: modelData === "timer"
+                        source: "chronometer"; isMask: true; color: root.timerColor
+                    }
+                    Sparkle {
+                        anchors.centerIn: parent; width: 13; height: 13
+                        visible: modelData === "claude"
+                        color: root.claudeColor; spinning: root.claudeState === "run"
+                    }
+                    Equalizer {
+                        anchors.centerIn: parent; width: 11; height: 11
+                        visible: modelData === "music"
+                        active: root.playing; barColor: root.accent; barMax: 10
+                    }
+                    MouseArea {
+                        id: bubArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.ArrowCursor
+                        onClicked: root.toggleIsland(modelData)
+                    }
+                }
+            }
         }
     }
 
@@ -266,14 +330,31 @@ PlasmoidItem {
         }
     }
     readonly property bool useWindow: islandWindow.status === Loader.Ready
+
+    // notifiche dentro l'isola (IslandNotifs.qml); spente → riquadri della campanella
+    Loader {
+        id: notifs
+        active: root.showIsland && root.showNotifs
+        source: "IslandNotifs.qml"
+        onStatusChanged: if (status === Loader.Error) console.warn("forkos-island: notifiche nell'isola non disponibili")
+        onLoaded: {
+            item.island = root;
+            item.edge = Qt.binding(() => Plasmoid.location);
+            item.anchorItem = Qt.binding(() => root.compactRepresentationItem);
+        }
+    }
     // se Plasma prova ad aprire il suo popup (con la cornice), si apre la nostra finestra
     onExpandedChanged: if (expanded) { expanded = false; if (useWindow) islandOpen = true; }
     property double lastClosed: 0
     onIslandOpenChanged: if (!islandOpen) lastClosed = Date.now()
-    function toggleIsland() {
+    function toggleIsland(view) {
+        view = view || "";
+        // isola aperta su un'altra attività: passa a quella senza chiudere
+        if (useWindow && islandOpen && view !== openView) { openView = view; return; }
         // il clic sulla pillola chiude l'isola già aperta: non riaprirla subito
         if (useWindow && !islandOpen && Date.now() - lastClosed < 300) return;
         if (!showIsland) return;
+        if (!islandOpen) openView = view;
         if (useWindow) islandOpen = !islandOpen;
         else console.warn("forkos-island: nessuna finestra disponibile");
     }

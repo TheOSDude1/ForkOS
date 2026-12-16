@@ -277,7 +277,7 @@ Window {
     }
     function leadOf(id) {
         return ({ barra: "Scegli tra queste 2 opzioni per avere un look sempre familiare e riconoscibile.",
-                  island: "La pillola nera al centro della barra: musica, timer, Claude Code e stato del sistema.",
+                  island: "La pillola nera al centro della barra: notifiche, musica, timer, Claude Code e stato del sistema.",
                   sfondo: "Sfondo del desktop e della schermata di blocco, e l'aspetto dell'orologio.",
                   lockscreen: "Come appare lo schermo quando il computer è bloccato o torna dallo standby.",
                   sfondi: "Scegli un'immagine per il desktop e per la schermata di blocco." })[id] || "";
@@ -885,7 +885,8 @@ Window {
                 Label2 { text: "Cosa mostra" }
                 Group {
                     Repeater {
-                        model: [{ k: "Claude", t: "Claude Code", s: "Cronometro mentre Claude risponde nel Terminale" },
+                        model: [{ k: "Notifications", t: "Notifiche", s: "Compaiono nell'isola e dopo 7 secondi rientrano nella pillola" },
+                                { k: "Claude", t: "Claude Code", s: "Cronometro mentre Claude risponde nel Terminale" },
                                 { k: "Music", t: "Musica in riproduzione", s: "Copertina, titolo e comandi (Spotify, Firefox, VLC…)" },
                                 { k: "Timer", t: "Timer", s: "Il conto alla rovescia nella pillola" },
                                 { k: "System", t: "Stato del sistema", s: "Temperatura, processore e memoria nell'isola aperta" },

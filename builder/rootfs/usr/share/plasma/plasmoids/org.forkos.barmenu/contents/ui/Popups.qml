@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.notificationmanager as NotificationManager
+import org.kde.plasma.plasma5support as P5Support
 
 Item {
     id: pops
@@ -16,6 +17,25 @@ Item {
     readonly property int spacing: 8
 
     NotificationManager.Settings { id: settings }
+
+    // Con la Fork Island accesa le notifiche compaiono nell'isola (IslandNotifs.qml
+    // di org.forkos.island): qui niente riquadri, per non vederle due volte.
+    // Isola spenta o "Notifiche" tolta in Impostazioni → Fork Island: riquadri come prima.
+    property bool islandHandles: true
+    P5Support.DataSource {
+        id: islandPrefs
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            var t = data["stdout"] || "";
+            pops.islandHandles = !/^\s*Enabled\s*=\s*false/m.test(t) && !/^\s*Notifications\s*=\s*false/m.test(t);
+        }
+    }
+    Timer {
+        interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: islandPrefs.connectSource("sed -n '/^\\[Island\\]/,/^\\[/p' \"$HOME/.config/forkosrc\" 2>/dev/null; echo")
+    }
     property bool inhibited: false
     function checkInhibition() {
         var until = settings.notificationsInhibitedUntil;
@@ -72,7 +92,7 @@ Item {
 
     Instantiator {
         id: inst
-        model: popModel
+        model: pops.islandHandles ? null : popModel
         onObjectAdded: (i, o) => { pops.place(); }
         onObjectRemoved: (i, o) => { pops.place(); }
 
