@@ -14,7 +14,19 @@ squashEnabled=false
 forkos_springEnabled=true
 scaleEnabled=false
 glideEnabled=false
+# la finestra scivola nella zona quando la agganci a un bordo
+maximizeEnabled=true
 
 [Effect-blur]
 BlurStrength=12
 NoiseStrength=0
+
+# Aggancio ai bordi (approvato: docs/mockups/forkos-ritocchi-barra-menu-snap.html):
+# anteprima in vetro di ForkOS e reazione quasi immediata al bordo, come su Windows
+[Outline]
+QmlPath=forkos/kwin-outline.qml
+
+[Windows]
+ElectricBorderMaximize=true
+ElectricBorderTiling=true
+ElectricBorderDelay=60

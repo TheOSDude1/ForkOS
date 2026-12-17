@@ -451,6 +451,39 @@ write(PT / "translucent" / "widgets" / "tooltip.svg", menu_frame(10, 6, 0.86, 0.
 # trasparente; quella piena resta per quando la sfocatura non c'è.
 write(PT / "widgets" / "panel-background.svg", menu_frame(18, 4, 0.96, 0.08, 8, 0.14, 6))
 write(PT / "translucent" / "widgets" / "panel-background.svg", menu_frame(18, 4, 0.50, 0.10, 8, 0.14, 6))
+# Voci del menu delle app nella barra (File, Modifica...; widget "appmenu" di Plasma)
+# (approvato: docs/mockups/forkos-ritocchi-barra-menu-snap.html): rettangolo grigio
+# semitrasparente arrotondato, staccato di 4 px dal bordo in alto e in basso della
+# barra. Grigio fisso: il testo sopra è bianco sia col tema scuro sia con quello chiaro.
+def bar_item(R, VI, HI, op):
+    """pezzi con margine trasparente VI (sopra/sotto) e HI (ai lati)"""
+    fill = lambda d: f'<path d="{d}" fill="#6b7280" fill-opacity="{op}"/>' if op else ""
+    W, H = HI + R, VI + R
+    p = []
+    p.append(("topleft", W, H, [fill(f"M{HI} {H} A{R} {R} 0 0 1 {W} {VI} L{W} {H} Z")]))
+    p.append(("topright", W, H, [fill(f"M0 {VI} A{R} {R} 0 0 1 {R} {H} L0 {H} Z")]))
+    p.append(("bottomleft", W, H, [fill(f"M{HI} 0 A{R} {R} 0 0 0 {W} {R} L{W} 0 Z")]))
+    p.append(("bottomright", W, H, [fill(f"M0 0 L{R} 0 A{R} {R} 0 0 1 0 {R} Z")]))
+    p.append(("top", 1, H, [fill(f"M0 {VI} H1 V{H} H0 Z")]))
+    p.append(("bottom", 1, H, [fill(f"M0 0 H1 V{R} H0 Z")]))
+    p.append(("left", W, 1, [fill(f"M{HI} 0 H{W} V1 H{HI} Z")]))
+    p.append(("right", W, 1, [fill(f"M0 0 H{R} V1 H0 Z")]))
+    p.append(("center", 1, 1, [fill("M0 0 H1 V1 H0 Z")]))
+    return p
+
+
+def bar_items():
+    groups = []
+    for prefix, op in (("normal", 0), ("hover", 0.50), ("pressed", 0.66)):
+        groups += [(f"{prefix}-{n}", w, h, c) for n, w, h, c in bar_item(7, 4, 1, op)]
+        for n in ("top", "bottom"):
+            groups.append((f"{prefix}-hint-{n}-margin", 1, 6, []))
+        for n in ("left", "right"):
+            groups.append((f"{prefix}-hint-{n}-margin", 9, 1, []))
+    return svg_doc(groups)
+
+
+write(PT / "widgets" / "menubaritem.svg", bar_items())
 write(PT / "metadata.json", """{
     "KPlugin": {
         "Authors": [ { "Name": "TheOSDude1" } ],

@@ -356,20 +356,9 @@ Window {
         }
     }
     // riquadro segnaposto con un riflesso che scorre (come YouTube mentre carica)
+    // riquadri grigi fermi al posto delle app (senza la luce che scorre)
     component Skel: Rectangle {
-        id: sk
         color: win.dark ? "#262a33" : "#e6e9ef"
-        clip: true
-        Rectangle {
-            width: Math.max(60, sk.width * 0.5); height: sk.height
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.5; color: win.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.6) }
-                GradientStop { position: 1; color: "transparent" }
-            }
-            NumberAnimation on x { from: -sk.width * 0.5; to: sk.width; duration: 1400; loops: Animation.Infinite }
-        }
     }
     Component {
         id: pLoading

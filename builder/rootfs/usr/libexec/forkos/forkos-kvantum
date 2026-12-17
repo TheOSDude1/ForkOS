@@ -154,8 +154,9 @@ def build_svg(c, acc):
     # menu e voci dei menu
     s.frame("menu-normal", c["menu"], c["border"], 1.0)
     s.marker("menu-normal")
-    # voce sotto il mouse: piena del colore di sistema e testo bianco, come su macOS
-    s.frame("menuitem-focused", acc)
+    # voce sotto il mouse: grigio tenue arrotondato, testo invariato
+    # (approvato: docs/mockups/forkos-ritocchi-barra-menu-snap.html)
+    s.frame("menuitem-focused", mix(c["text"], c["menu"], 0.12))
     s.marker("menuitem-normal")
     s.frame("menubaritem-focused", hover)
     s.frame("menubaritem-toggled", tint)
@@ -596,13 +597,13 @@ frame.top=3
 frame.bottom=3
 frame.left=3
 frame.right=3
-frame.expansion=%(small)d
-text.margin.top=3
-text.margin.bottom=3
-text.margin.left=8
-text.margin.right=10
+frame.expansion=16
+text.margin.top=6
+text.margin.bottom=6
+text.margin.left=10
+text.margin.right=12
 text.normal.color=%(text)s
-text.focus.color=#ffffff
+text.focus.color=%(text)s
 min_width=0
 min_height=0
 
