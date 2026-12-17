@@ -86,8 +86,9 @@ Item {
         cur = next;
         if (cur) {
             if (island) island.islandOpen = false;
-            dlg.visible = true;
             card.enter();
+            dlg.place();
+            dlg.visible = true;
         } else {
             dlg.visible = false;
         }
@@ -116,44 +117,74 @@ Item {
         type: nt.cur && nt.cur.critical ? PlasmaCore.Dialog.CriticalNotification : PlasmaCore.Dialog.Notification
         backgroundHints: PlasmaCore.Dialog.NoBackground
         flags: Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
-        location: nt.edge
-        visualParent: nt.anchorItem
+        // sopra la pillola: la notifica nasce dalla pillola e ci rientra
+        location: PlasmaCore.Types.Floating
         visible: false
+        readonly property Item pill: nt.anchorItem ? (nt.anchorItem.pillItem || nt.anchorItem) : null
+        function place() {
+            if (!pill) return;
+            var g = pill.mapToGlobal(0, 0);
+            var W = card.width, H = card.height;
+            var sx = nt.anchorItem.scrX !== undefined ? nt.anchorItem.scrX : 0;
+            var sw = nt.anchorItem.scrW ? nt.anchorItem.scrW : 100000;
+            var nx = Math.round(Math.max(sx, Math.min(sx + sw - W, g.x + pill.width / 2 - W / 2)));
+            var ny = Math.round(nt.edge === 4 ? g.y + pill.height + card.pad - H : g.y - card.pad);
+            if (x !== nx) x = nx;
+            if (y !== ny) y = ny;
+            follow();
+        }
+        function follow() {
+            if (!pill) return;
+            var g = pill.mapToGlobal(0, 0);
+            card.pillRect = Qt.rect(g.x - x, g.y - y, pill.width, pill.height);
+        }
+        Timer { interval: 16; repeat: true; running: dlg.visible && card.animating; onTriggered: dlg.follow() }
 
         mainItem: Item {
             id: card
-            width: 380
-            height: shape.height
-            function enter() { leaveAnim.stop(); shape.opacity = 0; shape.scale = 0.3; enterAnim.restart(); bar.restart(); bar.spent = false; }
-            function leave() { enterAnim.stop(); leaveAnim.restart(); }
+            readonly property int pad: 16
+            readonly property real fullW: 380
+            readonly property real fullH: col.implicitHeight + 36
+            readonly property bool fromBottom: nt.edge === 4
+            property rect pillRect: Qt.rect(width / 2 - 20, pad, 40, 24)
+            readonly property real fullX: Math.max(pad, Math.min(width - pad - fullW, pillRect.x + pillRect.width / 2 - fullW / 2))
+            readonly property real fullY: fromBottom ? pillRect.y + pillRect.height - fullH : pillRect.y
+            readonly property bool animating: enterSpring.running || enterPlain.running || leaveAnim.running
+            width: fullW + pad * 2
+            height: fullH + pad * 2
+            onHeightChanged: if (dlg.visible) dlg.place()
+            function enter() {
+                leaveAnim.stop(); shape.t = 0;
+                if (nt.island && !nt.island.bounce) enterPlain.restart(); else enterSpring.restart();
+                bar.restart(); bar.spent = false;
+            }
+            function leave() { enterSpring.stop(); enterPlain.stop(); leaveAnim.restart(); }
 
-            Rectangle {
+            SpringAnimation { id: enterSpring; target: shape; property: "t"; to: 1; spring: 3.0; damping: 0.27; epsilon: 0.002 }
+            NumberAnimation { id: enterPlain; target: shape; property: "t"; to: 1; duration: 320; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                id: leaveAnim
+                target: shape; property: "t"; to: 0; duration: 360; easing.type: Easing.OutCubic
+                onFinished: if (!nt.next) dlg.visible = false
+            }
+
+            MorphShape {
                 id: shape
-                width: parent.width
-                height: col.implicitHeight + 34
-                y: nt.edge === 4 ? card.height - height : 0
-                radius: 30
+                from: card.pillRect
+                to: Qt.rect(card.fullX, card.fullY, card.fullW, card.fullH)
+                fullRadius: 30
                 color: nt.island ? nt.island.islandColor : "#0a0b0e"
                 border.width: nt.island && nt.island.borderStyle !== "none" ? 1.5 : 0
                 border.color: nt.island ? Qt.rgba(nt.island.borderColor.r, nt.island.borderColor.g, nt.island.borderColor.b, 0.55) : "transparent"
-                transformOrigin: nt.edge === 4 ? Item.Bottom : Item.Top
-                opacity: 0
-                scale: 0.3
-                ParallelAnimation {
-                    id: enterAnim
-                    NumberAnimation { target: shape; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: shape; property: "scale"; to: 1; duration: 460; easing.type: Easing.OutBack; easing.overshoot: nt.island && !nt.island.bounce ? 0 : 1.6 }
-                }
-                ParallelAnimation {
-                    id: leaveAnim
-                    NumberAnimation { target: shape; property: "scale"; to: 0.3; duration: 220; easing.type: Easing.InCubic }
-                    NumberAnimation { target: shape; property: "opacity"; to: 0; duration: 220; easing.type: Easing.InQuart }
-                    onFinished: if (!nt.next) dlg.visible = false
-                }
 
                 HoverHandler { id: hov; onHoveredChanged: if (hovered && nt.cur) nt.cur.setRead() }
                 TapHandler { onTapped: nt.clickCur() }
 
+                Item {
+                    x: shape.contentX; y: shape.contentY
+                    width: card.fullW; height: card.fullH
+                    opacity: shape.contentOpacity
+                    visible: opacity > 0
                 ColumnLayout {
                     id: col
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -232,6 +263,7 @@ Item {
                             width: parent.width * bar.left
                         }
                     }
+                }
                 }
             }
             // conto alla rovescia che si ferma con il mouse sopra

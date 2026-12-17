@@ -15,6 +15,7 @@
  */
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
@@ -163,6 +164,10 @@ PlasmoidItem {
     // ------------------------------------------------------------------ pillola nella barra
     compactRepresentation: Item {
         id: compact
+        // per la finestra dell'isola, che si mette sopra la pillola
+        readonly property Item pillItem: pill
+        readonly property real scrX: Screen.virtualX
+        readonly property real scrW: Screen.width
         readonly property real pillH: Math.max(14, Math.min(height - 4, 26))
         readonly property real baseW: root.mode === "rest" ? 12
                                     : root.mode === "timer" ? 150 : root.mode === "claude" ? 172 : 232
@@ -326,7 +331,8 @@ PlasmoidItem {
         onLoaded: {
             item.island = root;
             item.edge = Qt.binding(() => Plasmoid.location);
-            item.visualParent = Qt.binding(() => root.compactRepresentationItem);
+            if (item.anchorItem !== undefined) item.anchorItem = Qt.binding(() => root.compactRepresentationItem);
+            else item.visualParent = Qt.binding(() => root.compactRepresentationItem);
         }
     }
     readonly property bool useWindow: islandWindow.status === Loader.Ready
