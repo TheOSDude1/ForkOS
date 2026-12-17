@@ -10,14 +10,34 @@ Item {
     id: card
     property var island
     property bool fromBottom: false        // isola nella taskbar in basso
+    property bool fromRight: false         // l'isola cresce dal bordo destro della pillola
     property rect pillRect: Qt.rect(width / 2 - 20, pad, 40, 24)
     readonly property int pad: 16          // margine per il rimbalzo
     readonly property string shown: !island ? "rest" : (island.openView !== "" ? island.openView : island.mode)
     readonly property string view: shown === "timer" ? "timer" : shown === "claude" ? "claude" : shown === "music" ? "music" : "info"
     readonly property real fullW: view === "music" ? 390 : view === "timer" || view === "claude" ? 340 : 380
     readonly property real fullH: view === "music" ? 190 : view === "timer" ? 176 : view === "claude" ? 150 : 232
-    readonly property real fullX: Math.max(pad, Math.min(width - pad - fullW, pillRect.x + pillRect.width / 2 - fullW / 2))
-    readonly property real fullY: fromBottom ? pillRect.y + pillRect.height - fullH : pillRect.y
+    // misura mostrata: passa con una molla da una vista all'altra (es. quando parte il timer)
+    property real curW: fullW
+    property real curH: fullH
+    Behavior on curW { enabled: shape.t > 0.9; SpringAnimation { spring: 3.2; damping: 0.3; epsilon: 0.3 } }
+    Behavior on curH { enabled: shape.t > 0.9; SpringAnimation { spring: 3.2; damping: 0.3; epsilon: 0.3 } }
+    readonly property real fullX: fromRight
+        ? Math.max(pad, Math.min(width - pad - curW, pillRect.x + pillRect.width - curW))
+        : Math.max(pad, Math.min(width - pad - curW, pillRect.x + pillRect.width / 2 - curW / 2))
+    readonly property real fullY: fromBottom ? pillRect.y + pillRect.height - curH : pillRect.y
+    // la vista caricata cambia a metà della dissolvenza, non di colpo
+    property string loadedView: view
+    onViewChanged: {
+        if (shape.t < 0.5) { loadedView = view; return; }
+        swapAnim.restart();
+    }
+    SequentialAnimation {
+        id: swapAnim
+        NumberAnimation { target: content; property: "swapOpacity"; to: 0; duration: 110; easing.type: Easing.InQuad }
+        ScriptAction { script: card.loadedView = card.view }
+        NumberAnimation { target: content; property: "swapOpacity"; to: 1; duration: 200; easing.type: Easing.OutQuad }
+    }
     readonly property bool animating: openSpring.running || openPlain.running || closeAnim.running
     width: 390 + pad * 2
     height: fullH + pad * 2
@@ -25,7 +45,7 @@ Item {
     implicitHeight: height
 
     signal closed()
-    signal outsideClicked()
+    signal outsideClicked(real x, real y)
 
     function openUp() { closeAnim.stop(); if (card.island && !card.island.bounce) openPlain.restart(); else openSpring.restart(); }
     function closeDown() { openSpring.stop(); openPlain.stop(); closeAnim.restart(); }
@@ -35,13 +55,13 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
-        onPressed: card.outsideClicked()
+        onPressed: (mouse) => card.outsideClicked(mouse.x, mouse.y)
     }
 
     MorphShape {
         id: shape
         from: card.pillRect
-        to: Qt.rect(card.fullX, card.fullY, card.fullW, card.fullH)
+        to: Qt.rect(card.fullX, card.fullY, card.curW, card.curH)
         fullRadius: 28
         color: card.island ? card.island.islandColor : "#0a0b0e"
         border.width: card.island && card.island.borderStyle !== "none" ? 1.5 : 0
@@ -54,8 +74,9 @@ Item {
             id: content
             x: shape.contentX
             y: shape.contentY
-            width: card.fullW; height: card.fullH
-            opacity: shape.contentOpacity
+            width: card.curW; height: card.curH
+            property real swapOpacity: 1
+            opacity: shape.contentOpacity * swapOpacity
             visible: opacity > 0
             // Ogni vista è caricata a parte: se una non si carica, le altre funzionano
             // e al suo posto compare il motivo (utile per segnalare l'errore).
@@ -63,7 +84,7 @@ Item {
                 id: viewLoader
                 anchors.fill: parent; anchors.margins: 18
                 active: !!card.island
-                source: card.view === "music" ? "MusicView.qml" : card.view === "timer" ? "TimerView.qml" : card.view === "claude" ? "ClaudeView.qml" : "InfoView.qml"
+                source: card.loadedView === "music" ? "MusicView.qml" : card.loadedView === "timer" ? "TimerView.qml" : card.loadedView === "claude" ? "ClaudeView.qml" : "InfoView.qml"
                 onLoaded: item.island = card.island
             }
             Text {

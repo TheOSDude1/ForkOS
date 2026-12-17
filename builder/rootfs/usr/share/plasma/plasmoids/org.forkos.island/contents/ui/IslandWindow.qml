@@ -48,7 +48,7 @@ PlasmaCore.Dialog {
         var W = card.width, H = card.height;
         var sx = anchorItem && anchorItem.scrX !== undefined ? anchorItem.scrX : 0;
         var sw = anchorItem && anchorItem.scrW ? anchorItem.scrW : 100000;
-        var nx = Math.round(Math.max(sx, Math.min(sx + sw - W, g.x + pill.width / 2 - W / 2)));
+        var nx = Math.round(Math.max(sx, Math.min(sx + sw - W, g.x + pill.width + card.pad - W)));   // isola allineata a destra della pillola
         var ny = Math.round(edge === 4 ? g.y + pill.height + card.pad - H : g.y - card.pad);
         if (x !== nx) x = nx;
         if (y !== ny) y = ny;
@@ -97,6 +97,7 @@ PlasmaCore.Dialog {
         id: card
         island: dlg.island
         fromBottom: dlg.edge === 4
+        fromRight: true
         onOutsideClicked: if (dlg.island) dlg.island.islandOpen = false
         onClosed: {
             if (dlg.wantOpen) return;

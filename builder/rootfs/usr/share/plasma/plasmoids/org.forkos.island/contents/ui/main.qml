@@ -166,6 +166,18 @@ PlasmoidItem {
         id: compact
         // per la finestra dell'isola, che si mette sopra la pillola
         readonly property Item pillItem: pill
+        // cosa c'è in un punto dello schermo: "pill", la vista di una pallina, o ""
+        function viewAt(gx, gy) {
+            var p = pill.mapFromGlobal(gx, gy);
+            if (p.x >= 0 && p.y >= -4 && p.x <= pill.width && p.y <= pill.height + 4) return "pill";
+            for (var i = 0; i < bubbles.children.length; i++) {
+                var b = bubbles.children[i];
+                if (b.bubbleView === undefined) continue;
+                var q = b.mapFromGlobal(gx, gy);
+                if (q.x >= -3 && q.y >= -4 && q.x <= b.width + 3 && q.y <= b.height + 4) return b.bubbleView;
+            }
+            return "";
+        }
         readonly property real scrX: Screen.virtualX
         readonly property real scrW: Screen.width
         readonly property real pillH: Math.max(14, Math.min(height - 4, 26))
@@ -270,6 +282,7 @@ PlasmoidItem {
         }
         // palline delle altre attività, a sinistra della pillola
         Row {
+            id: bubbles
             anchors.right: pill.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
@@ -281,6 +294,7 @@ PlasmoidItem {
                 model: root.extras
                 Rectangle {
                     id: bub
+                    readonly property string bubbleView: modelData
                     width: 24; height: 24; radius: 12
                     color: root.islandColor
                     border.width: root.borderStyle === "none" ? 0 : 1.5
@@ -320,8 +334,14 @@ PlasmoidItem {
     // si usa il popup standard di Plasma (fullRepresentation qui sotto).
     Loader {
         id: islandWindow
-        source: "IslandWindow.qml"
+        source: "IslandOverlay.qml"
         onStatusChanged: {
+            // senza layer-shell: finestra di Plasma (si apre sotto la barra)
+            if (status === Loader.Error && source.toString().indexOf("IslandOverlay") >= 0) {
+                console.warn("forkos-island: IslandOverlay non caricata (manca qml6-module-org-kde-layershell?), uso IslandWindow");
+                source = "IslandWindow.qml";
+                return;
+            }
             if (status === Loader.Error && source.toString().indexOf("IslandWindow") >= 0) {
                 console.warn("forkos-island: IslandWindow non caricata, uso IslandPopup");
                 source = "IslandPopup.qml";

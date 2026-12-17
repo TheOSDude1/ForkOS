@@ -78,7 +78,7 @@ Item {
     function pick() {
         next = inst.count > 0 ? inst.objectAt(0) : null;
         if (next === cur) return;
-        if (cur && dlg.visible) { card.leave(); swap.restart(); }   // prima esce quella vecchia
+        if (cur && nt.dlg.visible) { card.leave(); swap.restart(); }   // prima esce quella vecchia
         else show();
     }
     Timer { id: swap; interval: 380; onTriggered: nt.show() }
@@ -87,10 +87,10 @@ Item {
         if (cur) {
             if (island) island.islandOpen = false;
             card.enter();
-            dlg.place();
-            dlg.visible = true;
+            nt.dlg.place();
+            nt.dlg.visible = true;
         } else {
-            dlg.visible = false;
+            nt.dlg.visible = false;
         }
     }
     function idx() { return cur ? popModel.index(cur.row, 0) : popModel.index(-1, 0); }
@@ -112,47 +112,43 @@ Item {
         popModel.invokeAction(idx(), cur.actionNames[i], cur.resident ? NotificationManager.Notifications.None : NotificationManager.Notifications.Close);
     }
 
-    PlasmaCore.Dialog {
-        id: dlg
-        type: nt.cur && nt.cur.critical ? PlasmaCore.Dialog.CriticalNotification : PlasmaCore.Dialog.Notification
-        backgroundHints: PlasmaCore.Dialog.NoBackground
-        flags: Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
-        // sopra la pillola: la notifica nasce dalla pillola e ci rientra
-        location: PlasmaCore.Types.Floating
-        visible: false
-        readonly property Item pill: nt.anchorItem ? (nt.anchorItem.pillItem || nt.anchorItem) : null
-        function place() {
-            if (!pill) return;
-            var g = pill.mapToGlobal(0, 0);
-            var W = card.width, H = card.height;
-            var sx = nt.anchorItem.scrX !== undefined ? nt.anchorItem.scrX : 0;
-            var sw = nt.anchorItem.scrW ? nt.anchorItem.scrW : 100000;
-            var nx = Math.round(Math.max(sx, Math.min(sx + sw - W, g.x + pill.width / 2 - W / 2)));
-            var ny = Math.round(nt.edge === 4 ? g.y + pill.height + card.pad - H : g.y - card.pad);
-            if (x !== nx) x = nx;
-            if (y !== ny) y = ny;
-            follow();
+    // contenitore della notifica: superficie sopra la barra (NotifLayer.qml, layer-shell)
+    // o, se il modulo manca, una finestra di Plasma (NotifDialog.qml)
+    readonly property Item pill: anchorItem ? (anchorItem.pillItem || anchorItem) : null
+    Loader {
+        id: hostLoader
+        source: "NotifLayer.qml"
+        onStatusChanged: {
+            if (status === Loader.Error && source.toString().indexOf("NotifLayer") >= 0) {
+                console.warn("forkos-island: notifiche nella finestra di Plasma (manca qml6-module-org-kde-layershell?)");
+                source = "NotifDialog.qml";
+            }
         }
-        function follow() {
-            if (!pill) return;
-            var g = pill.mapToGlobal(0, 0);
-            card.pillRect = Qt.rect(g.x - x, g.y - y, pill.width, pill.height);
+        onLoaded: {
+            item.nt = nt;
+            if (item.mainItem !== undefined) item.mainItem = card;
+            else card.parent = item.contentItem;
         }
-        Timer { interval: 16; repeat: true; running: dlg.visible && card.animating; onTriggered: dlg.follow() }
+    }
+    QtObject { id: noHost; property bool visible: false; function place() {} function follow() {} }
+    readonly property var dlg: hostLoader.item ? hostLoader.item : noHost
+    readonly property Item cardItem: card
+    Timer { interval: 16; repeat: true; running: nt.dlg.visible && card.animating; onTriggered: nt.dlg.follow() }
 
-        mainItem: Item {
+    Item {
             id: card
             readonly property int pad: 16
             readonly property real fullW: 380
             readonly property real fullH: col.implicitHeight + 36
             readonly property bool fromBottom: nt.edge === 4
             property rect pillRect: Qt.rect(width / 2 - 20, pad, 40, 24)
-            readonly property real fullX: Math.max(pad, Math.min(width - pad - fullW, pillRect.x + pillRect.width / 2 - fullW / 2))
+            // allineata a destra della pillola, come l'isola
+            readonly property real fullX: Math.max(pad, Math.min(width - pad - fullW, pillRect.x + pillRect.width - fullW))
             readonly property real fullY: fromBottom ? pillRect.y + pillRect.height - fullH : pillRect.y
             readonly property bool animating: enterSpring.running || enterPlain.running || leaveAnim.running
             width: fullW + pad * 2
             height: fullH + pad * 2
-            onHeightChanged: if (dlg.visible) dlg.place()
+            onHeightChanged: if (nt.dlg.visible) nt.dlg.place()
             function enter() {
                 leaveAnim.stop(); shape.t = 0;
                 if (nt.island && !nt.island.bounce) enterPlain.restart(); else enterSpring.restart();
@@ -165,7 +161,7 @@ Item {
             NumberAnimation {
                 id: leaveAnim
                 target: shape; property: "t"; to: 0; duration: 360; easing.type: Easing.OutCubic
-                onFinished: if (!nt.next) dlg.visible = false
+                onFinished: if (!nt.next) nt.dlg.visible = false
             }
 
             MorphShape {
@@ -275,12 +271,11 @@ Item {
             }
             Timer {
                 interval: 50; repeat: true
-                running: dlg.visible && !!nt.cur && !bar.spent && !hov.hovered && !leaveAnim.running
+                running: nt.dlg.visible && !!nt.cur && !bar.spent && !hov.hovered && !leaveAnim.running
                 onTriggered: {
                     bar.left = Math.max(0, bar.left - interval / nt.showMs);
                     if (bar.left <= 0) { bar.spent = true; nt.expireCur(); }
                 }
             }
-        }
     }
 }

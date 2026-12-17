@@ -5,6 +5,8 @@ qt6-style-kvantum
 # la schermata di accesso usa KWin come il desktop
 kwin-wayland
 layer-shell-qt
+# Fork Island sopra la pillola e chiusura col clic sul desktop (modulo QML di layer-shell-qt)
+qml6-module-org-kde-layershell
 # anteprime in Dolphin di video (ffmpegthumbs) e PDF (kdegraphics-thumbnailers)
 ffmpegthumbs
 kdegraphics-thumbnailers

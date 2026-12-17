@@ -254,6 +254,9 @@ test -x /usr/bin/forkos-software && test -f /usr/share/forkos/software/Main.qml
 python3 -c 'import gi; gi.require_version("PackageKitGlib", "1.0"); from gi.repository import PackageKitGlib' \
     || echo "::warning::Libreria di PackageKit per Python mancante: il Centro software non potrà installare pacchetti Ubuntu."
 
+ls /usr/lib/*/qt6/qml/org/kde/layershell/qmldir >/dev/null 2>&1 \
+    || echo "::warning::Modulo QML di layer-shell-qt assente: la Fork Island si apre sotto la barra e non si chiude col clic sul desktop"
+
 # Stile ForkOS per le app (Kvantum): pulsanti e caselle arrotondati, colore blu di serie
 log "Tema Kvantum ForkOS"
 /usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12
