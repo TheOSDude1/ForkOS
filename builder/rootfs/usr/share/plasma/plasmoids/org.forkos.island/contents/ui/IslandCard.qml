@@ -23,7 +23,9 @@ Item {
     Behavior on curW { enabled: shape.t > 0.9; SpringAnimation { spring: 3.2; damping: 0.3; epsilon: 0.3 } }
     Behavior on curH { enabled: shape.t > 0.9; SpringAnimation { spring: 3.2; damping: 0.3; epsilon: 0.3 } }
     readonly property real fullX: fromRight
-        ? Math.max(pad, Math.min(width - pad - curW, pillRect.x + pillRect.width - curW))
+        // bordo destro e bordo alto coincidono con quelli della pillola, anche
+        // vicino al bordo dello schermo: la pillola resta coperta tutta
+        ? Math.max(2, Math.min(width - 2 - curW, pillRect.x + pillRect.width - curW))
         : Math.max(pad, Math.min(width - pad - curW, pillRect.x + pillRect.width / 2 - curW / 2))
     readonly property real fullY: fromBottom ? pillRect.y + pillRect.height - curH : pillRect.y
     // la vista caricata cambia a metà della dissolvenza, non di colpo
@@ -38,6 +40,8 @@ Item {
         ScriptAction { script: card.loadedView = card.view }
         NumberAnimation { target: content; property: "swapOpacity"; to: 1; duration: 200; easing.type: Easing.OutQuad }
     }
+    // la forma copre ormai la pillola: main.qml la nasconde finché l'isola è aperta
+    readonly property bool covering: shape.t > 0.15
     readonly property bool animating: openSpring.running || openPlain.running || closeAnim.running
     width: 390 + pad * 2
     height: fullH + pad * 2

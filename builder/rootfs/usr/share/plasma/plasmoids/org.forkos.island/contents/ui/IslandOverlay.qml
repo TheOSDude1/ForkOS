@@ -59,6 +59,8 @@ Window {
         var sx = s ? s.virtualX : 0, sy = s ? s.virtualY : 0;
         card.pillRect = Qt.rect(g.x - sx, g.y - sy, pill.width, pill.height);
     }
+    // la pillola vera sparisce sotto l'isola e ricompare quando l'isola ci rientra
+    Binding { target: ov.island; property: "pillCovered"; value: ov.visible && card.covering; when: !!ov.island }
     Timer { interval: 16; repeat: true; running: ov.visible && card.animating; onTriggered: ov.follow() }
 
     Item {

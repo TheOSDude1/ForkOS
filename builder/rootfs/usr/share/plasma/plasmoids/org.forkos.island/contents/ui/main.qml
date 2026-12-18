@@ -160,6 +160,8 @@ PlasmoidItem {
     property string openView: ""
     onActivitiesChanged: if (openView !== "" && activities.indexOf(openView) < 0) openView = ""
     property bool islandOpen: false
+    // l'isola aperta copre la pillola (IslandOverlay.qml): la pillola si nasconde
+    property bool pillCovered: false
 
     // ------------------------------------------------------------------ pillola nella barra
     compactRepresentation: Item {
@@ -212,7 +214,7 @@ PlasmoidItem {
             radius: height / 2
             color: root.islandColor
             visible: compact.onW > 0
-            opacity: compact.onW
+            opacity: compact.onW * (root.pillCovered ? 0 : 1)
             scale: (area.pressed ? 0.94 : 1) * (0.6 + 0.4 * compact.onW)
             Behavior on scale { SpringAnimation { spring: 4; damping: 0.35; epsilon: 0.005 } }
             Behavior on height { SpringAnimation { spring: 3.4; damping: 0.3; epsilon: 0.2 } }

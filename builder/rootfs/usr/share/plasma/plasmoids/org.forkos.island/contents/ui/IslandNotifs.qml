@@ -143,7 +143,7 @@ Item {
             readonly property bool fromBottom: nt.edge === 4
             property rect pillRect: Qt.rect(width / 2 - 20, pad, 40, 24)
             // allineata a destra della pillola, come l'isola
-            readonly property real fullX: Math.max(pad, Math.min(width - pad - fullW, pillRect.x + pillRect.width - fullW))
+            readonly property real fullX: Math.max(2, Math.min(width - 2 - fullW, pillRect.x + pillRect.width - fullW))
             readonly property real fullY: fromBottom ? pillRect.y + pillRect.height - fullH : pillRect.y
             readonly property bool animating: enterSpring.running || enterPlain.running || leaveAnim.running
             width: fullW + pad * 2
