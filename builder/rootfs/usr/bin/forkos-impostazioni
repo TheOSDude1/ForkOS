@@ -469,6 +469,9 @@ def apply(what, value):
     else:
         return {"ok": False}
     if what.startswith("night"):
+        # la luce notturna di KWin rilegge kwinrc solo col segnale "reloadConfig"
+        # (quello che manda Impostazioni di sistema), non con "reconfigure"
+        run("dbus-send", "--session", "--type=signal", "/KWin", "org.kde.KWin.reloadConfig")
         run("dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure")
     if what in ("lockWallpaper", "sameWallpaper") or what.startswith("lock."):
         # opzioni per la schermata di blocco (lo fa anche forkos-lockscreen-sync.path)
