@@ -1,77 +1,86 @@
 /*
- * ForkOS: schermata di caricamento dopo il login (KSplash).
- * Identica alla schermata di avvio: logo con scritta e barra che scorre di continuo.
- * Stesse proporzioni del tema Plymouth (logo 150 px e barra 220 px a 1920 px di larghezza).
+ * ForkOS: caricamento dopo la password (KSplash, GPL-3.0-or-later).
+ * Continua la schermata di accesso: sfondo del desktop sfocato, utente e barra.
+ * Lo sfondo è già sfocato (forkos-lockscreen-sync): nessun lavoro per la scheda
+ * grafica proprio mentre il desktop si avvia. Al primo accesso c'è quello di ForkOS.
+ * Anteprima approvata: docs/mockups/forkos-fase3-4.html
  */
-import QtQuick 2.15
+import QtQuick
+import QtCore
 
 Rectangle {
     id: root
-    color: "#0b0d11"
-    property int stage
-
-    readonly property real unit: width / 1920
+    color: "#101a33"
+    property int stage                 // da 0 a 6, lo cambia KSplash
 
     Image {
-        id: logo
-        source: "images/forkos-logo.svg"
-        fillMode: Image.PreserveAspectFit
-        width: Math.round(150 * root.unit)
-        sourceSize.width: width * 2
-        smooth: true
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((root.height - paintedHeight) * 0.45)
+        anchors.fill: parent
+        source: "images/sfondo.png"
+        fillMode: Image.PreserveAspectCrop
+        visible: wall.status !== Image.Ready
+    }
+    Image {
+        id: wall
+        anchors.fill: parent
+        source: String(StandardPaths.writableLocation(StandardPaths.GenericDataLocation)) + "/forkos/sfondo-sfocato.jpg"
+        fillMode: Image.PreserveAspectCrop
+        cache: false
+    }
+    Rectangle { anchors.fill: parent; color: "#0a0e18"; opacity: 0.28 }
+
+    Loader { id: user; source: "User.qml" }
+    readonly property string userName: user.item ? (user.item.fullName || user.item.loginName || "") : ""
+    readonly property real s: Math.max(0.75, Math.min(1.4, height / 900))
+
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height * 0.326
+        spacing: Math.round(12 * root.s)
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.round(96 * root.s); height: width
+            Rectangle {
+                anchors.fill: parent; radius: width / 2
+                gradient: Gradient { GradientStop { position: 0; color: "#7aa7ff" } GradientStop { position: 1; color: "#2563EB" } }
+                Text {
+                    anchors.centerIn: parent
+                    text: (root.userName || "F").charAt(0).toUpperCase()
+                    color: "white"; font.family: "Inter"; font.pixelSize: Math.round(parent.width * 0.42); font.weight: Font.DemiBold
+                }
+            }
+            Loader {
+                anchors.fill: parent
+                active: GraphicsInfo.api !== GraphicsInfo.Software && !!user.item && String(user.item.faceIconUrl) !== ""
+                source: "Face.qml"
+                onLoaded: item.source = user.item.faceIconUrl
+            }
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: root.userName || "Benvenuto"
+            color: "white"; font.family: "Inter"; font.pixelSize: Math.round(19 * root.s); font.weight: Font.DemiBold
+        }
     }
 
-    Item {
-        id: track
-        width: Math.round(220 * root.unit)
-        height: Math.max(3, Math.round(4 * root.unit))
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((root.height - height) * 0.62)
-        clip: true
-
-        Rectangle { anchors.fill: parent; radius: height / 2; color: "#ffffff"; opacity: 0.16 }
-
-        // Due segmenti con le stesse curve dell'anteprima approvata.
+    // La barra segue i passaggi di KSplash; tra uno e l'altro avanza piano,
+    // senza mai superare il passaggio successivo.
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height * 0.611
+        width: 220; height: 6; radius: 3
+        color: Qt.rgba(1, 1, 1, 0.22)
         Rectangle {
-            id: segA
-            property real l: -35
-            property real r: 100
-            x: track.width * l / 100
-            width: Math.max(0, track.width * (100 - r - l) / 100)
-            height: track.height; radius: height / 2; color: "#ffffff"
-        }
-        Rectangle {
-            id: segB
-            property real l: -200
-            property real r: 100
-            x: track.width * l / 100
-            width: Math.max(0, track.width * (100 - r - l) / 100)
-            height: track.height; radius: height / 2; color: "#ffffff"
-        }
-
-        SequentialAnimation {
-            running: true; loops: Animation.Infinite
-            ParallelAnimation {
-                NumberAnimation { target: segA; property: "l"; from: -35; to: 100; duration: 1260
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.65, 0.815, 0.735, 0.395, 1, 1] }
-                NumberAnimation { target: segA; property: "r"; from: 100; to: -90; duration: 1260
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.65, 0.815, 0.735, 0.395, 1, 1] }
+            id: bar
+            property real done: 0
+            readonly property real goal: Math.min(1, root.stage / 6)
+            height: parent.height; radius: 3; color: "white"
+            width: Math.max(height, parent.width * done)
+            visible: done > 0
+            Timer {
+                interval: 16; repeat: true; running: bar.done < 1
+                onTriggered: bar.done = bar.done < bar.goal ? Math.min(bar.goal, bar.done + Math.max(0.004, (bar.goal - bar.done) * 0.12))
+                                                           : Math.min(0.96, bar.done + (Math.min(1, bar.goal + 0.15) - bar.done) * 0.006)
             }
-            PauseAnimation { duration: 840 }
-        }
-        Timer { interval: 1150; running: true; onTriggered: animB.start() }
-        SequentialAnimation {
-            id: animB
-            running: false; loops: Animation.Infinite
-            ParallelAnimation {
-                NumberAnimation { target: segB; property: "l"; from: -200; to: 107; duration: 1260
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.165, 0.84, 0.44, 1, 1, 1] }
-                NumberAnimation { target: segB; property: "r"; from: 100; to: -8; duration: 1260
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: [0.165, 0.84, 0.44, 1, 1, 1] }
-            }
-            PauseAnimation { duration: 840 }
         }
     }
 }

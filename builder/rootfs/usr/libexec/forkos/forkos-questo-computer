@@ -1,0 +1,207 @@
+#!/usr/bin/python3
+# ForkOS (GPL-3.0-or-later): "Questo computer" in Dolphin, come su Windows.
+#
+# Dolphin non accetta pagine personalizzate: questa è una cartella
+# (~/.local/share/forkos/Questo computer) con un collegamento per ogni disco. Il
+# nome dice lo spazio libero e l'icona, disegnata qui, contiene la barra.
+# I collegamenti non hanno estensione, altrimenti Dolphin mostrerebbe ".desktop":
+# KDE li riconosce dal contenuto.
+#
+#   forkos-questo-computer          aggiorna una volta
+#   forkos-questo-computer daemon   resta in ascolto dei dischi collegati (servizio utente)
+import hashlib
+import json
+import os
+import re
+import select
+import sys
+import time
+import xml.etree.ElementTree as ET
+from urllib.parse import quote
+
+HOME = os.path.expanduser("~")
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share")
+CFG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+FOLDER = os.path.join(DATA, "forkos", "Questo computer")
+ICONS = os.path.join(DATA, "forkos", "icone-dischi")
+PLACES = os.path.join(DATA, "user-places.xbel")
+MOUNTS = os.environ.get("FORKOS_MOUNTS") or "/proc/self/mounts"
+MARK = "X-ForkOS-Disco=true"
+SKIP_FS = {"squashfs", "tmpfs", "devtmpfs", "proc", "sysfs", "autofs", "efivarfs"}
+
+GLYPH = {
+    "disk": '<rect x="3" y="4" width="14" height="12" rx="3"/><path d="M3 11.5h14M13.5 13.8h.6"/>',
+    "usb": '<rect x="5.5" y="8" width="9" height="9" rx="2"/><path d="M7.5 8V3.5h5V8"/>',
+}
+
+
+def unescape(s):
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), s)
+
+
+def removable(dev):
+    """chiavette e dischi USB: lo dice il percorso del dispositivo nel kernel"""
+    path = os.path.realpath("/sys/class/block/" + os.path.basename(os.path.realpath(dev)))
+    return "/usb" in path or "/mmc" in path
+
+
+def disks():
+    found, seen = [], set()
+    with open(MOUNTS, encoding="utf-8", errors="surrogateescape") as f:
+        rows = [line.split(" ") for line in f]
+    for row in rows:
+        dev, mnt, fs = unescape(row[0]), unescape(row[1]), row[2]
+        root = mnt == "/"
+        if not root and (fs in SKIP_FS or dev in seen or not dev.startswith("/dev/") or dev.startswith("/dev/loop")
+                         or not re.match(r"^(/media/|/run/media/|/mnt(/|$)|/home$)", mnt)):
+            continue
+        try:
+            st = os.statvfs(mnt)
+        except OSError:
+            continue
+        total, free = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
+        if total <= 0:
+            continue
+        seen.add(dev)
+        name = "Disco principale" if root else "Home" if mnt == "/home" else os.path.basename(mnt.rstrip("/")) or mnt
+        found.append({"name": name, "mount": mnt, "total": total, "free": free, "kind": "usb" if not root and removable(dev) else "disk"})
+    found.sort(key=lambda d: (d["mount"] != "/", d["kind"] == "usb", d["name"].lower()))
+    return found
+
+
+def size(n):
+    v, unit = (n / 1e12, "TB") if n >= 1e12 else (n / 1e9, "GB") if n >= 1e9 else (n / 1e6, "MB")
+    text = "%.1f" % v if v < 10 else "%.0f" % v
+    return (text[:-2] if text.endswith(".0") else text).replace(".", ",") + " " + unit
+
+
+def accent():
+    try:
+        with open(os.path.join(CFG, "kdeglobals"), encoding="utf-8", errors="replace") as f:
+            m = re.search(r"^AccentColor=(\d+),(\d+),(\d+)", f.read(), re.M)
+        if m:
+            return "#%02x%02x%02x" % tuple(min(255, int(x)) for x in m.groups())
+    except OSError:
+        pass
+    return "#2563EB"
+
+
+def write(path, text):
+    try:
+        with open(path, encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except (OSError, ValueError):
+        pass
+    tmp = os.path.join(os.path.dirname(path), "." + hashlib.md5(path.encode("utf-8", "surrogateescape")).hexdigest() + ".tmp")
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def icon(kind, used, color):
+    pct = max(0, min(100, round(used * 50) * 2))     # a passi del 2%: poche icone diverse
+    color = "#FF5F57" if used > 0.9 else color
+    path = os.path.join(ICONS, "%s-%d-%s.svg" % (kind, pct, color.lstrip("#").lower()))
+    write(path, '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">'
+          '<rect x="6" y="12" width="84" height="72" rx="15" fill="#39404e"/>'
+          '<g transform="translate(32 18) scale(1.6)" fill="none" stroke="#cfdcf5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">%s</g>'
+          '<rect x="16" y="62" width="64" height="10" rx="5" fill="#1b1f28"/>'
+          '<rect x="16" y="62" width="%.1f" height="10" rx="5" fill="%s"/></svg>\n' % (GLYPH[kind], max(10, 64 * pct / 100), color))
+    return path
+
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace("\n", " ")
+
+
+def refresh():
+    os.makedirs(FOLDER, exist_ok=True)
+    os.makedirs(ICONS, exist_ok=True)
+    write(os.path.join(FOLDER, ".directory"), "[Desktop Entry]\nName=Questo computer\nIcon=computer\n")
+    color, wanted, icons = accent(), {}, set()
+    for d in disks():
+        base = "%s – %s liberi su %s" % (d["name"].replace("/", "-"), size(d["free"]), size(d["total"]))
+        name, n = base, 2
+        while name in wanted:
+            name, n = "%s (%d)" % (base, n), n + 1
+        img = icon(d["kind"], 1 - d["free"] / d["total"], color)
+        icons.add(os.path.basename(img))
+        url = "file://" + quote(d["mount"].encode("utf-8", "surrogateescape"))
+        wanted[name] = "[Desktop Entry]\nType=Link\nName=%s\nIcon=%s\nURL=%s\n%s\n" % (esc(d["name"]), esc(img), url, MARK)
+    for name, text in wanted.items():
+        write(os.path.join(FOLDER, name), text)
+    # via i collegamenti vecchi: solo quelli creati qui, mai file dell'utente
+    for name in os.listdir(FOLDER):
+        path = os.path.join(FOLDER, name)
+        if name in wanted or name == ".directory" or os.path.islink(path) or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                ours = MARK in f.read(4096)
+            if ours:
+                os.unlink(path)
+        except OSError:
+            pass
+    for name in os.listdir(ICONS):
+        if name.endswith(".svg") and name not in icons:
+            os.unlink(os.path.join(ICONS, name))
+
+
+def add_place():
+    """voce nella barra a sinistra di Dolphin, una volta sola: se la togli non torna"""
+    done = os.path.join(DATA, "forkos", "questo-computer.json")
+    if os.path.exists(done):
+        return
+    href = "file://" + quote(FOLDER)
+    ns = {"bookmark": "http://www.freedesktop.org/standards/desktop-bookmarks",
+          "mime": "http://www.freedesktop.org/standards/shared-mime-info", "kdepriv": "http://www.kde.org/kdepriv"}
+    for k, v in ns.items():
+        ET.register_namespace(k, v)
+    try:
+        root = ET.parse(PLACES).getroot()
+    except FileNotFoundError:
+        root = ET.Element("xbel")
+    except (OSError, ET.ParseError):
+        return                       # file rovinato: non lo tocchiamo
+    if not any(b.get("href") == href for b in root.iter("bookmark")):
+        b = ET.Element("bookmark", {"href": href})
+        ET.SubElement(b, "title").text = "Questo computer"
+        info = ET.SubElement(b, "info")
+        meta = ET.SubElement(info, "metadata", {"owner": "http://freedesktop.org"})
+        ET.SubElement(meta, "{%s}icon" % ns["bookmark"], {"name": "computer"})
+        kde = ET.SubElement(info, "metadata", {"owner": "http://www.kde.org"})
+        ET.SubElement(kde, "ID").text = "%d/0" % int(time.time())
+        kids = list(root)
+        at = next((i for i, k in enumerate(kids) if k.tag in ("bookmark", "separator", "folder")), len(kids))
+        root.insert(at, b)
+        # Con una voce sola e senza versione, KDE aggiunge da sé Home, Documenti ecc.
+        # (kfileplacesmodel.cpp: le voci di serie si creano se la versione è vecchia).
+        text = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n' + ET.tostring(root, encoding="unicode") + "\n"
+        os.makedirs(DATA, exist_ok=True)
+        with open(PLACES + ".forkos", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(PLACES + ".forkos", PLACES)
+    write(done, json.dumps({"voce": True}) + "\n")
+
+
+def daemon():
+    # il kernel segnala da solo dischi montati e smontati; lo spazio libero si
+    # ricontrolla ogni 30 secondi (una lettura, niente scritture se non cambia)
+    with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
+        poll = select.poll()
+        poll.register(f, select.POLLPRI | select.POLLERR)
+        while True:
+            if poll.poll(30000):
+                time.sleep(0.3)
+            try:
+                refresh()
+            except OSError as e:
+                print("forkos-questo-computer: %s" % e, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    refresh()
+    add_place()
+    if sys.argv[1:] == ["daemon"]:
+        daemon()

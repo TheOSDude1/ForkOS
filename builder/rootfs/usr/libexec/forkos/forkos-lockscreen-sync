@@ -6,6 +6,11 @@
 # da sola. Questo script scrive ~/.config/forkos/LockConfig.qml (un file QML
 # che la schermata carica con un Loader) con layout, orologio e sfondo.
 #
+# Prepara anche, con le stesse scelte:
+# - ~/.local/share/forkos/sfondo-sfocato.jpg per il caricamento dopo la password;
+# - /var/lib/forkos/accesso/<uid>.json e .jpg, da cui il servizio di sistema
+#   forkos-accesso aggiorna la schermata di accesso (SDDM).
+#
 # Parte all'accesso e ogni volta che cambiano forkosrc, lo sfondo del desktop o
 # kscreenlockerrc (unità systemd forkos-lockscreen-sync.path), e dalle Impostazioni.
 import glob
@@ -13,10 +18,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 
 HOME = os.path.expanduser("~")
 CFG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
 DEFAULT_WALL = "/usr/share/wallpapers/ForkOS/"
+DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"), "forkos")
+ACCESSO = os.environ.get("FORKOS_ACCESSO") or "/var/lib/forkos/accesso"
 LOCK_DEFAULTS = {"Layout": "center", "Weight": "light", "Size": "big", "Color": "white",
                  "H24": "true", "Seconds": "false", "Date": "true"}
 
@@ -75,6 +83,88 @@ def desktop_wallpaper():
     return best
 
 
+def replace_text(path, text):
+    """scrive solo se cambia (chi segue il file non riparte per niente)"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def stamp(img):
+    return "%s|%d" % (img, int(os.stat(img).st_mtime))
+
+
+def load_image(img):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QImageReader
+    rd = QImageReader(img)
+    rd.setAutoTransform(True)
+    size = rd.size()
+    if size.isValid() and size.width() > 2560:
+        rd.setScaledSize(QSize(2560, max(1, size.height() * 2560 // size.width())))
+    out = rd.read()
+    if out.isNull():
+        raise ValueError(rd.errorString())
+    return out
+
+
+def save_jpg(image, path, quality):
+    tmp = path + ".tmp"
+    if not image.save(tmp, "JPG", quality):
+        raise OSError("impossibile scrivere " + path)
+    os.replace(tmp, path)
+
+
+def blur(image):
+    """sfocatura forte: rimpicciolire e ingrandire a passi, senza scheda grafica"""
+    from PySide6.QtCore import Qt
+    mode = (Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    w, h = 1280, max(1, 1280 * image.height() // image.width())
+    small = image.scaled(w // 32, max(1, h // 32), *mode)
+    for d in (16, 8, 4, 2, 1):
+        small = small.scaled(w // d, max(1, h // d), *mode)
+    return small
+
+
+def prepare_blur(img):
+    """sfondo del caricamento: quello del desktop, già sfocato"""
+    out, mark = os.path.join(DATA, "sfondo-sfocato.jpg"), os.path.join(DATA, "sfondo-sfocato.txt")
+    try:
+        with open(mark, encoding="utf-8") as f:
+            if f.read() == stamp(img) and os.path.exists(out):
+                return
+    except OSError:
+        pass
+    os.makedirs(DATA, exist_ok=True)
+    save_jpg(blur(load_image(img)), out, 88)
+    replace_text(mark, stamp(img))
+
+
+def publish(lock, img):
+    """scelte per la schermata di accesso: prima l'immagine, poi il file che la annuncia"""
+    if not os.path.isdir(ACCESSO):
+        return
+    base = os.path.join(ACCESSO, str(os.getuid()))
+    data = json.dumps(dict(lock, image=stamp(img)), sort_keys=True)
+    try:
+        with open(base + ".json", encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = {}
+    if old.get("image") != stamp(img) or not os.path.exists(base + ".jpg"):
+        save_jpg(load_image(img), base + ".jpg", 90)
+    replace_text(base + ".json", data)
+
+
 def main():
     fork = kgroups(os.path.join(CFG, "forkosrc"))
     lock = dict(LOCK_DEFAULTS)
@@ -108,20 +198,14 @@ def main():
         t = "bool" if isinstance(v, bool) else "string"
         lines.append("    property %s %s: %s" % (t, k, json.dumps(v)))
     lines.append("}")
-    out_dir = os.path.join(CFG, "forkos")
-    os.makedirs(out_dir, exist_ok=True)
-    out = os.path.join(out_dir, "LockConfig.qml")
-    text = "\n".join(lines) + "\n"
-    try:
-        with open(out, encoding="utf-8") as f:
-            if f.read() == text:
-                return
-    except OSError:
-        pass
-    tmp = out + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, out)
+    replace_text(os.path.join(CFG, "forkos", "LockConfig.qml"), "\n".join(lines) + "\n")
+
+    # la parte lenta (immagini) per ultima; un errore non tocca la schermata di blocco
+    for job in (lambda: prepare_blur(resolve(desk) or resolve(DEFAULT_WALL)), lambda: publish(lock, img)):
+        try:
+            job()
+        except (OSError, ValueError, ImportError) as e:
+            print("forkos-lockscreen-sync: %s" % e, file=sys.stderr)
 
 
 if __name__ == "__main__":

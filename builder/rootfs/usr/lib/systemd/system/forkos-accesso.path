@@ -1,0 +1,9 @@
+[Unit]
+Description=ForkOS: segue sfondo e layout scelti per la schermata di accesso
+
+[Path]
+PathChanged=/var/lib/forkos/accesso
+Unit=forkos-accesso.service
+
+[Install]
+WantedBy=multi-user.target

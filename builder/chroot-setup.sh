@@ -185,7 +185,22 @@ done
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
     /usr/share/plymouth/themes/forkos/forkos.plymouth 300
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/forkos/forkos.plymouth
-for f in /usr/share/plymouth/themes/forkos/watermark.png /usr/share/plymouth/themes/forkos/throbber-0001.png \
+# Spegnimento e riavvio: stesso Plymouth con il tema della scritta. plymouthd
+# sceglie il tema dalla riga del kernel: gliene passiamo una nostra.
+for pair in poweroff:spegnimento reboot:riavvio; do
+    unit="plymouth-${pair%%:*}.service"; theme="forkos-${pair#*:}"
+    test -f "/usr/share/plymouth/themes/$theme/$theme.plymouth"
+    exe=$(sed -n 's/^ExecStart=//p' "/usr/lib/systemd/system/$unit" | head -n1)
+    case "$exe" in
+        */plymouthd\ --mode=*)
+            mkdir -p "/etc/systemd/system/$unit.d"
+            printf '[Service]\nExecStart=\nExecStart=%s "--kernel-command-line=quiet splash plymouth.splash=%s"\n' \
+                "$exe" "$theme" > "/etc/systemd/system/$unit.d/forkos.conf"
+            cat "/etc/systemd/system/$unit.d/forkos.conf" ;;
+        *) echo "::warning::$unit diverso dal previsto ($exe): allo spegnimento resta il logo" ;;
+    esac
+done
+for f in /usr/share/plymouth/themes/forkos/watermark.png /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/splash/images/sfondo.png /usr/share/plymouth/themes/forkos/throbber-0001.png \
          /usr/share/calamares/branding/forkos/branding.desc /usr/share/calamares/branding/forkos/welcome.png \
          /usr/share/wallpapers/ForkOS/contents/images/3840x2160.png \
          /usr/share/wallpapers/ForkOS/contents/images_dark/3840x2160.png \
@@ -251,12 +266,34 @@ else
 fi
 # opzioni della schermata di blocco preparate all'accesso e a ogni modifica
 systemctl --global enable forkos-lockscreen-sync.service forkos-lockscreen-sync.path
+# le stesse scelte per la schermata di accesso (SDDM), controllate dal sistema
+test -x /usr/libexec/forkos/forkos-accesso
+systemd-tmpfiles --create forkos-accesso.conf
+test -k /var/lib/forkos/accesso
+ln -sfn /var/lib/forkos/schermata/theme.conf.user /usr/share/sddm/themes/forkos/theme.conf.user
+systemctl enable forkos-accesso.path
 
 # Dolphin ForkOS: barra in alto, tasto destro, barra a sinistra
 test -f /usr/share/forkos/data/kxmlgui5/dolphin/dolphinui.rc && test -f /usr/share/forkos/xdg/dolphinrc
 test -f /etc/skel/.local/share/user-places.xbel
 grep -q 'version="148"' /usr/share/forkos/data/kxmlgui5/dolphin/dolphinui.rc
 dpkg-query -W -f='Dolphin ${Version}\n' dolphin || true
+
+# "Questo computer": cartella con i dischi e lo spazio libero
+test -x /usr/libexec/forkos/forkos-questo-computer
+systemctl --global enable forkos-questo-computer.service
+# KDE deve riconoscere i collegamenti ai dischi dal contenuto (non hanno estensione)
+QC=$(mktemp -d)
+HOME=$QC XDG_DATA_HOME=$QC XDG_CONFIG_HOME=$QC /usr/libexec/forkos/forkos-questo-computer
+HOME=$QC python3 - "$QC/forkos/Questo computer" <<'PY' || echo "::warning::Questo computer: i collegamenti ai dischi non sono riconosciuti da KDE"
+import os, sys
+from PySide6.QtCore import QMimeDatabase
+names = [n for n in os.listdir(sys.argv[1]) if n != ".directory"]
+kinds = [QMimeDatabase().mimeTypeForFile(os.path.join(sys.argv[1], n)).name() for n in names]
+print("Questo computer:", list(zip(names, kinds)))
+sys.exit(not kinds or any(k != "application/x-desktop" for k in kinds))
+PY
+rm -rf "$QC"
 
 # Impostazioni ForkOS
 test -x /usr/bin/forkos-impostazioni && test -f /usr/share/forkos/impostazioni/Main.qml
@@ -386,7 +423,7 @@ done
 for d in /usr/share/plymouth/themes/*/; do
     d="${d%/}"
     case "$(basename "$d")" in
-        forkos|details|text|ubuntu-text) ;;
+        forkos|forkos-spegnimento|forkos-riavvio|details|text|ubuntu-text) ;;
         *) remove_theme "$d" ;;
     esac
 done

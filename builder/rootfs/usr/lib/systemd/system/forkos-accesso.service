@@ -1,0 +1,14 @@
+[Unit]
+Description=ForkOS: aggiorna la schermata di accesso
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/forkos/forkos-accesso
+# può scrivere solo nella cartella della schermata di accesso
+ProtectSystem=strict
+ReadWritePaths=/var/lib/forkos/schermata
+ProtectHome=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH

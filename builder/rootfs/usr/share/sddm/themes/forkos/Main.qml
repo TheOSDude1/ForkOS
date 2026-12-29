@@ -1,6 +1,10 @@
 /*
  * Schermata di accesso ForkOS (tema SDDM, GPL-3.0-or-later).
- * Anteprima approvata: docs/mockups/forkos-login.html
+ * Stesso disegno della schermata di blocco (share/forkos/lockscreen/LockScreen.qml):
+ * sfondo, orologio e layout arrivano da theme.conf.user, scritto da
+ * /usr/libexec/forkos/forkos-accesso con le scelte dell'ultimo utente che le ha
+ * cambiate. In più: scelta dell'utente, sessione, sospendi, riavvia, spegni.
+ * Anteprima approvata: docs/mockups/forkos-fase3-4.html
  * Usa solo QtQuick (e QtQuick.Effects per la sfocatura, se c'è la grafica
  * accelerata): niente moduli di Plasma, così funziona anche prima dell'accesso.
  */
@@ -11,6 +15,11 @@ Rectangle {
     id: root
     width: 1280; height: 800
     color: config.color || "#1d3c8f"
+
+    // ---------- scelte fatte in Impostazioni → Sfondo e stili → Lock screen ----------
+    function opt(k, d) { var v = config[k]; return v === undefined || v === null || String(v) === "" ? d : String(v); }
+    readonly property string layoutId: { var l = opt("forkosLayout", "center"); return l === "left" || l === "bottom" ? l : "center"; }
+    readonly property bool centered: layoutId === "center"
 
     // ---------- stato ----------
     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
@@ -66,6 +75,8 @@ Rectangle {
             asynchronous: false
             sourceSize.width: Math.min(3840, root.width * 1.2)
             sourceSize.height: Math.min(2160, root.height * 1.2)
+            // immagine sparita o rovinata: si torna allo sfondo di ForkOS
+            onStatusChanged: if (status === Image.Error && config.defaultBackground && String(source).indexOf(config.defaultBackground) < 0) source = config.defaultBackground
             visible: !blurLoader.active || blurLoader.status !== Loader.Ready
         }
         Loader {
@@ -74,35 +85,43 @@ Rectangle {
             active: !root.softwareRendering && wall.status === Image.Ready
             source: "Blur.qml"
             layer.enabled: true          // sfocatura calcolata una volta sola, non a ogni fotogramma
-            onLoaded: { item.source = wall; item.amount = Qt.binding(() => root.done ? 0 : 1); }
+            onLoaded: { item.source = wall; item.amount = 1; }
         }
-        Rectangle { anchors.fill: parent; color: "#0a0e18"; opacity: root.done ? 0 : 0.18; Behavior on opacity { NumberAnimation { duration: 600 } } }
+        Rectangle { anchors.fill: parent; color: "#0a0e18"; opacity: 0.26 }
     }
     // velo nero che si apre all'avvio
     Rectangle { id: curtain; anchors.fill: parent; color: "black"; opacity: 1 }
 
-    // ---------- orologio ----------
+    // ---------- orologio (come nella schermata di blocco) ----------
     Column {
         id: clock
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height * 0.07
+        spacing: 6
+        x: root.centered ? (root.width - width) / 2 : root.width * 0.07
+        y: root.layoutId === "bottom" ? root.height * 0.82 - height : root.height * (root.centered ? 0.1 : 0.09)
+        scale: root.centered ? 0.82 : 1
+        transformOrigin: root.centered ? Item.Top : Item.TopLeft
         opacity: 0
         transform: Translate { id: clockT; y: -30 }
         property date now: new Date()
+        readonly property bool h24: root.opt("forkosH24", "true") !== "false"
         Timer { interval: 1000; running: true; repeat: true; onTriggered: clock.now = new Date() }
         Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: { var t = Qt.locale().toString(clock.now, "dddd d MMMM"); return t.charAt(0).toLowerCase() + t.slice(1); }
-            color: "white"; font.family: "Inter"; font.pixelSize: Math.round(19 * root.s); font.weight: Font.DemiBold
-            opacity: 0.92
+            x: root.centered ? (parent.width - width) / 2 : 0
+            text: Qt.formatTime(clock.now, clock.h24 ? "HH:mm" : "h:mm")
+                  + (root.opt("forkosSeconds", "false") === "true" ? Qt.formatTime(clock.now, ":ss") : "")
+                  + (clock.h24 ? "" : Qt.formatTime(clock.now, " AP"))
+            color: root.opt("forkosColor", "white") === "accent" ? Qt.lighter(root.accent, 1.6) : "white"
+            font.family: "Inter"
+            font.pixelSize: Math.round(root.height * (root.opt("forkosSize", "big") === "small" ? 0.1 : 0.15))
+            font.weight: { var w = root.opt("forkosWeight", "light"); return w === "bold" ? Font.Bold : w === "normal" ? Font.Normal : Font.ExtraLight; }
             style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.12)
         }
         Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatTime(clock.now, "HH:mm")
-            color: "white"; font.family: "Inter"; font.pixelSize: Math.round(104 * root.s); font.weight: Font.Bold
-            font.letterSpacing: -2
-            style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.12)
+            x: root.centered ? (parent.width - width) / 2 : 0
+            visible: root.opt("forkosDate", "true") !== "false"
+            text: Qt.locale().toString(clock.now, "dddd d MMMM")
+            color: "white"; opacity: 0.88
+            font.family: "Inter"; font.pixelSize: Math.round(root.height * 0.024)
         }
     }
 
@@ -130,7 +149,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width
         height: col.height
-        y: (parent.height - height) / 2 + parent.height * 0.06
+        y: root.height * (root.layoutId === "bottom" ? 0.28 : 0.46)
         opacity: 0
         transform: [Translate { id: centerT; y: 40 }, Scale { id: centerS; origin.x: center.width / 2; origin.y: center.height / 2 }]
 
@@ -214,7 +233,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     echoMode: TextInput.Password
                     passwordCharacter: "●"
-                    color: "white"; font.family: "Inter"; font.pixelSize: 14; font.letterSpacing: 2
+                    color: "white"; font.family: "Inter"; font.pixelSize: 15
                     focus: true
                     enabled: !root.busy && !root.done
                     clip: true
@@ -273,12 +292,12 @@ Rectangle {
 
             // messaggio sotto il campo
             Text {
+                id: hint
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.message !== "" ? root.message
                     : (keyboard && keyboard.capsLock ? "Bloc Maiusc attivo" : "Premi Invio per accedere")
                 color: root.message !== "" ? "#ffd7d7" : "white"
-                opacity: root.message !== "" ? 1 : 0.75
-                font.family: "Inter"; font.pixelSize: 12
+                                font.family: "Inter"; font.pixelSize: 12
                 Behavior on color { ColorAnimation { duration: 200 } }
             }
         }
@@ -292,10 +311,10 @@ Rectangle {
         spacing: Math.round(26 * root.s)
         Repeater {
             model: [
-                { id: "session", label: "Sessione", glyph: "▤", show: sessions.count > 1 },
-                { id: "suspend", label: "Sospendi", glyph: "☾", show: sddm.canSuspend },
-                { id: "reboot", label: "Riavvia", glyph: "↻", show: sddm.canReboot },
-                { id: "off", label: "Spegni", glyph: "⏻", show: sddm.canPowerOff }
+                { id: "session", label: "Sessione", show: sessions.count > 1 },
+                { id: "suspend", label: "Sospendi", show: sddm.canSuspend },
+                { id: "reboot", label: "Riavvia", show: sddm.canReboot },
+                { id: "off", label: "Spegni", show: sddm.canPowerOff }
             ]
             delegate: Column {
                 id: pb
@@ -314,13 +333,25 @@ Rectangle {
                 }
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.round(40 * root.s); height: width; radius: width / 2
+                    width: Math.round(46 * root.s); height: width; radius: width / 2
                     color: Qt.rgba(1, 1, 1, pbArea.containsMouse ? 0.32 : 0.2)
                     border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
                     scale: pbArea.pressed ? 0.88 : (pbArea.containsMouse ? 1.08 : 1)
                     Behavior on scale { SpringAnimation { spring: 4; damping: 0.28; epsilon: 0.004 } }
                     Behavior on color { ColorAnimation { duration: 150 } }
-                    Text { anchors.centerIn: parent; text: modelData.glyph; color: "white"; font.pixelSize: Math.round(17 * root.s) }
+                    Canvas {
+                        anchors.centerIn: parent; width: 20; height: 20; scale: root.s
+                        onPaint: {
+                            var c = getContext("2d"); c.reset();
+                            c.strokeStyle = "white"; c.lineWidth = 1.7; c.lineCap = "round"; c.lineJoin = "round";
+                            c.beginPath();
+                            if (modelData.id === "session") { c.rect(2.5, 4, 15, 10); c.moveTo(7, 17.5); c.lineTo(13, 17.5); }
+                            else if (modelData.id === "suspend") { c.arc(10, 10, 7.2, 0.25, Math.PI * 1.42, false); c.bezierCurveTo(6.5, 8, 10.5, 13.5, 17, 11.8); }
+                            else if (modelData.id === "reboot") { c.arc(10, 10, 6.8, -0.5, Math.PI * 1.6, false); c.moveTo(16.4, 3); c.lineTo(16.2, 7); c.lineTo(12.3, 6.6); }
+                            else { c.arc(10, 10.6, 6.8, -Math.PI / 2 + 0.65, Math.PI * 1.5 - 0.65, false); c.moveTo(10, 2.4); c.lineTo(10, 9.4); }
+                            c.stroke();
+                        }
+                    }
                     MouseArea {
                         id: pbArea; anchors.fill: parent; hoverEnabled: true
                         onClicked: {
@@ -396,14 +427,23 @@ Rectangle {
             }
         }
     }
-    // accesso riuscito: tutto si ingrandisce un po' e svanisce, lo sfondo torna nitido
+    // accesso riuscito: restano lo sfondo sfocato e l'utente, e compare la barra;
+    // la schermata di caricamento (Splash.qml) continua da qui
     ParallelAnimation {
         running: root.done
-        NumberAnimation { target: centerS; properties: "xScale,yScale"; to: 1.08; duration: 450; easing.type: Easing.OutCubic }
-        NumberAnimation { target: center; property: "opacity"; to: 0; duration: 380 }
-        NumberAnimation { target: clock; property: "opacity"; to: 0; duration: 380 }
+        NumberAnimation { target: clock; property: "opacity"; to: 0; duration: 300 }
         NumberAnimation { target: bottom; property: "opacity"; to: 0; duration: 300 }
-        NumberAnimation { target: bg; property: "scale"; to: 1.04; duration: 900; easing.type: Easing.OutCubic }
+        NumberAnimation { target: pwPill; property: "opacity"; to: 0; duration: 220 }
+        NumberAnimation { target: hint; property: "opacity"; to: 0; duration: 220 }
+        NumberAnimation { target: track; property: "opacity"; to: 1; duration: 350 }
+        NumberAnimation { target: center; property: "y"; to: root.height * 0.326; duration: 450; easing.type: Easing.OutCubic }
+    }
+    Rectangle {
+        id: track
+        opacity: 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height * 0.611
+        width: 220; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.22)
     }
 
     MouseArea {                       // clic fuori dal menu: si chiude
@@ -414,7 +454,7 @@ Rectangle {
 
     // ---------- componenti ----------
     component Pill: Rectangle {
-        width: Math.round(250 * root.s); height: 38
+        width: 260; height: 40
         radius: height / 2
         color: Qt.rgba(1, 1, 1, 0.22)
         border.width: 1

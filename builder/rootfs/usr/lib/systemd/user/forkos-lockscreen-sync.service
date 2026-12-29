@@ -2,6 +2,8 @@
 [Unit]
 Description=ForkOS: prepara la schermata di blocco
 After=graphical-session.target
+# le impostazioni possono cambiare molte volte di fila
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

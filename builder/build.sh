@@ -35,7 +35,7 @@ trap umount_chroot EXIT
 log "Strumenti di build"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-HOSTPKGS=(debootstrap ubuntu-keyring squashfs-tools xorriso mtools dosfstools zstd rsync ca-certificates grub-common grub2-common git gtk-update-icon-cache python3 librsvg2-bin)
+HOSTPKGS=(debootstrap ubuntu-keyring squashfs-tools xorriso mtools dosfstools zstd rsync ca-certificates grub-common grub2-common git gtk-update-icon-cache python3 librsvg2-bin fontconfig fonts-inter)
 if [ "$ARCH" = amd64 ]; then HOSTPKGS+=(grub-pc-bin grub-efi-amd64-bin); else HOSTPKGS+=(grub-efi-arm64-bin); fi
 apt-get install -y --no-install-recommends "${HOSTPKGS[@]}"
 # Numero di build (commit) visibile nel menu di avvio e in /etc/forkos-release,
@@ -127,8 +127,6 @@ test -f "$CHROOT/usr/share/icons/WhiteSur-cursors/index.theme"
 
 mkdir -p "$CHROOT/usr/share/forkos/logos"
 cp "$REPO"/branding/logos/*.svg "$CHROOT/usr/share/forkos/logos/"
-mkdir -p "$CHROOT/usr/share/plasma/look-and-feel/org.forkos.desktop/contents/splash/images"
-cp "$REPO/branding/logos/forkos-logo.svg" "$CHROOT/usr/share/plasma/look-and-feel/org.forkos.desktop/contents/splash/images/"
 mkdir -p "$CHROOT/usr/share/icons/hicolor/scalable/apps"
 cp "$REPO/branding/logos/forkos-icon-dark.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/forkos.svg"
 

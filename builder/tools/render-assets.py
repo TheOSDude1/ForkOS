@@ -5,10 +5,13 @@ Uso:  python3 render-assets.py <repo> <radice del chroot>
 
 Produce:
   - schermata di avvio Plymouth: logo con scritta + barra di caricamento continua
+  - schermate di spegnimento e riavvio: stessa barra, con la scritta al posto del logo
+  - sfondo sfocato del caricamento dopo la password (primo accesso)
   - immagini dell'installer Calamares (logo, icona, immagine di benvenuto)
   - sfondi "Biforcazione" 3840x2160 chiaro e scuro (pacchetto sfondi di Plasma)
 Tutte le grafiche sono originali di ForkOS (vedi TRADEMARKS.md).
 """
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -89,6 +92,21 @@ for i in range(FRAMES):
            f'<g clip-path="url(#c)">{"".join(shapes)}</g></svg>')
     render(svg, PLY / f"throbber-{i + 1:04d}.png")
 
+# ------------------------------------------------ Plymouth (spegnimento e riavvio)
+# Temi a parte: Plymouth mostra il logo in tutte le fasi, quindi al posto del logo
+# ("watermark") c'è la scritta, già disegnata in Inter.
+if "Inter" not in subprocess.run(["fc-match", "Inter"], capture_output=True, text=True, check=True).stdout:
+    sys.exit("render-assets: manca il font Inter (pacchetto fonts-inter)")
+theme = (REPO / "builder/rootfs/usr/share/plymouth/themes/forkos/forkos.plymouth").read_text(encoding="utf-8")
+for name, text in (("forkos-spegnimento", "Spegnimento in corso"), ("forkos-riavvio", "Riavvio in corso")):
+    out = PLY.parent / name
+    render(f'<svg xmlns="http://www.w3.org/2000/svg" width="460" height="54"><text x="230" y="38" text-anchor="middle" '
+           f'font-family="Inter" font-size="32" font-weight="500" fill="#ffffff">{text}</text></svg>', out / "watermark.png")
+    for frame in PLY.glob("throbber-*.png"):
+        shutil.copy(frame, out)
+    (out / f"{name}.plymouth").write_text(
+        theme.replace("Name=ForkOS", f"Name=ForkOS: {text}").replace("themes/forkos\n", f"themes/{name}\n"), encoding="utf-8")
+
 # ------------------------------------------------------------ Calamares (installer)
 CAL = ROOT / "usr/share/calamares/branding/forkos"
 render_file(LOGOS / "forkos-logo.svg", CAL / "logo.png", 140)
@@ -122,6 +140,11 @@ for folder, (bg0, bg1, c0, c1, o1, o2) in WALL.items():
 </svg>'''
     render(svg, WP / folder / "3840x2160.png", 3840, 2160)
     render(svg, WP / folder / "1920x1080.png", 1920, 1080)
+    if folder == "images_dark":    # il tema di serie è scuro
+        # lo stesso, sfocato: caricamento al primo accesso (poi lo prepara forkos-lockscreen-sync)
+        soft = svg.replace("<defs>", '<defs><filter id="f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="42"/></filter>') \
+                  .replace('<path d', '<g filter="url(#f)"><path d', 1).replace("</svg>", "</g></svg>")
+        render(soft, ROOT / "usr/share/plasma/look-and-feel/org.forkos.desktop/contents/splash/images/sfondo.png", 1280, 720)
 render(svg.replace('width="3840" height="2160"', 'width="800" height="450"'), WP / "screenshot.png", 800, 450)
 
 print("Immagini ForkOS generate:")

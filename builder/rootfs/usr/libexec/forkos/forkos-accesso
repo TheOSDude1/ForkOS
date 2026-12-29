@@ -1,0 +1,77 @@
+#!/usr/bin/python3
+# ForkOS (GPL-3.0-or-later): porta sfondo e layout scelti dall'utente nella
+# schermata di accesso (SDDM), che parte prima di entrare in un utente.
+#
+# Gli utenti lasciano le loro scelte in /var/lib/forkos/accesso (<uid>.json e
+# <uid>.jpg, scritti da forkos-lockscreen-sync). Questo script gira come root
+# (forkos-accesso.path), prende le più recenti, le controlla e scrive
+# /var/lib/forkos/schermata/theme.conf.user, collegato al tema SDDM.
+# I file degli utenti non sono fidati: niente collegamenti, solo valori previsti.
+import json
+import os
+import pwd
+import re
+import stat
+import sys
+
+SRC = os.environ.get("FORKOS_ACCESSO") or "/var/lib/forkos/accesso"
+OUT = os.environ.get("FORKOS_SCHERMATA") or "/var/lib/forkos/schermata"
+MAX_IMAGE = 40 * 1024 * 1024
+ALLOWED = {"Layout": ("center", "left", "bottom"), "Weight": ("light", "normal", "bold"), "Size": ("big", "small"),
+           "Color": ("white", "accent"), "H24": ("true", "false"), "Seconds": ("true", "false"), "Date": ("true", "false")}
+
+
+def read_own(name, uid, limit):
+    """contenuto di un file normale che appartiene davvero a quell'utente"""
+    fd = os.open(os.path.join(SRC, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != uid or st.st_nlink != 1 or st.st_size > limit:
+            raise ValueError("file non accettato: " + name)
+        return f.read(limit + 1)[:limit]
+
+
+def replace(name, data):
+    path = os.path.join(OUT, name)
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def candidates():
+    found = []
+    for name in os.listdir(SRC):
+        m = re.fullmatch(r"(\d{1,10})\.json", name)
+        if m:
+            try:
+                found.append((os.lstat(os.path.join(SRC, name)).st_mtime, int(m.group(1))))
+            except OSError:
+                pass
+    return [uid for _, uid in sorted(found, reverse=True)]
+
+
+def main():
+    for uid in candidates():
+        try:
+            pwd.getpwuid(uid)
+            opts = json.loads(read_own("%d.json" % uid, uid, 8192))
+            image = read_own("%d.jpg" % uid, uid, MAX_IMAGE)
+            if not isinstance(opts, dict) or not image.startswith(b"\xff\xd8\xff"):
+                raise ValueError("dati non validi")
+        except (OSError, KeyError, ValueError) as e:
+            print("forkos-accesso: utente %d saltato (%s)" % (uid, e), file=sys.stderr)
+            continue
+        lines = ["[General]", "type=image", "background=%s/sfondo.jpg" % OUT]
+        for key, values in ALLOWED.items():
+            v = opts.get(key)
+            lines.append("forkos%s=%s" % (key, v if v in values else values[0]))
+        os.makedirs(OUT, exist_ok=True)
+        replace("sfondo.jpg", image)
+        replace("theme.conf.user", ("\n".join(lines) + "\n").encode())
+        return
+
+
+if __name__ == "__main__":
+    main()

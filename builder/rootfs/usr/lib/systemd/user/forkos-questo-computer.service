@@ -1,0 +1,13 @@
+[Unit]
+Description=ForkOS: dischi e spazio libero in "Questo computer"
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/libexec/forkos/forkos-questo-computer daemon
+Restart=on-failure
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=graphical-session.target
