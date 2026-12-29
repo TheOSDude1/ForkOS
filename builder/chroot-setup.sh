@@ -223,6 +223,15 @@ test -f /usr/share/forkos/note/Main.qml
 test -f /usr/share/forkos/promemoria/Main.qml
 test -f /usr/share/plasma/plasmoids/org.forkos.barmenu/contents/ui/StatoView.qml
 test -f /usr/share/plasma/plasmoids/org.forkos.barmenu/contents/ui/Popups.qml
+# Modifica di widget, barra e dock sul desktop
+test -x /usr/libexec/forkos/forkos-desktop && test -x /usr/bin/forkos-modifica
+for f in Livello Finestra Modifica ModificaWidget ModificaBarra; do test -f "/usr/share/forkos/modifica/$f.qml"; done
+for w in launcher logomenu widgets; do test -f "/usr/share/plasma/plasmoids/org.forkos.$w/contents/ui/EditHook.qml"; done
+test -f /usr/share/plasma/plasmoids/org.forkos.island/contents/ui/HomeView.qml
+test -f /usr/share/plasma/plasmoids/org.forkos.barmenu/contents/ui/BatteryIcon.qml
+# il desktop del primo accesso è la somma dei file dello stile Mac
+(cd /usr/share/forkos/layouts && cat common.js mac.js wallpaper.js widgets.js) \
+    | cmp - /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
 python3 -c "import PySide6.QtQuick" || echo "::warning::PySide6 (QtQuick) mancante: Calcolatrice, Note e Promemoria non partiranno"
 python3 -c "import dbus, dbus.service; from dbus.mainloop.glib import DBusGMainLoop; from gi.repository import GLib" \
     || echo "::warning::python3-dbus/python3-gi mancanti: il pannello Stato non vedrà le app in background"

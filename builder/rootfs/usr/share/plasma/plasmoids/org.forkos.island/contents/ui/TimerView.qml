@@ -25,7 +25,7 @@ ColumnLayout {
                 ctx.reset();
                 ctx.lineWidth = 7;
                 ctx.lineCap = "round";
-                ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.12);
+                ctx.strokeStyle = tv.island.softColor;
                 ctx.beginPath(); ctx.arc(35, 35, 29, 0, 2 * Math.PI); ctx.stroke();
                 if (progress > 0) {
                     ctx.strokeStyle = tv.island.timerColor;
@@ -39,11 +39,12 @@ ColumnLayout {
     RowLayout {
         spacing: 10
         CircleButton {
+            island: tv.island
             primary: true
             icon: tv.island.timerRunning ? "media-playback-pause" : "media-playback-start"
             onClicked: tv.island.toggleTimer()
         }
-        CircleButton { label: "+1 min"; onClicked: tv.island.addMinute() }
-        CircleButton { icon: "window-close"; onClicked: tv.island.cancelTimer() }
+        CircleButton { island: tv.island; label: "+1 min"; onClicked: tv.island.addMinute() }
+        CircleButton { island: tv.island; icon: "window-close"; onClicked: tv.island.cancelTimer() }
     }
 }

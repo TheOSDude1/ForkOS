@@ -11,6 +11,7 @@ Item {
     Column {
         id: col
         x: 4
+        anchors.verticalCenter: parent.verticalCenter
         layer.enabled: true
         layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 0.8; shadowColor: Qt.rgba(0, 0, 0, 0.35); shadowVerticalOffset: 1; shadowHorizontalOffset: 0 }
         Text {

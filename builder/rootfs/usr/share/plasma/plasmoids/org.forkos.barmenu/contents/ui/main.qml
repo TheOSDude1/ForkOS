@@ -23,13 +23,14 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     // nessun disco collegato: il pannello nasconde del tutto l'icona
-    readonly property bool hideMe: kind === "devices" && devs.length === 0 && !panelOpen
+    readonly property bool hideMe: !panelOpen && (kind === "devices" ? devs.length === 0 : kind === "battery" ? !batt.available : false)
     Plasmoid.status: hideMe ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
     toolTipMainText: kind === "calendar" ? Qt.formatDate(now, "dddd d MMMM yyyy")
                    : kind === "network" ? "Reti" : kind === "devices" ? "Dischi e dispositivi"
-                   : kind === "stato" ? "Stato" : "Notifiche"
-    toolTipSubText: kind === "network" ? netSummary
+                   : kind === "stato" ? "Stato" : kind === "battery" ? "Batteria" : kind === "weather" ? "Meteo" : "Notifiche"
+    toolTipSubText: kind === "network" ? netSummary : kind === "battery" ? batteryText
+                  : kind === "weather" ? (wx.temp !== undefined ? wx.city + ", " + wx.temp + "° " + wx.text : "")
                   : kind === "notifications" ? (notifCount > 0 ? notifCount + " notifiche" : "Nessuna notifica nuova") : ""
 
     // ---------- comandi ----------
@@ -121,8 +122,30 @@ PlasmoidItem {
         stato("phone " + q(id) + " " + action);
     }
 
+    // ---------- batteria e meteo (elementi facoltativi della barra) ----------
+    property var batt: ({ available: false, value: 0, charging: false })
+    property string battPercent: "in"
+    readonly property string batteryText: !batt.available ? "Nessuna batteria" : batt.value + "%" + (batt.charging ? ", in carica" : "")
+    readonly property string battCmd: "/usr/libexec/forkos/forkos-qs status"
+    property var wx: ({})
+    property string city: ""
+    readonly property string prefCmd: "sed -n '/^\\[\\(Widgets\\|Style\\)\\]/,/^\\[/p' \"$HOME/.config/forkosrc\" 2>/dev/null; echo"
+    function refreshWeather() { run("/usr/libexec/forkos/forkos-meteo " + q(city || "Roma")); }
+    onCityChanged: if (kind === "weather") refreshWeather()
+    Timer { interval: 5000; repeat: true; triggeredOnStart: true; running: root.kind === "battery" || root.kind === "weather"; onTriggered: root.run(root.prefCmd) }
+    Timer { interval: 20000; repeat: true; triggeredOnStart: true; running: root.kind === "battery"; onTriggered: root.run(root.battCmd) }
+    Timer { interval: 20 * 60 * 1000; repeat: true; running: root.kind === "weather"; onTriggered: root.refreshWeather() }
+
     function handle(cmd, out) {
+        if (cmd === prefCmd) {
+            var m = out.match(/^BatteryPercent=(no|in|out)$/m), c = out.match(/^City=(.+)$/m);
+            battPercent = m ? m[1] : "in";
+            city = c ? c[1].trim() : "Roma";
+            return;
+        }
         var r = parse(out);
+        if (cmd === battCmd) { if (r && r.battery) batt = r.battery; return; }
+        if (cmd.indexOf("forkos-meteo") >= 0) { if (r) wx = r; return; }
         if (cmd.indexOf(statoHelper) === 0) { handleStato(cmd.substring(statoHelper.length + 1), r); return; }
         var a = cmd.substring(helper.length + 1);
         if (a === "net") { if (r) net = r; }
@@ -289,7 +312,8 @@ PlasmoidItem {
             id: content
             anchors.centerIn: parent
             readonly property int s: Math.min(16, Math.round(btn.height * 0.6))
-            implicitWidth: root.kind === "calendar" ? clock.implicitWidth : s + (badge.visible ? 4 : 0)
+            implicitWidth: root.kind === "calendar" ? clock.implicitWidth : root.kind === "battery" ? battIcon.implicitWidth
+                         : root.kind === "weather" ? s + 5 + wxText.implicitWidth : s + (badge.visible ? 4 : 0)
             implicitHeight: btn.height
             // orologio: una riga nella barra in alto, ora e data su due righe nella taskbar alta
             Column {
@@ -329,8 +353,28 @@ PlasmoidItem {
                     c.beginPath(); c.moveTo(2, 4.5); c.lineTo(6, 8.5); c.lineTo(10, 4.5); c.stroke();
                 }
             }
+            BatteryIcon {
+                id: battIcon
+                visible: root.kind === "battery"
+                anchors.centerIn: parent
+                level: root.batt.value; charging: root.batt.charging; percent: root.battPercent
+                ink: Kirigami.Theme.textColor; size: 14
+            }
             Kirigami.Icon {
-                visible: root.kind !== "calendar" && root.kind !== "stato"
+                visible: root.kind === "weather"
+                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                width: content.s; height: content.s
+                source: root.wx.icon || "weather-none-available"
+            }
+            Text {
+                id: wxText
+                visible: root.kind === "weather"
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                text: root.wx.temp !== undefined ? root.wx.temp + "°" : "—"
+                font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium; color: Kirigami.Theme.textColor
+            }
+            Kirigami.Icon {
+                visible: ["network", "devices", "notifications"].indexOf(root.kind) >= 0
                 anchors.centerIn: parent
                 width: content.s; height: content.s
                 source: root.kind === "network" ? root.netIcon

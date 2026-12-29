@@ -1,0 +1,1 @@
+../../../org.forkos.launcher/contents/ui/EditHook.qml

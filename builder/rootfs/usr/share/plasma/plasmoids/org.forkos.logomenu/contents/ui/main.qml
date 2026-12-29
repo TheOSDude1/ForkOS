@@ -20,6 +20,12 @@ PlasmoidItem {
         root.menuOpen = false;
         if (runner.item) runner.item.run(cmd);
     }
+    // tasto destro sulla barra: "Modifica barra e dock" al posto delle voci di KDE
+    Loader {
+        source: "EditHook.qml"
+        onLoaded: item.run.connect((c) => { if (runner.item) runner.item.run(c); })
+        onStatusChanged: if (status === Loader.Error) console.warn("forkos-logomenu: menu ForkOS non caricato")
+    }
     // Riavvia/Spegni/Termina: schermata di Plasma con le opzioni (org.kde.LogoutPrompt).
     // Al primo clic il servizio non è ancora avviato e la richiesta andava persa
     // (serviva un secondo clic): prima lo si avvia e si aspetta la chiusura del menu.

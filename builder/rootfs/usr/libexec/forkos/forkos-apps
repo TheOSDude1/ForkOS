@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # ForkOS: elenco delle app installate (per il menu Applicazioni), in JSON.
-# Ogni voce: nome, icona, percorso del file .desktop. Nomi in italiano se presenti.
+# Ogni voce: identificativo, nome, icona, percorso del file .desktop. Nomi in italiano se presenti.
 import configparser, glob, json, os, sys
 
 dirs = [os.path.expanduser("~/.local/share/applications"),
@@ -34,7 +34,7 @@ for d in dirs:
         name = e.get("Name[%s]" % lang) or e.get("Name[%s]" % short) or e.get("Name")
         if not name:
             continue
-        apps.append({"name": name, "icon": e.get("Icon", "application-x-executable"),
+        apps.append({"id": did, "name": name, "icon": e.get("Icon", "application-x-executable"),
                      "file": path,
                      "keys": " ".join([e.get("GenericName[%s]" % short, ""), e.get("GenericName", ""),
                                        e.get("Keywords[%s]" % short, ""), e.get("Keywords", "")]).lower()})

@@ -1,5 +1,5 @@
 // ForkOS, stile macOS: barra in alto (menu globale, area di notifica, orologio)
-// e dock flottante centrato in basso.
+// e dock flottante (in basso, a sinistra o a destra).
 forkosClearPanels();
 
 var bar = new Panel;
@@ -7,14 +7,12 @@ bar.location = "top";
 bar.height = Math.round(gridUnit * 1.6);
 bar.floating = false;
 bar.addWidget("org.forkos.logomenu");
-bar.addWidget("org.kde.plasma.appmenu");
+if (forkosCfg.bar.indexOf("appmenu") >= 0) bar.addWidget("org.kde.plasma.appmenu");
 bar.addWidget("org.kde.plasma.panelspacer");
-forkosTray(bar);
-forkosClock(bar);
-bar.addWidget("org.forkos.island");
+forkosItems(bar, forkosCfg.bar);
 
 var dock = new Panel;
-dock.location = "bottom";
+dock.location = forkosCfg.dockPos;
 dock.height = Math.round(gridUnit * 3.4);
 dock.floating = true;
 dock.lengthMode = "fit";
@@ -23,7 +21,9 @@ dock.hiding = "none";
 var apps = dock.addWidget("org.forkos.launcher");
 apps.globalShortcut = "Alt+F1";
 forkosTasks(dock);
-dock.addWidget("org.kde.plasma.marginsseparator");
-dock.addWidget("org.kde.plasma.trash");
+if (forkosCfg.trash) {
+    dock.addWidget("org.kde.plasma.marginsseparator");
+    dock.addWidget("org.kde.plasma.trash");
+}
 forkosGlass(bar);
 forkosGlass(dock);

@@ -14,9 +14,11 @@ Item {
     property rect pillRect: Qt.rect(width / 2 - 20, pad, 40, 24)
     readonly property int pad: 16          // margine per il rimbalzo
     readonly property string shown: !island ? "rest" : (island.openView !== "" ? island.openView : island.mode)
-    readonly property string view: shown === "timer" ? "timer" : shown === "claude" ? "claude" : shown === "music" ? "music" : "info"
-    readonly property real fullW: view === "music" ? 390 : view === "timer" || view === "claude" ? 340 : 380
-    readonly property real fullH: view === "music" ? 190 : view === "timer" ? 176 : view === "claude" ? 150 : 232
+    readonly property string view: shown === "timer" ? "timer" : shown === "claude" ? "claude" : "home"
+    readonly property real fullW: view === "home" ? 390 : 340
+    // i riquadri di HomeView hanno altezze diverse: decide lei
+    property real homeH: 200
+    readonly property real fullH: view === "timer" ? 176 : view === "claude" ? 150 : homeH + 36
     // misura mostrata: passa con una molla da una vista all'altra (es. quando parte il timer)
     property real curW: fullW
     property real curH: fullH
@@ -88,8 +90,10 @@ Item {
                 id: viewLoader
                 anchors.fill: parent; anchors.margins: 18
                 active: !!card.island
-                source: card.loadedView === "music" ? "MusicView.qml" : card.loadedView === "timer" ? "TimerView.qml" : card.loadedView === "claude" ? "ClaudeView.qml" : "InfoView.qml"
+                source: card.loadedView === "timer" ? "TimerView.qml" : card.loadedView === "claude" ? "ClaudeView.qml" : "HomeView.qml"
                 onLoaded: item.island = card.island
+                readonly property real homeWant: item && card.loadedView === "home" ? item.implicitHeight : 0
+                onHomeWantChanged: if (homeWant > 40) card.homeH = Math.min(620, homeWant)
             }
             Text {
                 anchors.fill: parent; anchors.margins: 18

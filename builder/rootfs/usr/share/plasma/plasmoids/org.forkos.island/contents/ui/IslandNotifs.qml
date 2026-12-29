@@ -191,7 +191,7 @@ Item {
                         spacing: 12
                         Rectangle {
                             Layout.preferredWidth: 40; Layout.preferredHeight: 40; Layout.alignment: Qt.AlignTop
-                            radius: 12; color: Qt.rgba(1, 1, 1, 0.10)
+                            radius: 12; color: (nt.island ? nt.island.softColor : Qt.rgba(1, 1, 1, 0.10))
                             Kirigami.Icon {
                                 anchors.centerIn: parent; width: 26; height: 26
                                 source: nt.cur ? (nt.cur.icon || nt.cur.appIcon || "preferences-desktop-notification") : ""
@@ -205,18 +205,18 @@ Item {
                                 Text {
                                     Layout.fillWidth: true; elide: Text.ElideRight
                                     text: nt.cur ? (nt.cur.title || nt.cur.appName) : ""
-                                    color: "#f3f4f7"; font.pixelSize: 14; font.weight: Font.DemiBold
+                                    color: nt.island ? nt.island.textColor : "#f3f4f7"; font.pixelSize: 14; font.weight: Font.DemiBold
                                 }
                                 Text {
                                     text: nt.cur && nt.cur.appName !== "" && nt.cur.title !== "" ? nt.cur.appName : "ora"
-                                    color: "#a3a9b6"; font.pixelSize: 11
+                                    color: nt.island ? nt.island.subColor : "#a3a9b6"; font.pixelSize: 11
                                 }
                                 Rectangle {
                                     width: 22; height: 22; radius: 11
                                     color: xArea.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
                                     opacity: hov.hovered ? 1 : 0
                                     Behavior on opacity { NumberAnimation { duration: 120 } }
-                                    Text { anchors.centerIn: parent; text: "×"; font.pixelSize: 15; color: "#a3a9b6" }
+                                    Text { anchors.centerIn: parent; text: "×"; font.pixelSize: 15; color: nt.island ? nt.island.subColor : "#a3a9b6" }
                                     MouseArea { id: xArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: nt.closeCur() }
                                 }
                             }
@@ -225,7 +225,7 @@ Item {
                                 visible: text !== ""
                                 text: nt.cur ? nt.cur.text : ""
                                 textFormat: Text.StyledText
-                                color: "#a3a9b6"; font.pixelSize: 12
+                                color: nt.island ? nt.island.subColor : "#a3a9b6"; font.pixelSize: 12
                                 wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                                 onLinkActivated: (l) => Qt.openUrlExternally(l)
                             }
@@ -241,8 +241,8 @@ Item {
                                 Layout.preferredHeight: 30
                                 Layout.preferredWidth: aText.implicitWidth + 26
                                 radius: 15
-                                color: aArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.10)
-                                Text { id: aText; anchors.centerIn: parent; text: modelData; color: "#ffffff"; font.pixelSize: 12 }
+                                color: aArea.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : (nt.island ? nt.island.softColor : Qt.rgba(1, 1, 1, 0.10))
+                                Text { id: aText; anchors.centerIn: parent; text: modelData; color: nt.island ? nt.island.textColor : "#ffffff"; font.pixelSize: 12 }
                                 MouseArea { id: aArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.ArrowCursor; onClicked: nt.actionCur(index) }
                             }
                         }
@@ -251,7 +251,7 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true; Layout.topMargin: 6
                         Layout.preferredHeight: 3; radius: 2
-                        color: Qt.rgba(1, 1, 1, 0.12)
+                        color: nt.island ? nt.island.softColor : Qt.rgba(1, 1, 1, 0.12)
                         Rectangle {
                             id: barFill
                             height: parent.height; radius: 2

@@ -35,6 +35,7 @@ ColumnLayout {
             text: (cv.island.claudeCwd !== "" ? cv.island.claudeCwd.replace(/^\/home\/[^\/]+/, "~") : "Claude Code")
         }
         CircleButton {
+            island: cv.island
             visible: cv.island.claudeCwd !== ""
             label: "Apri cartella"
             onClicked: cv.island.runCommand("dolphin " + cv.island.shellQuote(cv.island.claudeCwd))

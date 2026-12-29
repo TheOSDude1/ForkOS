@@ -1,0 +1,406 @@
+#!/usr/bin/python3
+"""ForkOS (GPL-3.0-or-later): widget, barra, dock e menu applicazioni.
+
+Le scelte stanno in ~/.config/forkos-desktop.json; i pannelli e i widget veri li
+crea Plasma con i suoi script (vedi /usr/share/forkos/layouts). Ogni comando
+stampa una riga JSON.
+
+  state                    tutto quello che serve a Impostazioni e modalità modifica
+  config                   le scelte come "var forkosCfg = {...};" per i layout
+  pins                     app fissate nella dock
+  pin ID | unpin ID        fissa o toglie un'app (ID = nome del file .desktop)
+  set JSON                 cambia barra e dock (solo le chiavi indicate)
+  toggle mac|windows VOCE  mostra o nasconde un elemento della barra
+  widgets JSON             elenco completo dei widget [{kind,x,y}]
+  widget-add KIND          aggiunge un widget nel primo posto libero
+  widget-remove KIND       lo toglie
+  widgets-check            al primo accesso: rimette a posto i widget spostati
+  menu                     ordine e cartelle del menu applicazioni
+  menu-set JSON            li salva
+  sensors                  misure disponibili per la Fork Island
+"""
+import fcntl
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+
+CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "forkos-desktop.json")
+MENU = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "forkos", "menu-app.json")
+
+LAUNCHERS = ["org.kde.dolphin.desktop", "org.mozilla.firefox.desktop", "org.kde.konsole.desktop", "vlc.desktop",
+             "org.forkos.software.desktop", "org.forkos.impostazioni.desktop"]
+BAR_ITEMS = ["appmenu", "stato", "devices", "notifications", "control", "network", "battery", "weather", "calendar", "island"]
+DEFAULTS = {
+    "bar": ["appmenu", "stato", "devices", "notifications", "control", "calendar", "island"],
+    "winbar": ["stato", "devices", "notifications", "control", "calendar", "island"],
+    "launchers": LAUNCHERS,
+    "dockPos": "bottom", "trash": True, "winAlign": "center",
+}
+CHOICES = {"dockPos": ("left", "bottom", "right"), "winAlign": ("left", "center")}
+# misure multiple di 16 px: è la griglia del desktop di Plasma
+SIZES = {"clock": (304, 128), "weather": (144, 144), "calendar": (144, 144), "system": (304, 112),
+         "reminders": (304, 176), "music": (304, 112), "battery": (144, 144), "disks": (304, 112)}
+WIDGETS = [{"kind": "clock", "x": 16, "y": 16}, {"kind": "weather", "x": 16, "y": 160},
+           {"kind": "calendar", "x": 176, "y": 160}, {"kind": "system", "x": 16, "y": 320},
+           {"kind": "reminders", "x": 16, "y": 448}]
+
+
+# ------------------------------------------------------------------ file
+def load(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def clean(cfg):
+    """solo valori conosciuti: un file rovinato non deve lasciare senza barra"""
+    out = dict(DEFAULTS)
+    if not isinstance(cfg, dict):
+        return out
+    for key in ("bar", "winbar"):
+        if isinstance(cfg.get(key), list):
+            seen = []
+            for k in cfg[key]:
+                if k in BAR_ITEMS and k not in seen and not (key == "winbar" and k == "appmenu"):
+                    seen.append(k)
+            out[key] = seen
+    if isinstance(cfg.get("launchers"), list):
+        out["launchers"] = [x for x in dict.fromkeys(cfg["launchers"]) if isinstance(x, str) and x]
+    for key, ok in CHOICES.items():
+        if cfg.get(key) in ok:
+            out[key] = cfg[key]
+    if isinstance(cfg.get("trash"), bool):
+        out["trash"] = cfg["trash"]
+    return out
+
+
+# ------------------------------------------------------------------ Plasma
+def plasma(script):
+    """esegue uno script nel desktop e restituisce quello che stampa (None = errore)"""
+    try:
+        p = subprocess.run(["dbus-send", "--session", "--print-reply=literal", "--reply-timeout=15000",
+                            "--dest=org.kde.plasmashell", "/PlasmaShell",
+                            "org.kde.PlasmaShell.evaluateScript", "string:" + script],
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def plasma_json(script):
+    try:
+        return json.loads(plasma(script) or "null")
+    except ValueError:
+        return None
+
+
+def app_id(url):
+    """applications:org.kde.dolphin.desktop -> org.kde.dolphin.desktop"""
+    return url[13:] if url.startswith("applications:") else url
+
+
+def app_url(i):
+    return i if ":" in i else "applications:" + i
+
+
+READ = """
+var out = { launchers: null, widgets: [], top: 0, left: 0, wall: "", w: 0, h: 0 };
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {
+    var ts = ps[i].widgets("org.kde.plasma.icontasks");
+    for (var t = 0; t < ts.length && out.launchers === null; t++) {
+        ts[t].currentConfigGroup = ["General"];
+        out.launchers = String(ts[t].readConfig("launchers", ""));
+    }
+    if (ps[i].location === "top") out.top = Math.max(out.top, ps[i].height);
+    if (ps[i].location === "left") out.left = Math.max(out.left, ps[i].height);
+}
+var ds = desktops();
+for (var k = 0; k < ds.length; k++) if (ds[k].screen === 0) { ds = [ds[k]]; break; }
+if (ds.length) {
+    var g = screenGeometry(0);
+    out.w = g.width; out.h = g.height;
+    var ws = ds[0].widgets("org.forkos.widgets");
+    for (var j = 0; j < ws.length; j++) {
+        ws[j].currentConfigGroup = ["General"];
+        var r = ws[j].geometry;
+        out.widgets.push({ kind: String(ws[j].readConfig("kind", "clock")), x: Number(ws[j].readConfig("posX", 0)), y: Number(ws[j].readConfig("posY", 0)),
+                           sx: r ? r.x : -1, sy: r ? r.y : -1 });
+    }
+    ds[0].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+    out.wall = String(ds[0].readConfig("Image", ""));
+}
+print(JSON.stringify(out));
+"""
+
+
+def live():
+    r = plasma_json(READ)
+    return r if isinstance(r, dict) else {}
+
+
+def current(sync=None):
+    """le scelte salvate, con le app fissate prese dalla dock vera (si possono
+    riordinare o togliere anche dal menu di KDE)"""
+    cfg = clean(load(CONF, {}))
+    sync = live() if sync is None else sync
+    raw = sync.get("launchers")
+    if isinstance(raw, str):
+        cfg["launchers"] = [app_id(x) for x in raw.split(",") if x]
+    return cfg
+
+
+def set_launchers(ids):
+    urls = json.dumps([app_url(i) for i in ids])
+    return plasma("""
+var ps = panels(), n = 0;
+for (var i = 0; i < ps.length; i++) {
+    var ts = ps[i].widgets("org.kde.plasma.icontasks");
+    for (var t = 0; t < ts.length; t++) { ts[t].currentConfigGroup = ["General"]; ts[t].writeConfig("launchers", %s); n++; }
+}
+print(n);""" % urls)
+
+
+def mode():
+    try:
+        p = subprocess.run(["kreadconfig6", "--file", "forkosrc", "--group", "Style", "--key", "Mode", "--default", "mac"],
+                           capture_output=True, text=True, timeout=5)
+        return "windows" if p.stdout.strip() == "windows" else "mac"
+    except (OSError, subprocess.TimeoutExpired):
+        return "mac"
+
+
+def rebuild():
+    # le app sono appena state salvate: non rileggerle dalla dock che sta per sparire
+    env = {**os.environ, "FORKOS_SALVATO": "1"}
+    return subprocess.run(["forkos-style", mode()], capture_output=True, env=env).returncode == 0
+
+
+def change(new):
+    old = current()
+    cfg = clean({**old, **new})
+    save(CONF, cfg)
+    if cfg == old:
+        return True
+    # solo le app: la dock si aggiorna senza ricrearla
+    if {k: v for k, v in cfg.items() if k != "launchers"} == {k: v for k, v in old.items() if k != "launchers"}:
+        return set_launchers(cfg["launchers"]) is not None
+    # tocca solo l'altro stile: si vedrà quando lo si attiva
+    m = mode()
+    mine = ("bar", "dockPos", "trash", "launchers") if m == "mac" else ("winbar", "winAlign", "launchers")
+    if all(cfg[k] == old[k] for k in mine):
+        return True
+    return rebuild()
+
+
+# ------------------------------------------------------------------ widget
+def offset(st):
+    """differenza tra le coordinate dello schermo e quelle del desktop (barra in alto)"""
+    d = [(w["sx"] - w["x"], w["sy"] - w["y"]) for w in st.get("widgets", []) if w.get("sx", -1) >= 0]
+    d = [p for p in d if -2 <= p[0] <= 160 and -2 <= p[1] <= 160]
+    if not d:
+        return st.get("left", 0), st.get("top", 0)
+    d.sort(key=lambda p: p[0] + p[1])
+    return d[len(d) // 2]
+
+
+def tidy(items):
+    out, seen = [], set()
+    for w in items:
+        k = w.get("kind")
+        if k in SIZES and k not in seen:
+            seen.add(k)
+            out.append({"kind": k, "x": max(0, int(round(float(w.get("x", 0)) / 16)) * 16),
+                        "y": max(0, int(round(float(w.get("y", 0)) / 16)) * 16)})
+    return out
+
+
+def set_widgets(items, force=False):
+    items = tidy(items)
+    keep = [] if force else items
+    # prima si tolgono quelli spostati o eliminati, poi (quando il posto è libero)
+    # si creano gli altri: insieme, Plasma li metterebbe altrove
+    plasma("""
+var keep = %s, ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+    var ws = ds[i].widgets("org.forkos.widgets");
+    for (var j = 0; j < ws.length; j++) {
+        ws[j].currentConfigGroup = ["General"];
+        var k = String(ws[j].readConfig("kind", "")), x = Number(ws[j].readConfig("posX", -1)), y = Number(ws[j].readConfig("posY", -1));
+        var same = false;
+        for (var n = 0; n < keep.length; n++) if (keep[n].kind === k && keep[n].x === x && keep[n].y === y) same = true;
+        if (!same) ws[j].remove();
+    }
+}""" % json.dumps(keep))
+    time.sleep(0.7)
+    r = plasma("""
+var want = %s, ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+    var ws = ds[i].widgets("org.forkos.widgets"), have = {};
+    for (var j = 0; j < ws.length; j++) { ws[j].currentConfigGroup = ["General"]; have[String(ws[j].readConfig("kind", ""))] = 1; }
+    for (var n = 0; n < want.length; n++) {
+        var it = want[n];
+        if (have[it.kind]) continue;
+        var w = ds[i].addWidget("org.forkos.widgets", it.x, it.y, it.w, it.h);
+        w.currentConfigGroup = ["General"];
+        w.writeConfig("kind", it.kind); w.writeConfig("posX", it.x); w.writeConfig("posY", it.y);
+    }
+}
+print("ok");""" % json.dumps([{**w, "w": SIZES[w["kind"]][0], "h": SIZES[w["kind"]][1]} for w in items]))
+    return r == "ok"
+
+
+def free_spot(items, kind, sw, sh):
+    w, h = SIZES[kind]
+    for x in range(16, max(17, sw - w), 16):
+        for y in range(16, max(17, sh - h - 110), 16):
+            if all(x + w <= i["x"] or x >= i["x"] + SIZES[i["kind"]][0] or
+                   y + h <= i["y"] or y >= i["y"] + SIZES[i["kind"]][1] for i in items):
+                return x, y
+    return None
+
+
+def widgets_check():
+    """dopo il primo accesso: se Plasma ha creato i widget prima che il desktop
+    fosse pronto possono essere finiti fuori posto"""
+    flag = os.path.join(os.path.dirname(MENU), "widget-pronti")
+    if os.path.exists(flag):
+        return True
+    st = {}
+    for _ in range(10):
+        st = live()
+        if st:
+            break
+        time.sleep(2)
+    if not st:
+        return False
+    ws = [w for w in st["widgets"] if w["kind"] in SIZES]
+    ox, oy = offset(st)
+    bad = [w for w in ws if abs(w["sx"] - w["x"] - ox) > 6 or abs(w["sy"] - w["y"] - oy) > 6]
+    ok = True
+    if bad or not ws:
+        ok = set_widgets(ws or WIDGETS, force=True)
+    if ok:
+        os.makedirs(os.path.dirname(flag), exist_ok=True)
+        open(flag, "w").close()
+    return ok
+
+
+# ------------------------------------------------------------------ sensori
+def sensors():
+    """misure che questo computer può mostrare davvero nell'isola"""
+    def readable(pattern):
+        for p in glob.glob(pattern):
+            try:
+                with open(p) as f:
+                    if f.read().strip():
+                        return True
+            except OSError:
+                pass
+        return False
+    r = ["cpu", "ram", "disk", "net"]
+    if glob.glob("/sys/class/drm/card*/device/gpu_busy_percent") or os.path.exists("/proc/driver/nvidia/version") \
+            or glob.glob("/sys/class/drm/card*/gt_max_freq_mhz") or glob.glob("/sys/class/drm/card*/gt/gt0"):
+        r.append("gpu")
+    if readable("/sys/class/hwmon/hwmon*/temp*_input") or readable("/sys/class/thermal/thermal_zone*/temp"):
+        r.append("temp")
+    if readable("/sys/class/hwmon/hwmon*/fan*_input"):
+        r.append("fan")
+    if glob.glob("/sys/class/power_supply/BAT*"):
+        r.append("batt")
+    return r
+
+
+def state():
+    st = live()
+    cfg = current(st)
+    ox, oy = offset(st)
+    ws = [{"kind": w["kind"], "x": int(w["x"]), "y": int(w["y"])} for w in st.get("widgets", []) if w["kind"] in SIZES]
+    return {**cfg, "mode": mode(), "widgets": ws, "sizes": SIZES, "defaults": {**DEFAULTS, "widgets": WIDGETS},
+            "offsetX": ox, "offsetY": oy, "wall": st.get("wall", ""), "screenW": st.get("w", 0), "screenH": st.get("h", 0),
+            "live": bool(st), "sensors": sensors()}
+
+
+# ------------------------------------------------------------------ comandi
+def main(a):
+    cmd, arg = (a[0] if a else ""), (a[1] if len(a) > 1 else "")
+    if cmd == "state":
+        return state()
+    if cmd == "config":
+        cfg = clean(load(CONF, {})) if os.environ.get("FORKOS_SALVATO") else current()
+        save(CONF, cfg)
+        print("var forkosCfg = " + json.dumps({**cfg, "launchers": [app_url(i) for i in cfg["launchers"]]}) + ";")
+        return None
+    if cmd == "pins":
+        return current()["launchers"]
+    if cmd in ("pin", "unpin") and arg:
+        cfg = current()
+        i = app_id(arg)
+        l = [x for x in cfg["launchers"] if x != i] + ([i] if cmd == "pin" else [])
+        cfg["launchers"] = l
+        save(CONF, cfg)
+        return {"ok": set_launchers(l) is not None, "pins": l}
+    if cmd == "set":
+        return {"ok": change(json.loads(arg))}
+    if cmd == "toggle" and len(a) == 3 and a[2] in BAR_ITEMS:
+        key = "winbar" if arg == "windows" else "bar"
+        l = list(current()[key])
+        if a[2] in l:
+            l.remove(a[2])
+        else:       # torna al suo posto abituale
+            after = BAR_ITEMS[BAR_ITEMS.index(a[2]) + 1:]
+            l.insert(next((n for n, k in enumerate(l) if k in after), len(l)), a[2])
+        return {"ok": change({key: l})}
+    if cmd == "widgets":
+        return {"ok": set_widgets(json.loads(arg))}
+    if cmd in ("widget-add", "widget-remove") and arg in SIZES:
+        st = live()
+        ws = [w for w in st.get("widgets", []) if w["kind"] in SIZES and w["kind"] != arg]
+        if cmd == "widget-add":
+            p = free_spot(ws, arg, st.get("w", 0) or 1366, st.get("h", 0) or 768)
+            if p is None:
+                return {"ok": False, "full": True}
+            ws.append({"kind": arg, "x": p[0], "y": p[1]})
+        return {"ok": set_widgets(ws)}
+    if cmd == "widgets-check":
+        return {"ok": widgets_check()}
+    if cmd == "menu":
+        m = load(MENU, [])
+        return m if isinstance(m, list) else []
+    if cmd == "menu-set":
+        m = json.loads(arg)
+        if not isinstance(m, list):
+            return {"ok": False}
+        save(MENU, m)
+        return {"ok": True}
+    if cmd == "sensors":
+        return sensors()
+    print(__doc__.strip(), file=sys.stderr)
+    sys.exit(2)
+
+
+if __name__ == "__main__":
+    # una modifica alla volta
+    lock = None
+    if len(sys.argv) > 1 and sys.argv[1] not in ("state", "pins", "menu", "sensors", "config"):
+        try:
+            lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "forkos-desktop-%d.lock" % os.getuid()), "w")
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        except OSError:
+            pass
+    res = main(sys.argv[1:])
+    if res is not None:
+        print(json.dumps(res, ensure_ascii=False))

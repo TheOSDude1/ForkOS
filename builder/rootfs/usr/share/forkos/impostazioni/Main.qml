@@ -78,8 +78,14 @@ Window {
             else if (tag === "refreshStatus") win.cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]);
             else if (tag === "refreshScreens") win.ask("screens", ["screens"]);
             else if (tag === "refreshSinks") win.ask("sinks", ["sinks"]);
-            else if (tag === "style") { win.refreshPrefs(); }
+            else if (tag === "style") { win.refreshPrefs(); win.loadDesk(); }
             else if (tag === "sysinfo") win.sysData = r;
+            else if (tag === "desk") { if (r.bar) { win.desk = r; win.deskReady = true; } }
+            else if (tag === "deskDone") {
+                win.deskBusy = false;
+                if (!r.ok) win.say(r.full ? "Non c'è più posto sul desktop" : "Modifica non riuscita");
+                win.loadDesk();
+            }
         }
     }
 
@@ -97,6 +103,22 @@ Window {
         for (var i = 0; i < cats.length; i++) if (cats[i] && cats[i].id === p) { go(p); return; }
         go("wifi");
     }
+
+    // ---------- widget, barra e dock (forkos-desktop) ----------
+    readonly property string deskHelper: "/usr/libexec/forkos/forkos-desktop"
+    property var desk: ({ bar: [], winbar: [], widgets: [], sensors: ["cpu", "ram", "disk", "net"], dockPos: "bottom", trash: true, winAlign: "center" })
+    property bool deskReady: false
+    property bool deskBusy: false
+    function loadDesk() { cmd("desk", [deskHelper, "state"]); }
+    function deskRun(args) { if (deskBusy) return; deskBusy = true; cmd("deskDone", [deskHelper].concat(args)); }
+    function deskSet(o) { var d = Object.assign({}, desk, o); desk = d; deskRun(["set", JSON.stringify(o)]); }
+    readonly property var barNames: ({ appmenu: "Menu dell'app", stato: "App in background", devices: "Dischi collegati", notifications: "Notifiche",
+        control: "Centro di controllo", network: "Wi-Fi", battery: "Batteria", weather: "Meteo", calendar: "Orologio", island: "Fork Island" })
+    readonly property var barSubs: ({ appmenu: "File, Modifica, Vista… dell'app in primo piano", devices: "Compare solo con un disco inserito",
+        battery: "Anche fuori dal Centro di controllo", weather: "Temperatura della tua città" })
+    readonly property var widgetNames: [["clock", "Orologio"], ["weather", "Meteo"], ["calendar", "Calendario"], ["system", "Sistema"],
+        ["reminders", "Promemoria"], ["music", "Musica"], ["battery", "Batteria"], ["disks", "Dischi"]]
+    readonly property var metricNames: ({ cpu: "Processore", gpu: "Scheda grafica", ram: "Memoria", temp: "Temperatura", fan: "Ventole", disk: "Disco", net: "Rete", batt: "Batteria" })
 
     // ---------- categorie ----------
     property var sysData: ({})
@@ -125,8 +147,9 @@ Window {
         null,
         { id: "aspetto", name: "Aspetto", color: "#475569", glyph: "look", keys: "tema scuro chiaro colore arrotondamento trasparenza sfocatura vetro" },
         { id: "sfondo", name: "Sfondo e stili", color: "#0891B2", glyph: "wall", keys: "immagine desktop blocco lock screen orologio batteria percentuale icona" },
-        { id: "barra", name: "Barra e Dock", color: "#475569", glyph: "bar", keys: "dock taskbar stile mac windows" },
-        { id: "island", name: "Fork Island", color: "#111827", glyph: "island", keys: "isola pillola musica timer bordo claude" },
+        { id: "barra", name: "Barra e Dock", color: "#475569", glyph: "bar", keys: "dock taskbar stile mac windows cestino posizione elementi" },
+        { id: "widget", name: "Widget", color: "#16A34A", glyph: "widget", keys: "desktop orologio meteo città calendario promemoria musica dischi" },
+        { id: "island", name: "Fork Island", color: "#111827", glyph: "island", keys: "isola pillola musica timer bordo claude colore sfondo temperatura ventole" },
         null,
         { id: "utenti", name: "Utenti", color: "#16A34A", glyph: "user", keys: "account password foto" },
         { id: "privacy", name: "Privacy e sicurezza", color: "#475569", glyph: "lock", keys: "blocco schermo password" },
@@ -147,6 +170,8 @@ Window {
         if (id === "batteria") cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]);
         if (id === "bluetooth") ask("bt", ["bt"]);
         if (id === "schermo" || id === "risoluzione" || id === "disposizione") ask("screens", ["screens"]);
+        if (id === "barra" || id === "widget" || id === "island") loadDesk();
+        if (id === "widget") refreshPrefs();
         if (id === "suono") { ask("sinks", ["sinks"]); cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]); }
         if ((id === "sfondo" || id === "sfondi") && walls.length === 0) walls = JSON.parse(sys.wallpapers());
         if (id === "sfondo" || id === "sfondi" || id === "lockscreen" || id === "island") refreshPrefs();
@@ -282,7 +307,8 @@ Window {
         return t || catName(id);
     }
     function leadOf(id) {
-        return ({ barra: "Scegli tra queste 2 opzioni per avere un look sempre familiare e riconoscibile.",
+        return ({ barra: "Scegli lo stile, poi cosa mostrare. Si modifica anche col tasto destro sulla barra o sulla dock.",
+                  widget: "I riquadri sul desktop. Si modificano anche col tasto destro su un widget o sul desktop.",
                   island: "La pillola nera al centro della barra: notifiche, musica, timer, Claude Code e stato del sistema.",
                   sfondo: "Sfondo del desktop e della schermata di blocco, aspetto dell'orologio e icona della batteria.",
                   batteria: "Come appare la batteria nella barra.",
@@ -293,7 +319,7 @@ Window {
         if (id.indexOf("sys_") === 0) return pSys;
         return ({ wifi: pWifi, bluetooth: pBt, rete: pRete, schermo: pSchermo, risoluzione: pRisoluzione,
                   disposizione: pDisposizione, luce: pLuce, suono: pSuono, uscita: pUscita, notifiche: pNotifiche,
-                  aspetto: pAspetto, colore: pColore, sfondo: pSfondo, sfondi: pSfondi, lockscreen: pLock, batteria: pBatteria, island: pIsland, barra: pBarra, utenti: pUtenti,
+                  aspetto: pAspetto, colore: pColore, sfondo: pSfondo, sfondi: pSfondi, lockscreen: pLock, batteria: pBatteria, island: pIsland, barra: pBarra, widget: pWidget, utenti: pUtenti,
                   privacy: pPrivacy, bloccoschermo: pBlocco, generali: pGenerali, info: pInfo })[id] || null;
     }
 
@@ -894,7 +920,7 @@ Window {
                 Rectangle { width: parent.width; height: 30; color: win.dark ? Qt.rgba(0.08, 0.09, 0.11, 0.7) : Qt.rgba(1, 1, 1, 0.6) }
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter; y: 4
-                    width: win.isl.Music !== "false" ? 170 : 26; height: 22; radius: 11; color: "#0a0b0e"
+                    width: win.isl.Music !== "false" ? 170 : 26; height: 22; radius: 11; color: win.isl.Background || "#0a0b0e"
                     border.width: win.isl.Border === "none" ? 0 : 2; border.color: win.islandBorder
                     opacity: parent.parent.on ? 1 : 0; scale: parent.parent.on ? 1 : 0.6
                     Behavior on width { SpringAnimation { spring: 3.4; damping: 0.3 } }
@@ -903,16 +929,26 @@ Window {
                     Text { visible: parent.width > 100; anchors.centerIn: parent; text: "Canzone preferita"; color: "white"; font.pixelSize: 11 }
                 }
                 Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter; y: 40
-                    width: 300; height: 76; radius: 26; color: "#0a0b0e"
+                    id: islPrev
+                    anchors.horizontalCenter: parent.horizontalCenter; y: 38
+                    width: 330; height: 80; radius: 24; color: win.isl.Background || "#0a0b0e"
+                    readonly property color ink: color.hslLightness > 0.6 ? "#15171c" : "#ffffff"
                     border.width: win.isl.Border === "none" ? 0 : 1.5; border.color: win.islandBorder
                     opacity: parent.parent.on ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 200 } }
-                    Text {
-                        anchors.centerIn: parent; color: "white"; font.pixelSize: 12
-                        text: win.isl.Music !== "false" ? "Canzone preferita · Artista"
-                            : win.isl.System !== "false" ? "CPU 12%  ·  RAM 3,1 GB  ·  46 °C"
-                            : win.isl.Timer !== "false" ? "Timer  04:59" : "Fork Island"
+                    Behavior on color { ColorAnimation { duration: 180 } }
+                    Row {
+                        anchors.centerIn: parent; spacing: 16
+                        Repeater {
+                            model: (win.isl.Metrics || "cpu,ram,temp").split(",")
+                            Column {
+                                width: 88; spacing: 3
+                                Text { text: win.metricNames[modelData] || ""; color: islPrev.ink; opacity: 0.65; font.pixelSize: 11 }
+                                Text { text: ({ cpu: "12%", gpu: "8%", ram: "3,1 GB", temp: "46 °C", fan: "1850 g/m", disk: "122 GB", net: "4,2 MB/s", batt: "76%" })[modelData] || ""; color: islPrev.ink; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                Rectangle { width: parent.width; height: 5; radius: 2.5; color: Qt.rgba(islPrev.ink.r, islPrev.ink.g, islPrev.ink.b, 0.16)
+                                    Rectangle { height: 5; radius: 2.5; width: parent.width * (0.2 + index * 0.18); color: win.isl.Bar === "custom" ? (win.isl.BarColor || "#22D3EE") : win.accent } }
+                            }
+                        }
                     }
                 }
             }
@@ -923,24 +959,56 @@ Window {
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 0
                 opacity: parent.on ? 1 : 0.4; enabled: parent.on
+                Label2 { text: "Sfondo dell'isola" }
+                Group {
+                    Swatches { colors: ["#0a0b0e", "#23262e", "#101f45", "#2a1240", "#0c2b22"]; current: win.isl.Background || "#0a0b0e"; onPicked: (c) => win.islandSet("Background", c) }
+                }
                 Label2 { text: "Bordo colorato" }
                 Group {
                     Row2 { title: "Bordo"
                         Segmented { readonly property var ids: ["accent", "custom", "none"]; options: ["Colore di sistema", "Personalizzato", "Nessuno"]
                             current: Math.max(0, ids.indexOf(win.isl.Border || "accent")); onPicked: (i) => win.islandSet("Border", ids[i]) } }
-                    Flow {
-                        visible: win.isl.Border === "custom"
-                        Layout.fillWidth: true; Layout.margins: 14; spacing: 10
-                        Repeater {
-                            model: ["#22D3EE"].concat(win.accents).concat(["#FFFFFF"])
-                            Rectangle {
-                                width: 28; height: 28; radius: 14; color: modelData
-                                border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.15)
-                                Rectangle { anchors.centerIn: parent; width: 36; height: 36; radius: 18; color: "transparent"; border.width: 2; border.color: win.ink
-                                    visible: (win.isl.BorderColor || "").toLowerCase() === modelData.toLowerCase() }
-                                MouseArea { anchors.fill: parent; onClicked: win.islandSet("BorderColor", modelData) }
+                    Swatches { visible: win.isl.Border === "custom"; colors: ["#22D3EE"].concat(win.accents).concat(["#FFFFFF"]); current: win.isl.BorderColor || ""; onPicked: (c) => win.islandSet("BorderColor", c) }
+                }
+                Label2 { text: "Barre e misure" }
+                Group {
+                    Row2 { title: "Colore delle barre"
+                        Segmented { options: ["Colore di sistema", "Personalizzato"]; current: win.isl.Bar === "custom" ? 1 : 0; onPicked: (i) => win.islandSet("Bar", i ? "custom" : "accent") } }
+                    Swatches { visible: win.isl.Bar === "custom"; colors: ["#22D3EE", "#34C759", "#FDBC2F", "#FF5F57", "#c084fc"]; current: win.isl.BarColor || "#22D3EE"; onPicked: (c) => win.islandSet("BarColor", c) }
+                    Repeater {
+                        model: ["A sinistra", "Al centro", "A destra"]
+                        Row2 {
+                            id: mrow
+                            readonly property int slot: index
+                            readonly property var chosen: (win.isl.Metrics || "cpu,ram,temp").split(",")
+                            // solo le misure che questo computer ha davvero
+                            readonly property var ids: Object.keys(win.metricNames).filter(k => win.desk.sensors.indexOf(k) >= 0 || k === chosen[slot])
+                            title: modelData; sub: index === 0 ? "Le misure che il computer non ha non compaiono" : ""
+                            Combo2 {
+                                options: mrow.ids.map(k => win.metricNames[k])
+                                current: Math.max(0, mrow.ids.indexOf(mrow.chosen[mrow.slot]))
+                                onPicked: (i) => { var l = mrow.chosen.slice(), was = l[mrow.slot], n = mrow.ids[i], o = l.indexOf(n); if (o >= 0) l[o] = was; l[mrow.slot] = n; win.islandSet("Metrics", l.join(",")); }
                             }
                         }
+                    }
+                }
+                Label2 { text: "Riquadro libero" }
+                Group {
+                    Row2 { title: "Mostra"; sub: "Il promemoria e l'impegno arrivano dall'app Promemoria"
+                        Combo2 {
+                            readonly property var ids: ["timer", "reminder", "event", "weather", "none"]
+                            options: ["Avvio rapido del timer", "Prossimo promemoria", "Prossimo impegno con orario", "Meteo", "Niente"]
+                            current: Math.max(0, ids.indexOf(win.isl.Extra || (win.isl.QuickTimer === "false" ? "none" : "timer")))
+                            onPicked: (i) => win.islandSet("Extra", ids[i])
+                        } }
+                }
+                Label2 { text: "Ordine dei riquadri (trascina)" }
+                Group {
+                    Ordine {
+                        ids: (win.isl.Order || "music,system,extra").split(",")
+                        names: ({ music: "Musica", system: "Stato del sistema", extra: "Riquadro libero" })
+                        subs: ({ music: "Solo quando c'è un brano" })
+                        onMoved: (l) => win.islandSet("Order", l.join(","))
                     }
                 }
                 Label2 { text: "Cosa mostra" }
@@ -950,8 +1018,7 @@ Window {
                                 { k: "Claude", t: "Claude Code", s: "Cronometro mentre Claude risponde nel Terminale" },
                                 { k: "Music", t: "Musica in riproduzione", s: "Copertina, titolo e comandi (Spotify, Firefox, VLC…)" },
                                 { k: "Timer", t: "Timer", s: "Il conto alla rovescia nella pillola" },
-                                { k: "System", t: "Stato del sistema", s: "Temperatura, processore e memoria nell'isola aperta" },
-                                { k: "QuickTimer", t: "Avvio rapido del timer", s: "1, 5, 10 e 25 minuti nell'isola aperta" }]
+                                { k: "System", t: "Stato del sistema", s: "Le tre misure scelte sopra, nell'isola aperta" }]
                         Row2 { title: modelData.t; sub: modelData.s; hoverAll: true
                             onClicked: win.islandSet(modelData.k, win.isl[modelData.k] === "false" ? "true" : "false")
                             Check2 { on: win.isl[modelData.k] !== "false" } }
@@ -996,6 +1063,78 @@ Window {
                         MouseArea { anchors.fill: parent; onClicked: win.cmd("style", ["forkos-style", modelData.id]) }
                     }
                 }
+            }
+            // la sezione dello stile in uso viene per prima
+            Repeater {
+                model: win.prefs.mode === "windows" ? ["windows", "mac"] : ["mac", "windows"]
+                ColumnLayout {
+                    id: sec
+                    readonly property bool mac: modelData === "mac"
+                    readonly property bool active: (win.prefs.mode === "windows") !== mac
+                    readonly property string key: mac ? "bar" : "winbar"
+                    Layout.fillWidth: true; spacing: 0
+                    enabled: win.deskReady && !win.deskBusy
+                    opacity: win.deskReady ? 1 : 0.5
+                    Label2 { text: sec.mac ? "Barra e Dock" : "Barra di Windows"; font.pixelSize: 15; color: win.ink; Layout.topMargin: 6 }
+                    Group {
+                        Row2 { title: "Modifica sul desktop"; sub: sec.active ? "Trascina, aggiungi e togli elementi e app" : "Prima scegli questo stile qui sopra"
+                            Button2 { text: win.deskBusy ? "Applico…" : "Modifica"; primary: true; opacity: sec.active ? 1 : 0.4; onClicked: if (sec.active) sys.open("forkos-modifica barra") } }
+                        Row2 { visible: sec.mac; title: "Posizione della dock"
+                            Segmented { readonly property var ids: ["left", "bottom", "right"]; options: ["Sinistra", "In basso", "Destra"]; current: Math.max(0, ids.indexOf(win.desk.dockPos)); onPicked: (i) => win.deskSet({ dockPos: ids[i] }) } }
+                        Row2 { visible: sec.mac; title: "Cestino nella dock"
+                            Switch2 { on: win.desk.trash; onToggled: (v) => win.deskSet({ trash: v }) } }
+                        Row2 { visible: !sec.mac; title: "App"
+                            Segmented { options: ["A sinistra", "Al centro"]; current: win.desk.winAlign === "left" ? 0 : 1; onPicked: (i) => win.deskSet({ winAlign: i ? "center" : "left" }) } }
+                    }
+                    Label2 { text: "Elementi della barra" }
+                    Group {
+                        Repeater {
+                            model: Object.keys(win.barNames).filter(k => sec.mac || k !== "appmenu")
+                            Row2 {
+                                id: brow
+                                readonly property bool shown: win.desk[sec.key].indexOf(modelData) >= 0
+                                title: win.barNames[modelData]; sub: win.barSubs[modelData] || ""; hoverAll: true
+                                onClicked: win.deskRun(["toggle", sec.mac ? "mac" : "windows", modelData])
+                                Check2 { on: brow.shown }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: pWidget
+        ColumnLayout {
+            spacing: 0
+            enabled: win.deskReady && !win.deskBusy
+            opacity: win.deskReady ? 1 : 0.5
+            Group {
+                Row2 { title: "Modifica sul desktop"; sub: "Sposta i widget dove vuoi, aggiungili e toglili"
+                    Button2 { text: win.deskBusy ? "Applico…" : "Modifica"; primary: true; onClicked: sys.open("forkos-modifica widget") } }
+            }
+            Label2 { text: "Widget" }
+            Group {
+                Repeater {
+                    model: win.widgetNames
+                    Row2 {
+                        id: wrow
+                        readonly property bool shown: win.desk.widgets.some(w => w.kind === modelData[0])
+                        title: modelData[1]; sub: shown ? "Sul desktop" : ""
+                        Button2 { text: wrow.shown ? "Rimuovi" : "Aggiungi"; onClicked: win.deskRun([wrow.shown ? "widget-remove" : "widget-add", modelData[0]]) }
+                    }
+                }
+            }
+            Label2 { text: "Meteo" }
+            Group {
+                Row2 { title: "Città"; sub: "Vale per il widget, la barra e la Fork Island"
+                    SearchField {
+                        id: cityField
+                        width: 200; glyph: ""; placeholder: "Roma"
+                        Component.onCompleted: text = win.prefs.city || "Roma"
+                        onAccepted: { sys.apply("city", text); win.refreshPrefs(); win.say("Città salvata"); }
+                    }
+                    Button2 { text: "Salva"; onClicked: cityField.accepted() } }
             }
         }
     }
@@ -1244,6 +1383,78 @@ Window {
         radius: 16
         color: win.group
         ColumnLayout { id: gcol; anchors.left: parent.left; anchors.right: parent.right; spacing: 0 }
+    }
+    // colori pronti più "Altro…"
+    component Swatches: Flow {
+        id: sws
+        property var colors: []
+        property string current: ""
+        signal picked(string c)
+        Layout.fillWidth: true; Layout.margins: 14; spacing: 12
+        readonly property bool custom: colors.map(c => c.toLowerCase()).indexOf(current.toLowerCase()) < 0
+        Repeater {
+            model: sws.colors.concat(sws.custom && sws.current !== "" ? [sws.current] : [])
+            Rectangle {
+                width: 28; height: 28; radius: 14; color: modelData
+                border.width: 1; border.color: Qt.rgba(win.ink.r, win.ink.g, win.ink.b, 0.25)
+                Rectangle { anchors.centerIn: parent; width: 36; height: 36; radius: 18; color: "transparent"; border.width: 2; border.color: win.ink; visible: sws.current.toLowerCase() === modelData.toLowerCase() }
+                MouseArea { anchors.fill: parent; onClicked: sws.picked(modelData) }
+            }
+        }
+        Button2 { height: 28; text: "Altro…"; onClicked: { colorDlg.target = sws; colorDlg.selectedColor = sws.current || "#2563EB"; colorDlg.open(); } }
+    }
+    // righe che si trascinano per cambiare ordine
+    component Ordine: Item {
+        id: ord
+        property var ids: []
+        property var names: ({})
+        property var subs: ({})
+        signal moved(var ids)
+        property var live: ids
+        onIdsChanged: live = ids
+        readonly property int rowH: 54
+        Layout.fillWidth: true; implicitHeight: rowH * ids.length
+        Repeater {
+            model: ord.names ? Object.keys(ord.names) : []
+            Rectangle {
+                id: orow
+                readonly property int pos: ord.live.indexOf(modelData)
+                property bool held: ha.pressed
+                property real dragY: 0
+                visible: pos >= 0
+                width: ord.width; height: ord.rowH; radius: 16; z: held ? 5 : 0
+                y: held ? dragY : pos * ord.rowH
+                color: held ? win.card : "transparent"
+                Behavior on y { enabled: !orow.held; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Rectangle { x: 16; width: parent.width - 16; height: 1; color: win.line; visible: orow.pos > 0 && !orow.held }
+                Glyph { x: 16; anchors.verticalCenter: parent.verticalCenter; kind: "grip"; color: win.ink2; size: 16 }
+                Column {
+                    x: 46; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Text { text: ord.names[modelData]; color: win.ink; font.pixelSize: 14 }
+                    Text { text: ord.subs[modelData] || ""; visible: text !== ""; color: win.ink2; font.pixelSize: 12 }
+                }
+                MouseArea {
+                    id: ha
+                    anchors.fill: parent; preventStealing: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    property real grab: 0
+                    onPressed: (m) => { grab = m.y; orow.dragY = orow.pos * ord.rowH; }
+                    onPositionChanged: (m) => {
+                        if (!pressed) return;
+                        orow.dragY = Math.max(0, Math.min(ord.height - ord.rowH, mapToItem(ord, 0, m.y).y - grab));
+                        var to = Math.round(orow.dragY / ord.rowH), l = ord.live.slice(), at = l.indexOf(modelData);
+                        if (to !== at) { l.splice(at, 1); l.splice(to, 0, modelData); ord.live = l; }
+                    }
+                    onReleased: if (ord.live.join() !== ord.ids.join()) ord.moved(ord.live)
+                }
+            }
+        }
+    }
+    ColorDialog {
+        id: colorDlg
+        title: "Scegli un colore"
+        property var target: null
+        onAccepted: if (target) target.picked(String(selectedColor).slice(0, 7))
     }
     component Label2: Text {
         color: win.ink2; font.pixelSize: 12; font.weight: Font.DemiBold
@@ -1509,6 +1720,8 @@ Window {
             case "sound": L([0.15, 0.4, 0.3, 0.4, 0.5, 0.2, 0.5, 0.8, 0.3, 0.6, 0.15, 0.6, 0.15, 0.4]); c.beginPath(); c.arc(0.55 * s, 0.5 * s, 0.25 * s, -0.3 * Math.PI, 0.3 * Math.PI); c.stroke(); break;
             case "bell": c.beginPath(); c.moveTo(0.2 * s, 0.7 * s); c.lineTo(0.8 * s, 0.7 * s); c.lineTo(0.7 * s, 0.55 * s); c.lineTo(0.7 * s, 0.4 * s); c.arc(0.5 * s, 0.4 * s, 0.2 * s, 0, Math.PI, true); c.lineTo(0.3 * s, 0.55 * s); c.closePath(); c.stroke(); L([0.42, 0.85, 0.58, 0.85]); break;
             case "look": c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.34 * s, 0, 2 * Math.PI); c.stroke(); c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.34 * s, -0.5 * Math.PI, 0.5 * Math.PI); c.fill(); break;
+            case "widget": c.strokeRect(0.14 * s, 0.14 * s, 0.3 * s, 0.3 * s); c.strokeRect(0.58 * s, 0.14 * s, 0.3 * s, 0.3 * s); c.strokeRect(0.14 * s, 0.58 * s, 0.74 * s, 0.3 * s); break;
+            case "grip": L([0.2, 0.36, 0.8, 0.36]); L([0.2, 0.64, 0.8, 0.64]); break;
             case "wall": c.strokeRect(0.14 * s, 0.2 * s, 0.72 * s, 0.6 * s); L([0.2, 0.72, 0.42, 0.48, 0.58, 0.62, 0.68, 0.52, 0.8, 0.72]); break;
             case "island": c.beginPath(); c.moveTo(0.38 * s, 0.32 * s); c.arc(0.38 * s, 0.5 * s, 0.18 * s, -0.5 * Math.PI, 0.5 * Math.PI, true); c.lineTo(0.62 * s, 0.68 * s); c.arc(0.62 * s, 0.5 * s, 0.18 * s, 0.5 * Math.PI, -0.5 * Math.PI, true); c.closePath(); c.fill(); break;
             case "info": c.beginPath(); c.arc(0.5 * s, 0.5 * s, 0.36 * s, 0, 2 * Math.PI); c.stroke(); L([0.5, 0.46, 0.5, 0.7]); c.beginPath(); c.arc(0.5 * s, 0.32 * s, 0.04 * s, 0, 2 * Math.PI); c.fill(); break;

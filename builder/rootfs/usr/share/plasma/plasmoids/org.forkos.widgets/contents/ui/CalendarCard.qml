@@ -18,19 +18,19 @@ Card {
     }
     Text {
         id: head
-        x: 12; y: 10
+        x: 12; y: 8
         text: { var s = card.today.toLocaleDateString(Qt.locale("it_IT"), "MMMM"); return s.charAt(0).toUpperCase() + s.slice(1); }
         color: card.w ? card.w.ink2 : "gray"; font.pixelSize: 11; font.weight: Font.Medium
     }
     Grid {
         id: grid
-        x: Math.round((card.width - width) / 2); y: head.y + head.height + 4
-        columns: 7; columnSpacing: 1; rowSpacing: 1
+        x: Math.round((card.width - width) / 2); y: head.y + head.height + 2
+        columns: 7; columnSpacing: 1; rowSpacing: 0
         Repeater {
             model: card.cells
             Rectangle {
                 readonly property bool isToday: modelData === card.today.getDate()
-                width: 16; height: 16; radius: 8
+                width: 16; height: 15.5; radius: 7.75
                 color: isToday ? (card.w ? card.w.accent : "blue") : "transparent"
                 Text {
                     anchors.centerIn: parent

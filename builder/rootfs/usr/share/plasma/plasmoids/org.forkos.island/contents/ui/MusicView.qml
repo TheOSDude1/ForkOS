@@ -1,10 +1,12 @@
-// Isola grande con la musica: copertina, titolo, onda di avanzamento e comandi.
+// Riquadro della musica nell'isola aperta: copertina, titolo, onda di avanzamento e comandi.
 import QtQuick
 import QtQuick.Layouts
 
 ColumnLayout {
     id: music
     property var island
+    readonly property bool has: !!island && island.hasMusic
+    visible: has
     spacing: 8
 
     function t(us) {
@@ -18,20 +20,20 @@ ColumnLayout {
         ColumnLayout {
             spacing: 2
             Layout.fillWidth: true
-            Text { text: music.island.track; color: "#ffffff"; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
+            Text { text: music.island.track; color: music.island.textColor; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
             Text {
                 text: music.island.artist + (music.island.playerName !== "" ? " · " + music.island.playerName : "")
                 color: music.island.subColor; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true
             }
         }
-        Equalizer { active: music.island.playing; barColor: music.island.accent; barMax: 18 }
+        Equalizer { active: music.island.playing; barColor: music.island.barColor; barMax: 18 }
     }
 
     Wave {
         Layout.fillWidth: true
         progress: music.island.lengthUs > 0 ? music.island.positionUs / music.island.lengthUs : 0
         playing: music.island.playing
-        color: music.island.accent
+        color: music.island.barColor
     }
     RowLayout {
         Layout.fillWidth: true
@@ -45,13 +47,14 @@ ColumnLayout {
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
         spacing: 10
-        CircleButton { icon: "media-skip-backward"; onClicked: music.island.musicPrevious() }
+        CircleButton { island: music.island; icon: "media-skip-backward"; onClicked: music.island.musicPrevious() }
         CircleButton {
+            island: music.island
             primary: true
             icon: music.island.playing ? "media-playback-pause" : "media-playback-start"
             onClicked: music.island.musicToggle()
         }
-        CircleButton { icon: "media-skip-forward"; onClicked: music.island.musicNext() }
-        CircleButton { icon: "media-playback-stop"; onClicked: music.island.musicStop() }
+        CircleButton { island: music.island; icon: "media-skip-forward"; onClicked: music.island.musicNext() }
+        CircleButton { island: music.island; icon: "media-playback-stop"; onClicked: music.island.musicStop() }
     }
 }

@@ -28,7 +28,10 @@ apply_tray() {
 }
 
 apply_layout() {
-    run_script "$(cat "$LAYOUTS/common.js" "$LAYOUTS/$1.js")"
+    # elementi della barra, posizione della dock e app fissate scelti dall'utente
+    cfg=$(/usr/libexec/forkos/forkos-desktop config 2>/dev/null) || cfg=
+    run_script "$cfg
+$(cat "$LAYOUTS/common.js" "$LAYOUTS/$1.js")"
     set_ Mode "$1"
     ( apply_tray 3 & )
 }
@@ -92,7 +95,9 @@ apply_controls() {
 
 case "${1:-}" in
     mac|windows) apply_layout "$1" ;;
-    tray) apply_tray "${2:-0}" ;;
+    tray)
+        apply_tray "${2:-0}"
+        /usr/libexec/forkos/forkos-desktop widgets-check >/dev/null 2>&1 || true ;;
     toggle) if [ "$(get Mode mac)" = mac ]; then apply_layout windows; else apply_layout mac; fi ;;
     light|dark) apply_appearance "$1" ;;
     accent)

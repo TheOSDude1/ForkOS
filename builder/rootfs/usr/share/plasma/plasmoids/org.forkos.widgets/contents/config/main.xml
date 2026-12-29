@@ -4,7 +4,10 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
-    <entry name="city" type="String"><default>Roma</default></entry>
-    <entry name="reminders" type="String"><default>[]</default></entry>
+    <!-- clock, weather, calendar, system, reminders, music, battery, disks -->
+    <entry name="kind" type="String"><default>clock</default></entry>
+    <!-- posizione chiesta da forkos-desktop (coordinate del desktop) -->
+    <entry name="posX" type="Int"><default>0</default></entry>
+    <entry name="posY" type="Int"><default>0</default></entry>
   </group>
 </kcfg>

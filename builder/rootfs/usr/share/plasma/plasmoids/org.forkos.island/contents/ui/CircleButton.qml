@@ -7,17 +7,20 @@ Rectangle {
     property string icon: ""
     property string label: ""
     property bool primary: false
+    property var island                 // per i colori con uno sfondo chiaro
+    readonly property bool light: !!island && !!island.lightIsland
+    readonly property color ink: light ? "#15171c" : "#ffffff"
     signal clicked()
     width: label !== "" ? labelText.implicitWidth + 28 : (primary ? 48 : 40)
     height: primary ? 48 : 40
     radius: height / 2
-    color: primary ? "#ffffff" : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.10))
+    color: primary ? ink : Qt.rgba(ink.r, ink.g, ink.b, area.containsMouse ? 0.18 : 0.10)
     Kirigami.Icon {
         anchors.centerIn: parent
         visible: btn.icon !== ""
         source: btn.icon
         isMask: true
-        color: btn.primary ? "#0a0b0e" : "#ffffff"
+        color: btn.primary ? (btn.light ? "#ffffff" : "#0a0b0e") : btn.ink
         width: 18; height: 18
     }
     Text {
@@ -25,7 +28,7 @@ Rectangle {
         anchors.centerIn: parent
         visible: btn.label !== ""
         text: btn.label
-        color: "#ffffff"
+        color: btn.ink
         font.pixelSize: 13
     }
     MouseArea {

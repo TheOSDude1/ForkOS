@@ -3,7 +3,7 @@
     "KPlugin": {
         "Authors": [ { "Name": "TheOSDude1" } ],
         "Category": "Date and Time",
-        "Description": "Colonna di widget ForkOS: orologio, meteo, calendario, sistema e promemoria",
+        "Description": "I widget di ForkOS: orologio, meteo, calendario, sistema, promemoria, musica, batteria e dischi",
         "FormFactors": [ "desktop" ],
         "Icon": "view-calendar-symbolic",
         "Id": "org.forkos.widgets",

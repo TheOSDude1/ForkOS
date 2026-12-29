@@ -2,7 +2,7 @@
 
 ## Preparare la VM in VMware Workstation Pro (ISO amd64)
 
-1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.5-amd64.iso`.
+1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.6-amd64.iso`.
 2. Sistema guest: **Linux → Ubuntu 64-bit**.
 3. Disco: **40 GB** o più. Memoria: **8 GB** (minimo 4). Processori: **4 core**.
 4. *Customize Hardware* → **Display** → spunta **Accelerate 3D graphics** e imposta 2 GB di memoria grafica.
@@ -17,7 +17,7 @@ L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fa
 
 | # | Cosa provare | Risultato atteso |
 |---|---|---|
-| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.5" |
+| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.6" |
 | 2 | Prima voce del menu | Arriva al desktop Plasma senza chiedere password (utente `forkos`) |
 | 3 | Sessione | *Impostazioni → Informazioni* mostra **Wayland** come piattaforma grafica |
 | 4 | Lingua e tastiera | Menu in italiano; digitando `òàùè` in un editor escono le lettere giuste |
@@ -51,6 +51,19 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 | 7 | Cambio stile | Menu → "Cambia stile ForkOS": in pochi secondi, senza riavvio, si passa a taskbar con Start centrato; di nuovo e si torna al dock |
 | 8 | Chiaro/scuro | Tasto destro su "Cambia stile ForkOS" → Aspetto scuro: colori, barra del titolo e icone diventano scuri; Aspetto chiaro torna indietro |
 | 9 | Effetto genio in stile Windows | La finestra si riduce verso la sua icona nella taskbar |
+
+## ForkOS 1.2.6 — desktop modificabile
+
+| # | Cosa | Risultato atteso |
+|---|---|---|
+| 1 | Tasto destro su un widget → **Modifica widget** | Il desktop si scurisce: i widget si trascinano, il "−" li toglie, la galleria in basso li aggiunge; **Fine** salva, **Esc** annulla |
+| 2 | Tasto destro sulla barra o sulla dock → **Modifica barra e dock** | Stessa modalità per elementi della barra e app della dock, senza il pannello di KDE |
+| 3 | Menu applicazioni, tasto destro su un'app | Apri, Aggiungi alla dock (o Rimuovi), Crea cartella |
+| 4 | Menu applicazioni, trascina un'app su un'altra | Nasce una cartella con nome modificabile; dopo un riavvio c'è ancora |
+| 5 | Impostazioni → Barra e Dock | Posizione della dock, cestino, elementi della barra; sotto, la barra di Windows |
+| 6 | Impostazioni → Widget | Aggiungi e Rimuovi hanno effetto sul desktop; cambiando città cambia il meteo |
+| 7 | Impostazioni → Fork Island | Sfondo, colore delle barre, misure, riquadro libero e ordine cambiano l'isola entro pochi secondi |
+| 8 | Menu del tasto destro nelle app | Angoli arrotondati (18 px) |
 
 ## Come riportarmi un errore
 

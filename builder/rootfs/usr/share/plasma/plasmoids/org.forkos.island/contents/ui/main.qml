@@ -8,8 +8,8 @@
  *   - timer:    icona, "Timer" e conto alla rovescia arancione
  *   - Claude:   cronometro mentre Claude Code risponde (hook in ~/.claude/settings.json)
  * Cliccando si apre l'isola grande, sotto la barra (o sopra la taskbar):
- *   - Sistema (temperature, CPU, RAM) + avvio rapido del timer
- *   - Musica (comandi e barra di avanzamento ondulata)
+ *   - riquadri Musica, Sistema (tre misure a scelta) e uno libero (timer rapido,
+ *     promemoria, meteo…), nell'ordine scelto nelle Impostazioni (HomeView.qml)
  *   - Timer (anello, pausa, +1 min, annulla)
  * La musica arriva da qualsiasi lettore compatibile MPRIS (Firefox, VLC, Spotify…).
  */
@@ -34,9 +34,13 @@ PlasmoidItem {
                   : "Clic per stato del sistema e timer"
 
     // ------------------------------------------------------------------ colori
-    readonly property color islandColor: "#0a0b0e"
-    readonly property color textColor: "#f3f4f7"
-    readonly property color subColor: "#a3a9b6"
+    function hex(v, d) { return /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : d; }
+    // sfondo scelto in Impostazioni; con uno sfondo chiaro i testi diventano scuri
+    readonly property color islandColor: hex(prefs.Background, "#0a0b0e")
+    readonly property bool lightIsland: islandColor.r * 0.299 + islandColor.g * 0.587 + islandColor.b * 0.114 > 0.6
+    readonly property color textColor: lightIsland ? "#15171c" : "#f3f4f7"
+    readonly property color subColor: lightIsland ? "#4b5160" : "#a3a9b6"
+    readonly property color softColor: lightIsland ? Qt.rgba(0, 0, 0, 0.10) : Qt.rgba(1, 1, 1, 0.10)
     readonly property color timerColor: "#FB923C"
     readonly property color accent: Kirigami.Theme.highlightColor
 
@@ -48,9 +52,21 @@ PlasmoidItem {
     readonly property bool showMusic: prefs.Music !== "false"
     readonly property bool showTimer: prefs.Timer !== "false"
     readonly property bool showSystem: prefs.System !== "false"
-    readonly property bool showQuick: prefs.QuickTimer !== "false"
     readonly property bool showClaude: prefs.Claude !== "false"
     readonly property bool showNotifs: prefs.Notifications !== "false"
+    // barre di CPU, RAM ecc.: colore di sistema o personalizzato
+    readonly property color barColor: prefs.Bar === "custom" ? hex(prefs.BarColor, "#22D3EE") : accent
+    // tre misure nel riquadro "Sistema" e ordine dei riquadri
+    readonly property var metrics: {
+        var ok = ["cpu", "gpu", "ram", "temp", "fan", "disk", "net", "batt"], l = (prefs.Metrics || "").split(",").filter(x => ok.indexOf(x) >= 0);
+        return l.length === 3 ? l : ["cpu", "ram", "temp"];
+    }
+    readonly property var boxOrder: {
+        var all = ["music", "system", "extra"], l = (prefs.Order || "").split(",").filter((x, i, a) => all.indexOf(x) >= 0 && a.indexOf(x) === i);
+        return l.concat(all.filter(x => l.indexOf(x) < 0));
+    }
+    // riquadro libero: timer | reminder | event | weather | none
+    readonly property string extraBox: prefs.Extra || (prefs.QuickTimer === "false" ? "none" : "timer")
     readonly property bool bounce: prefs.Bounce !== "false"
     readonly property string borderStyle: prefs.Border || "accent"      // accent | custom | none
     readonly property color borderColor: borderStyle === "none" ? "transparent"

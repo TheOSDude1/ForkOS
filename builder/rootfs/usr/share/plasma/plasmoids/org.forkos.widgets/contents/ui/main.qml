@@ -1,7 +1,7 @@
 /*
- * Widget ForkOS (GPL-3.0-or-later): la colonna a sinistra del desktop del
- * design system. Ogni card è caricata a parte: se una non funziona, le altre
- * restano visibili.
+ * Widget ForkOS (GPL-3.0-or-later): un widget del desktop. Quale mostrare lo dice
+ * "kind"; posizioni, aggiunte e rimozioni le fa la modalità modifica
+ * (forkos-modifica widget), che si apre anche col tasto destro.
  */
 import QtQuick
 import QtQuick.Layouts
@@ -24,21 +24,48 @@ PlasmoidItem {
     Loader { id: runner; source: "Runner.qml" }
     function run(cmd) { if (runner.item) runner.item.run(cmd); }
 
+    readonly property string kind: Plasmoid.configuration.kind || "clock"
+    readonly property var cards: ({ clock: "ClockCard", weather: "WeatherCard", calendar: "CalendarCard", system: "SystemCard",
+                                    reminders: "RemindersCard", music: "MusicCard", battery: "BatteryCard", disks: "DisksCard" })
+    readonly property bool small: kind === "weather" || kind === "calendar" || kind === "battery"
+
+    // ---------- tasto destro ----------
+    Loader {
+        id: hook
+        source: "EditHook.qml"
+        onLoaded: { item.what = "widget"; item.label = "Modifica widget"; item.run.connect(root.run); }
+        onStatusChanged: if (status === Loader.Error) console.warn("forkos-widgets: menu ForkOS non caricato")
+    }
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: "Modifica widget"; icon.name: "document-edit"
+            onTriggered: if (hook.item) hook.item.edit("widget")
+        },
+        PlasmaCore.Action {
+            text: "Rimuovi widget"; icon.name: "edit-delete-remove"
+            onTriggered: root.run("setsid -f /usr/libexec/forkos/forkos-desktop widget-remove " + root.kind + " >/dev/null 2>&1")
+        }
+    ]
+    // le voci di KDE equivalenti ("Configura…", "Alternative…", "Rimuovi…")
+    function hideKde() {
+        var l = ["configure", "alternatives", "remove"];
+        for (var i = 0; i < l.length; i++) {
+            var a = Plasmoid.internalAction(l[i]);
+            if (a) { a.visible = false; a.enabled = false; }
+        }
+    }
+    Timer { interval: 1500; running: true; onTriggered: root.hideKde() }
+    Component.onCompleted: hideKde()
+
     fullRepresentation: Item {
-        Layout.preferredWidth: 300
-        Layout.preferredHeight: 620
-        ColumnLayout {
-            width: 300
-            spacing: 12
-            Loader { Layout.fillWidth: true; source: "ClockCard.qml"; onLoaded: item.w = root }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12
-                Loader { Layout.fillWidth: true; Layout.preferredWidth: 144; Layout.fillHeight: true; source: "WeatherCard.qml"; onLoaded: item.w = root }
-                Loader { Layout.fillWidth: true; Layout.preferredWidth: 144; source: "CalendarCard.qml"; onLoaded: item.w = root }
-            }
-            Loader { Layout.fillWidth: true; source: "SystemCard.qml"; onLoaded: item.w = root }
-            Loader { Layout.fillWidth: true; source: "RemindersCard.qml"; onLoaded: item.w = root }
+        Layout.preferredWidth: root.small ? 144 : 304
+        Layout.preferredHeight: root.kind === "clock" ? 128 : root.kind === "reminders" ? 176 : root.small ? 144 : 112
+        Layout.minimumWidth: 100
+        Layout.minimumHeight: 80
+        Loader {
+            anchors.fill: parent
+            source: (root.cards[root.kind] || "ClockCard") + ".qml"
+            onLoaded: item.w = root
         }
     }
 }

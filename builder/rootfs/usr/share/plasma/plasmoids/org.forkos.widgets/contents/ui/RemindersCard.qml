@@ -4,18 +4,17 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import org.kde.plasma.plasmoid
 
 Card {
     id: card
     implicitHeight: col.implicitHeight + 24
     readonly property string helper: "/usr/bin/forkos-promemoria"
     property var all: []
-    // da fare prima (per data), al massimo 6; quelli spuntati restano un attimo
+    // da fare prima (per data), quanti ce ne stanno; quelli spuntati restano un attimo
     readonly property var items: {
         var l = all.filter(it => !it.done || it.id === justDone);
         l.sort((a, b) => ((a.due || "9") + (a.time || "99")).localeCompare((b.due || "9") + (b.time || "99")));
-        return l.slice(0, 6);
+        return l.slice(0, Math.max(1, Math.floor((height - 86) / 29)));
     }
     property string justDone: ""
     Loader { id: runner; source: "Runner.qml" }

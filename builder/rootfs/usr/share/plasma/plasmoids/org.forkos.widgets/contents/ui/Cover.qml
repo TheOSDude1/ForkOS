@@ -1,0 +1,1 @@
+../../../org.forkos.island/contents/ui/Cover.qml

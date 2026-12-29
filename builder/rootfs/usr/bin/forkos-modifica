@@ -1,0 +1,177 @@
+#!/usr/bin/python3
+"""Modalità modifica del desktop ForkOS (GPL-3.0-or-later).
+
+  forkos-modifica widget   sposta, aggiunge e toglie i widget
+  forkos-modifica barra    barra e dock (o barra delle applicazioni)
+
+È uno strato sopra tutto lo schermo con una copia di barra, dock e widget: le
+modifiche si applicano al desktop vero solo premendo "Fine".
+Anteprima approvata: docs/mockups/forkos-fase3-4.html
+"""
+import fcntl
+import glob
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+
+QML_DIR = os.environ.get("FORKOS_MODIFICA_QML", "/usr/share/forkos/modifica")
+LIBEXEC = os.environ.get("FORKOS_LIBEXEC", "/usr/libexec/forkos")
+
+
+def helper():
+    sys.dont_write_bytecode = True
+    path = LIBEXEC + "/forkos-desktop"
+    loader = importlib.machinery.SourceFileLoader("forkos_desktop", path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("forkos_desktop", loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def out_of(*args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=8).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def pref(group, key, default):
+    return out_of("kreadconfig6", "--file", "forkosrc", "--group", group, "--key", key, "--default", default).strip() or default
+
+
+def wall_file(value, dark):
+    """lo sfondo può essere un file o una cartella con più misure"""
+    p = value[7:] if value.startswith("file://") else value
+    if os.path.isfile(p):
+        return p
+    for folder in ([p] if p else []) + ["/usr/share/wallpapers/ForkOS"]:
+        for sub in (["images_dark", "images"] if dark else ["images"]):
+            imgs = glob.glob(os.path.join(folder, "contents", sub, "*"))
+            if imgs:
+                def area(x):
+                    m = re.search(r"(\d+)x(\d+)", os.path.basename(x))
+                    return int(m.group(1)) * int(m.group(2)) if m else 0
+                return max(imgs, key=area)
+    return ""
+
+
+def preview():
+    """dati veri per le copie dei widget (se mancano, restano i segnaposto)"""
+    d = {"weather": {}, "battery": -1, "disks": [], "reminders": []}
+    cache = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "forkos", "meteo.json")
+    data = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "forkos", "promemoria.json")
+    try:
+        d["weather"] = json.load(open(cache, encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    try:
+        items = json.load(open(data, encoding="utf-8")).get("items", [])
+        d["reminders"] = [i.get("text", "") for i in items if not i.get("done")][:3]
+    except (OSError, ValueError, AttributeError):
+        pass
+    for p in glob.glob("/sys/class/power_supply/BAT*/capacity"):
+        try:
+            d["battery"] = int(open(p).read())
+        except (OSError, ValueError):
+            pass
+    try:
+        s = os.statvfs("/")
+        d["disks"] = [{"name": "Sistema", "used": 1 - s.f_bavail / max(1, s.f_blocks), "free": round(s.f_bavail * s.f_frsize / 1e9)}]
+    except OSError:
+        pass
+    return d
+
+
+def main(hook=None):
+    from PySide6.QtCore import QObject, QProcess, QUrl, QSize, Qt, Signal, Slot
+    from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
+    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickImageProvider
+
+    what = "widget" if "widget" in sys.argv[1:] else "barra"
+    lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "forkos-modifica-%d.lock" % os.getuid()), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0            # già aperta
+    desk = helper()
+
+    class Icons(QQuickImageProvider):
+        def __init__(self):
+            super().__init__(QQuickImageProvider.Pixmap)
+
+        def requestPixmap(self, name, size, requested):
+            icon = QIcon(name) if name.startswith("/") else QIcon.fromTheme(name)
+            if icon.isNull():
+                icon = QIcon.fromTheme("application-x-executable")
+            n = max(16, requested.width() if requested.width() > 0 else 64)
+            pix = icon.pixmap(QSize(n, n))
+            if pix.isNull():                    # nessuna icona nel tema: riquadro grigio
+                pix = QPixmap(n, n)
+                pix.fill(Qt.transparent)
+                q = QPainter(pix)
+                q.setRenderHint(QPainter.Antialiasing)
+                q.setPen(Qt.NoPen)
+                q.setBrush(QColor("#64748b"))
+                q.drawRoundedRect(pix.rect(), n * 0.24, n * 0.24)
+                q.end()
+            return pix
+
+    class Backend(QObject):
+        applied = Signal(bool)
+
+        def __init__(self):
+            super().__init__()
+            self.proc = None
+
+        @Slot(result=str)
+        def state(self):
+            st = desk.state()
+            dark = pref("Style", "Appearance", "dark") == "dark"
+            bg = pref("Island", "Background", "#0a0b0e")
+            st.update(what=what, dark=dark, accent=pref("Style", "Accent", "#2563EB"), preview=preview(),
+                      islandColor=bg if re.fullmatch(r"#[0-9a-fA-F]{6}", bg) else "#0a0b0e",
+                      wallFile=wall_file(st.get("wall", ""), dark))
+            try:
+                apps = json.loads(out_of(LIBEXEC + "/forkos-apps") or "[]")
+            except ValueError:
+                apps = []
+            st["apps"] = [{"id": a["id"], "name": a["name"], "icon": a["icon"]} for a in apps]
+            return json.dumps(st, ensure_ascii=False)
+
+        # in un processo a parte: Plasma ci mette un paio di secondi
+        @Slot(str, str)
+        def apply(self, cmd, arg):
+            self.proc = QProcess(self)
+            self.proc.finished.connect(
+                lambda *_: self.applied.emit('"ok": true' in bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")))
+            self.proc.errorOccurred.connect(lambda _e: self.applied.emit(False))
+            self.proc.start(LIBEXEC + "/forkos-desktop", [cmd, arg])
+
+    qa = QGuiApplication(sys.argv)
+    qa.setApplicationName("Modifica desktop")
+    qa.setOrganizationName("ForkOS")
+    qa.setDesktopFileName("org.forkos.impostazioni")
+    back = Backend()
+    eng = QQmlApplicationEngine()
+    eng.addImageProvider("icona", Icons())
+    eng.rootContext().setContextProperty("backend", back)
+    eng.quit.connect(qa.quit)
+    # Livello.qml usa layer-shell (sopra barra e finestre); se il modulo manca,
+    # una normale finestra a schermo intero
+    for f in ("Livello.qml", "Finestra.qml"):
+        eng.load(QUrl.fromLocalFile(QML_DIR + "/" + f))
+        if eng.rootObjects():
+            break
+    if not eng.rootObjects():
+        return 1
+    if hook:
+        hook(qa, eng)
+    return qa.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

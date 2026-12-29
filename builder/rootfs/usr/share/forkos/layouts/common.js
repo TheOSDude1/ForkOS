@@ -1,12 +1,21 @@
 // ForkOS: funzioni comuni ai layout (Plasma desktop scripting).
-var forkosLaunchers = [
-    "applications:org.kde.dolphin.desktop",
-    "applications:org.mozilla.firefox.desktop",
-    "applications:org.kde.konsole.desktop",
-    "applications:vlc.desktop",
-    "applications:org.forkos.software.desktop",
-    "applications:org.forkos.impostazioni.desktop"
-];
+// Le scelte dell'utente arrivano da "forkos-desktop config", che mette davanti a
+// questo file "var forkosCfg = {...};". Al primo avvio valgono i valori qui sotto.
+if (typeof forkosCfg === "undefined") {
+    var forkosCfg = {
+        bar: ["appmenu", "stato", "devices", "notifications", "control", "calendar", "island"],
+        winbar: ["stato", "devices", "notifications", "control", "calendar", "island"],
+        launchers: [
+            "applications:org.kde.dolphin.desktop",
+            "applications:org.mozilla.firefox.desktop",
+            "applications:org.kde.konsole.desktop",
+            "applications:vlc.desktop",
+            "applications:org.forkos.software.desktop",
+            "applications:org.forkos.impostazioni.desktop"
+        ],
+        dockPos: "bottom", trash: true, winAlign: "center"
+    };
+}
 
 // Vetro smerigliato sempre (anche con una finestra ingrandita): "Opacità" del pannello
 // = traslucido. Se l'interfaccia di scripting cambiasse, resta il valore di Plasma.
@@ -27,11 +36,6 @@ function forkosClearPanels() {
     }
 }
 
-// Orologio ForkOS: cliccandolo si apre il calendario nello stile del Centro di controllo.
-function forkosClock(panel) {
-    return forkosBarMenu(panel, "calendar");
-}
-
 function forkosBarMenu(panel, kind) {
     var w = panel.addWidget("org.forkos.barmenu");
     w.currentConfigGroup = ["General"];
@@ -42,19 +46,21 @@ function forkosBarMenu(panel, kind) {
 function forkosTasks(panel) {
     var tasks = panel.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];
-    tasks.writeConfig("launchers", forkosLaunchers);
+    tasks.writeConfig("launchers", forkosCfg.launchers);
     tasks.writeConfig("fill", false);
     tasks.writeConfig("showOnlyCurrentDesktop", false);
     return tasks;
 }
 
-function forkosTray(panel) {
-    // Al posto dell'area di notifica di KDE: la freccetta "Stato" (app in
-    // background, Schermi, KDE Connect), i dischi (solo se collegati), la
-    // campanella (che mostra anche le notifiche a comparsa) e il Centro di controllo.
-    var stato = forkosBarMenu(panel, "stato");
-    forkosBarMenu(panel, "devices");
-    forkosBarMenu(panel, "notifications");
-    panel.addWidget("org.forkos.quicksettings");
-    return stato;
+// Gli elementi della barra, nell'ordine scelto. Al posto dell'area di notifica di
+// KDE ci sono la freccetta "Stato" (app in background, Schermi, KDE Connect), i
+// dischi (solo se collegati), la campanella e il Centro di controllo.
+function forkosItems(panel, items) {
+    for (var i = 0; i < items.length; i++) {
+        var k = items[i];
+        if (k === "appmenu") continue;                  // sta a sinistra, vedi mac.js
+        else if (k === "control") panel.addWidget("org.forkos.quicksettings");
+        else if (k === "island") panel.addWidget("org.forkos.island");
+        else forkosBarMenu(panel, k);
+    }
 }

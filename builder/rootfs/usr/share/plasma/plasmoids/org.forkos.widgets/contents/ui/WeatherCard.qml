@@ -2,7 +2,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
-import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 
 Card {
@@ -10,14 +9,18 @@ Card {
     implicitHeight: 136
     property var wx: ({})
     property bool editing: false
-    readonly property string city: Plasmoid.configuration.city || "Roma"
+    // la città vale anche per l'isola e per la barra: forkosrc, [Widgets] City
+    property string city: ""
+    readonly property string cityCmd: "sed -n '/^\\[Widgets\\]/,/^\\[/s/^City=//p' \"$HOME/.config/forkosrc\" 2>/dev/null; echo"
+    Timer { interval: 8000; running: true; repeat: true; triggeredOnStart: true; onTriggered: if (runner.item) runner.item.run(card.cityCmd) }
     Loader { id: runner; source: "Runner.qml" }
-    function load() { if (runner.item) runner.item.run("/usr/libexec/forkos/forkos-meteo '" + city.replace(/'/g, "") + "'"); }
+    function load() { if (city !== "" && runner.item) runner.item.run("/usr/libexec/forkos/forkos-meteo '" + city.replace(/'/g, "") + "'"); }
     onCityChanged: load()
     Timer { interval: 20 * 60 * 1000; running: true; repeat: true; triggeredOnStart: true; onTriggered: card.load() }
     Connections {
         target: runner.item
         function onOutput(cmd, out) {
+            if (cmd === card.cityCmd) { card.city = out.trim().split("\n")[0] || "Roma"; return; }
             if (cmd.indexOf("forkos-meteo") < 0) return;
             try { card.wx = JSON.parse(out); } catch (e) {}
         }
@@ -49,7 +52,10 @@ Card {
         QQC2.TextField {
             id: field
             Layout.fillWidth: true
-            onAccepted: { Plasmoid.configuration.city = text.trim() || "Roma"; card.editing = false; }
+            onAccepted: {
+                card.city = text.trim().replace(/'/g, "") || "Roma"; card.editing = false;
+                runner.item.run("kwriteconfig6 --file forkosrc --group Widgets --key City -- '" + card.city + "'");
+            }
             Keys.onEscapePressed: card.editing = false
         }
         Text { text: "Invio per salvare"; color: card.w ? card.w.ink2 : "gray"; font.pixelSize: 10 }

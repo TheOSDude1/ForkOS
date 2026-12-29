@@ -32,7 +32,9 @@ Rectangle {
         source: !pnl.ctl ? "" : pnl.ctl.kind === "network" ? "NetworkView.qml"
               : pnl.ctl.kind === "devices" ? "DevicesView.qml"
               : pnl.ctl.kind === "notifications" ? "NotificationsView.qml"
-              : pnl.ctl.kind === "stato" ? "StatoView.qml" : "CalendarView.qml"
+              : pnl.ctl.kind === "stato" ? "StatoView.qml"
+              : pnl.ctl.kind === "battery" ? "BatteryView.qml"
+              : pnl.ctl.kind === "weather" ? "WeatherView.qml" : "CalendarView.qml"
         onLoaded: { item.th = pnl; item.ctl = Qt.binding(() => pnl.ctl); }
         onStatusChanged: if (status === Loader.Error) console.warn("forkos-barmenu: vista non caricata", source)
     }

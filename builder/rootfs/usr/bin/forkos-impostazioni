@@ -448,6 +448,7 @@ def prefs():
         "wallpaper": kread("plasma-org.kde.plasma.desktop-appletsrc", "Containments/1/Wallpaper/org.kde.image/General", "Image", ""),
         "lockWallpaper": kread("kscreenlockerrc", "Greeter/Wallpaper/org.kde.image/General", "Image", ""),
         "sameWallpaper": kread("forkosrc", "Style", "SameWallpaper", "true") == "true",
+        "city": kread("forkosrc", "Widgets", "City", "Roma"),
         # Fork Island (letto anche dall'isola, vedi IslandPrefs.qml)
         "island": {k: kread("forkosrc", "Island", k, d) for k, d in ISLAND_DEFAULTS.items()},
         # schermata di blocco (letta anche da /usr/share/forkos/lockscreen)
@@ -456,7 +457,9 @@ def prefs():
 
 
 ISLAND_DEFAULTS = {"Enabled": "true", "Border": "accent", "BorderColor": "#22D3EE", "Music": "true",
-                   "Timer": "true", "System": "true", "QuickTimer": "true", "Bounce": "true"}
+                   "Timer": "true", "System": "true", "QuickTimer": "true", "Bounce": "true",
+                   "Notifications": "true", "Claude": "true", "Background": "#0a0b0e", "Bar": "accent",
+                   "BarColor": "#22D3EE", "Metrics": "cpu,ram,temp", "Order": "music,system,extra", "Extra": ""}
 LOCK_DEFAULTS = {"Layout": "center", "Weight": "light", "Size": "big", "Color": "white",
                  "H24": "true", "Seconds": "false", "Date": "true"}
 
@@ -471,6 +474,8 @@ def apply(what, value):
         kwrite("kwinrc", "NightColor", "NightTemperature", str(int(value)))
     elif what == "batteryPercent" and value in ("no", "in", "out"):
         kwrite("forkosrc", "Style", "BatteryPercent", value)
+    elif what == "city":
+        kwrite("forkosrc", "Widgets", "City", value.strip().replace("'", "") or "Roma")
     elif what == "autolock":
         kwrite("kscreenlockerrc", "Daemon", "Autolock", "true" if value == "on" else "false")
     elif what == "lockTimeout":
