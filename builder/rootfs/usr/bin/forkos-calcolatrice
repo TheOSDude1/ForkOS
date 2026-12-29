@@ -11,7 +11,11 @@ app.setOrganizationName("ForkOS")
 app.setDesktopFileName("org.forkos.calcolatrice")   # icona e nome giusti nella dock
 app.setWindowIcon(QIcon.fromTheme("accessories-calculator"))
 engine = QQmlApplicationEngine()
+sys.path.insert(0, "/usr/share/forkos/python")
+import forkos_vetro
+forkos_vetro.prepare(engine)
 engine.load(QUrl.fromLocalFile("/usr/share/forkos/calcolatrice/Main.qml"))
 if not engine.rootObjects():
     sys.exit(1)
+forkos_vetro.blur(engine)
 sys.exit(app.exec())

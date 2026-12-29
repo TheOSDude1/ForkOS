@@ -3,7 +3,7 @@
 # pulsanti, caselle, elenchi e menu con gli angoli arrotondati e il colore scelto.
 # Licenza GPL-3.0-or-later. Usa solo la libreria standard di Python.
 #
-#   forkos-kvantum CARTELLA [--accent "#2563EB"] [--radius 12]
+#   forkos-kvantum CARTELLA [--accent "#2563EB"] [--radius 12] [--transparency 20]
 #
 # Crea CARTELLA/ForkOS e CARTELLA/ForkOSDark. Gli elementi che questo tema non
 # disegna li prende Kvantum dal suo tema predefinito.
@@ -220,6 +220,13 @@ def build_svg(c, acc):
     s.frame("scrollbarslider-pressed", mix(c["text"], c["scroll"], 0.55))
     s.marker("scrollbarslider-normal")
 
+    # barretta per allargare il menu laterale (Dolphin e altre): pillola sottile,
+    # colorata sotto il mouse (docs/mockups/forkos-fase2-ritocchi.html)
+    grip = '<rect x="2.5" y="%g" width="4" height="%g" rx="2" fill="%s"/>'
+    s.whole("splitter-grip-normal", grip % (6, 32, mix(c["text2"], c["window"], 0.6)), 9, 44)
+    s.whole("splitter-grip-focused", grip % (0, 44, acc), 9, 44)
+    s.whole("splitter-grip-pressed", grip % (0, 44, acc), 9, 44)
+
     # caselle di spunta e pulsanti di scelta
     box = '<rect x="2" y="2" width="16" height="16" rx="5" fill="%s" stroke="%s" stroke-width="%g"/>'
     check = '<path d="M5.5,10.3 L8.6,13.3 L14.6,6.9" fill="none" stroke="%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' % on_acc
@@ -255,7 +262,7 @@ def build_svg(c, acc):
     return s.text()
 
 
-def build_config(c, acc, radius, dark):
+def build_config(c, acc, radius, dark, transp=0):
     r = max(4, min(24, int(radius)))
     big = 2 * r                 # pulsanti e caselle: angolo = r
     small = max(8, r)           # righe e voci dei menu: angolo = r/2
@@ -289,8 +296,11 @@ textless_progressbar=false
 progressbar_thickness=6
 menubar_mouse_tracking=true
 toolbutton_style=0
-translucent_windows=false
-blurring=false
+translucent_windows=%(glass)s
+blurring=%(glass)s
+reduce_window_opacity=%(transp)d
+opaque=kaffeine,kmplayer,kdenlive,vlc,smplayer,avidemux,kamoso,dragon,digikam,krita,gwenview,VirtualBox,VirtualBoxVM
+splitter_width=9
 popup_blurring=true
 reduce_menu_opacity=4
 vertical_spin_indicators=false
@@ -311,8 +321,8 @@ dark_titlebar=%(dark)s
 
 [GeneralColors]
 window.color=%(window)s
-base.color=%(base)s
-alt.base.color=%(alt)s
+base.color=%(base)s%(ba)s
+alt.base.color=%(alt)s%(ba)s
 button.color=%(btn)s
 light.color=%(light)s
 mid.light.color=%(midlight)s
@@ -332,7 +342,7 @@ progress.indicator.text.color=%(text)s
 
 [Hacks]
 transparent_ktitle_label=true
-transparent_dolphin_view=false
+transparent_dolphin_view=%(glass)s
 respect_darkness=false
 force_size_grip=false
 iconless_pushbutton=false
@@ -577,7 +587,10 @@ min_width=0
 min_height=0
 
 [Splitter]
-indicator.size=32
+frame=false
+interior=false
+indicator.element=splitter-grip
+indicator.size=44
 
 [Scrollbar]
 inherits=PanelButtonCommand
@@ -689,7 +702,7 @@ interior=false
 
 [Window]
 interior=false
-""" % dict(menur=max(8, min(14, r)), dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
+""" % dict(glass=str(transp > 0).lower(), transp=transp, ba="8c" if transp else "", menur=max(8, min(14, r)), dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
            light=mix("#ffffff", c["btn"], 0.5), midlight=mix("#ffffff", c["btn"], 0.2),
            darkc=c["border"], mid=c["border"], acc=acc, text=text,
            disabled=mix(text, c["window"], 0.45), tiptext=c["tiptext"],
@@ -702,8 +715,10 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--accent", default="#2563EB")
     ap.add_argument("--radius", type=int, default=12)
+    ap.add_argument("--transparency", type=int, default=0)      # 0-50 %
     a = ap.parse_args()
     acc = hexc(rgb(a.accent))
+    transp = max(0, min(50, a.transparency))
     for name, mode in (("ForkOS", "light"), ("ForkOSDark", "dark")):
         c = PALETTES[mode]
         # nello scuro il colore è un po' più chiaro, come nello schema ForkOSDark
@@ -713,7 +728,7 @@ def main():
         with open(os.path.join(d, name + ".svg"), "w") as f:
             f.write(build_svg(c, ac))
         with open(os.path.join(d, name + ".kvconfig"), "w") as f:
-            f.write(build_config(c, ac, a.radius, mode == "dark"))
+            f.write(build_config(c, ac, a.radius, mode == "dark", transp))
 
 
 if __name__ == "__main__":

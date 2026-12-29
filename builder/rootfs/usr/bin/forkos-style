@@ -7,6 +7,7 @@
 #   forkos-style dark      aspetto scuro
 #   forkos-style accent "#2563EB"   colore di pulsanti, selezioni e caselle
 #   forkos-style radius 12          arrotondamento dei controlli (8, 12 o 18)
+#   forkos-style transparency 20    trasparenza delle finestre (0-50 %)
 #   forkos-style status    mostra lo stile attuale
 set -eu
 
@@ -32,6 +33,26 @@ apply_layout() {
     ( apply_tray 3 & )
 }
 
+# Barra del titolo: piena, oppure trasparente come il resto della finestra
+apply_deco() {
+    deco=$1
+    t=$(get Transparency 20)
+    themes="${XDG_DATA_HOME:-$HOME/.local/share}/aurorae/themes"
+    if [ "$t" -gt 0 ] 2>/dev/null; then
+        if [ ! -d "/usr/share/aurorae/themes/$deco-T$t" ] && [ ! -d "$themes/$deco-T$t" ]; then
+            /usr/libexec/forkos/forkos-vetro "$themes" "$t" || t=0
+        fi
+        if [ "$t" -gt 0 ]; then deco="$deco-T$t"; fi
+    fi
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$deco"
+    dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure || true
+    # via le versioni delle percentuali provate prima (solo quelle create qui sopra)
+    for d in "$themes"/ForkOS-T[0-9]* "$themes"/ForkOS-Dark-T[0-9]*; do
+        case "$d" in *-T"$t") ;; *) [ ! -d "$d" ] || rm -r "$d" ;; esac
+    done
+}
+
 apply_appearance() {
     case "$1" in
         light) scheme=ForkOSLight; deco=ForkOS;      icons=WhiteSur ;;
@@ -42,9 +63,7 @@ apply_appearance() {
     for changeicons in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
         if [ -x "$changeicons" ]; then "$changeicons" "$icons" >/dev/null 2>&1 || true; break; fi
     done
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__$deco"
-    dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure || true
+    apply_deco "$deco"
     kvantum_theme "$1"
     # Kvantum legge il tema solo all'avvio delle app: la barra e il desktop
     # (plasmashell) ripartono subito, così anche il menu del tasto destro del
@@ -66,7 +85,7 @@ kvantum_theme() {
 # il nuovo colore principale.
 apply_controls() {
     accent=$(get Accent "#2563EB"); radius=$(get Radius 12)
-    /usr/libexec/forkos/forkos-kvantum "$HOME/.config/Kvantum" --accent "$accent" --radius "$radius"
+    /usr/libexec/forkos/forkos-kvantum "$HOME/.config/Kvantum" --accent "$accent" --radius "$radius" --transparency "$(get Transparency 20)"
     kvantum_theme "$(get Appearance dark)"
     plasma-apply-colorscheme --accent-color "$accent" >/dev/null 2>&1 || true
 }
@@ -82,6 +101,11 @@ case "${1:-}" in
     radius)
         case "${2:-}" in 8|12|18) ;; *) echo "arrotondamento: 8, 12 o 18" >&2; exit 2 ;; esac
         set_ Radius "$2"; apply_controls ;;
+    transparency)
+        case "${2:-}" in ''|*[!0-9]*) echo "trasparenza: da 0 a 50" >&2; exit 2 ;; esac
+        [ "$2" -le 50 ] || { echo "trasparenza: da 0 a 50" >&2; exit 2; }
+        set_ Transparency "$2"; apply_controls
+        if [ "$(get Appearance dark)" = dark ]; then apply_deco ForkOS-Dark; else apply_deco ForkOS; fi ;;
     status) echo "Stile: $(get Mode mac) · Aspetto: $(get Appearance dark) · Colore: $(get Accent "#2563EB") · Arrotondamento: $(get Radius 12)" ;;
-    *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

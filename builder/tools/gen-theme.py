@@ -40,32 +40,62 @@ def f(x):
 
 def shadow_layers(op, piece, w, h):
     """Strati d'ombra per un pezzo della cornice. Ogni strato è la finestra
-    allargata di d px con opacità costante: sommati danno una sfumatura."""
+    allargata di d px con opacità costante: sommati danno una sfumatura.
+    L'ombra sta solo FUORI dalla finestra (finisce sotto la linea di bordo da
+    1 px): con le finestre trasparenti, sotto, scurirebbe la barra del titolo."""
     out = []
+    # interno della finestra, tolto con la regola pari-dispari
+    hole = {
+        "topleft": f"M{P+R} {P+1} A{R-1} {R-1} 0 0 0 {P+1} {P+R} L{P+1} {h} L{P+R} {h} Z",
+        "topright": f"M0 {P+1} A{R-1} {R-1} 0 0 1 {R-1} {P+R} L{R-1} {h} L0 {h} Z",
+        "bottomleft": f"M{P+1} 0 A{B-1} {B-1} 0 0 0 {P+B} {B-1} L{P+R} {B-1} L{P+R} 0 Z",
+        "bottomright": f"M{R-1} 0 A{B-1} {B-1} 0 0 1 {R-B} {B-1} L0 {B-1} L0 0 Z",
+    }.get(piece, "")
     for i in range(1, LAYERS + 1):
         d = P * i / LAYERS
         a = op
+        path = lambda p: f'<path fill-rule="evenodd" d="{p} {hole}" fill="#000" fill-opacity="{a}"/>'
         if piece == "top":
-            out.append(f'<rect x="0" y="{f(P-d)}" width="{w}" height="{f(h-(P-d))}" fill="#000" fill-opacity="{a}"/>')
+            out.append(f'<rect x="0" y="{f(P-d)}" width="{w}" height="{f(d+1)}" fill="#000" fill-opacity="{a}"/>')
         elif piece == "bottom":
-            out.append(f'<rect x="0" y="0" width="{w}" height="{f(B+d)}" fill="#000" fill-opacity="{a}"/>')
+            out.append(f'<rect x="0" y="{B-1}" width="{w}" height="{f(d+1)}" fill="#000" fill-opacity="{a}"/>')
         elif piece == "left":
-            out.append(f'<rect x="{f(P-d)}" y="0" width="{f(w-(P-d))}" height="{h}" fill="#000" fill-opacity="{a}"/>')
+            out.append(f'<rect x="{f(P-d)}" y="0" width="{f(d+1)}" height="{h}" fill="#000" fill-opacity="{a}"/>')
         elif piece == "right":
-            out.append(f'<rect x="0" y="0" width="{f(R+d)}" height="{h}" fill="#000" fill-opacity="{a}"/>')
+            out.append(f'<rect x="{R-1}" y="0" width="{f(d+1)}" height="{h}" fill="#000" fill-opacity="{a}"/>')
         elif piece == "topleft":
             r = R + d
-            out.append(f'<path d="M{P+R} {f(P-d)} A{f(r)} {f(r)} 0 0 0 {f(P-d)} {P+R} L{f(P-d)} {h} L{P+R} {h} Z" fill="#000" fill-opacity="{a}"/>')
+            out.append(path(f"M{P+R} {f(P-d)} A{f(r)} {f(r)} 0 0 0 {f(P-d)} {P+R} L{f(P-d)} {h} L{P+R} {h} Z"))
         elif piece == "topright":
             r = R + d
-            out.append(f'<path d="M0 {f(P-d)} A{f(r)} {f(r)} 0 0 1 {f(R+d)} {P+R} L{f(R+d)} {h} L0 {h} Z" fill="#000" fill-opacity="{a}"/>')
+            out.append(path(f"M0 {f(P-d)} A{f(r)} {f(r)} 0 0 1 {f(R+d)} {P+R} L{f(R+d)} {h} L0 {h} Z"))
         elif piece == "bottomleft":
             r = B + d
-            out.append(f'<path d="M{f(P-d)} 0 A{f(r)} {f(r)} 0 0 0 {P+B} {f(B+d)} L{P+R} {f(B+d)} L{P+R} 0 Z" fill="#000" fill-opacity="{a}"/>')
+            out.append(path(f"M{f(P-d)} 0 A{f(r)} {f(r)} 0 0 0 {P+B} {f(B+d)} L{P+R} {f(B+d)} L{P+R} 0 Z"))
         elif piece == "bottomright":
             r = B + d
-            out.append(f'<path d="M{f(R+d)} 0 A{f(r)} {f(r)} 0 0 1 {R-B} {f(B+d)} L0 {f(B+d)} L0 0 Z" fill="#000" fill-opacity="{a}"/>')
+            out.append(path(f"M{f(R+d)} 0 A{f(r)} {f(r)} 0 0 1 {R-B} {f(B+d)} L0 {f(B+d)} L0 0 Z"))
     return out
+
+
+def mask_pieces():
+    """Forma della finestra: dice a KWin dove sfocare lo sfondo dietro la barra
+    del titolo. Nei temi pieni si chiama "vetro-..." e non fa niente;
+    forkos-vetro la attiva (la rinomina "mask-...") nei temi trasparenti."""
+    W, H, HB = P + R, P + T, P + B
+    k = 'fill="#000"'
+    rect = lambda x, y, w, h: f'<rect x="{x}" y="{y}" width="{w}" height="{h}" {k}/>'
+    return [
+        ("vetro-topleft", W, H, [f'<path d="M{W} {P} A{R} {R} 0 0 0 {P} {P+R} L{P} {H} L{W} {H} Z" {k}/>']),
+        ("vetro-top", 1, H, [rect(0, P, 1, T)]),
+        ("vetro-topright", W, H, [f'<path d="M0 {P} A{R} {R} 0 0 1 {R} {P+R} L{R} {H} L0 {H} Z" {k}/>']),
+        ("vetro-left", W, 1, [rect(P, 0, R, 1)]),
+        ("vetro-center", 1, 1, [rect(0, 0, 1, 1)]),
+        ("vetro-right", W, 1, [rect(0, 0, R, 1)]),
+        ("vetro-bottomleft", W, HB, [f'<path d="M{P} 0 A{B} {B} 0 0 0 {P+B} {B} L{W} {B} L{W} 0 Z" {k}/>']),
+        ("vetro-bottom", 1, HB, [rect(0, 0, 1, B)]),
+        ("vetro-bottomright", W, HB, [f'<path d="M{R} 0 A{B} {B} 0 0 1 {R-B} {B} L0 {B} L0 0 Z" {k}/>']),
+    ]
 
 
 def frame_pieces(m, prefix, shadow_op, maximized=False):
@@ -75,9 +105,9 @@ def frame_pieces(m, prefix, shadow_op, maximized=False):
     if maximized:
         sep = f'<rect x="0" y="{T-1}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>'
         for name in ("topleft", "top", "topright"):
-            pieces.append((name, 1, T, [f'<rect x="0" y="0" width="1" height="{T}" fill="{side}"/>', sep]))
+            pieces.append((name, 1, T, [f'<rect x="0" y="0" width="1" height="{T}" fill="{side}" fill-opacity="1"/>', sep]))
         for name in ("left", "center", "right", "bottomleft", "bottom", "bottomright"):
-            pieces.append((name, 1, 1, [f'<rect x="0" y="0" width="1" height="1" fill="{win}"/>']))
+            pieces.append((name, 1, 1, [f'<rect x="0" y="0" width="1" height="1" fill="{win}" fill-opacity="1"/>']))
         return [(f"{prefix}-{n}", w, h, c) for n, w, h, c in pieces]
 
     W, H = P + R, P + T          # colonne laterali e riga superiore
@@ -85,43 +115,43 @@ def frame_pieces(m, prefix, shadow_op, maximized=False):
     sep_y = P + T - 1
     # angolo in alto a sinistra
     c = shadow_layers(shadow_op, "topleft", W, H)
-    c.append(f'<path d="M{W} {P} A{R} {R} 0 0 0 {P} {P+R} L{P} {H} L{W} {H} Z" fill="{side}"/>')
+    c.append(f'<path d="M{W} {P} A{R} {R} 0 0 0 {P} {P+R} L{P} {H} L{W} {H} Z" fill="{side}" fill-opacity="1"/>')
     c.append(f'<path d="M{W} {P} A{R} {R} 0 0 0 {P} {P+R} L{P} {H} L{P+1} {H} L{P+1} {P+R} A{R-1} {R-1} 0 0 1 {W} {P+1} Z" fill="{line}" fill-opacity="{lop}"/>')
     c.append(f'<rect x="{P}" y="{sep_y}" width="{R}" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("topleft", W, H, c))
     # bordo superiore (barra del titolo)
     c = shadow_layers(shadow_op, "top", 1, H)
-    c.append(f'<rect x="0" y="{P}" width="1" height="{T}" fill="{side}"/>')
+    c.append(f'<rect x="0" y="{P}" width="1" height="{T}" fill="{side}" fill-opacity="1"/>')
     c.append(f'<rect x="0" y="{P}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
     c.append(f'<rect x="0" y="{sep_y}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("top", 1, H, c))
     # angolo in alto a destra
     c = shadow_layers(shadow_op, "topright", W, H)
-    c.append(f'<path d="M0 {P} A{R} {R} 0 0 1 {R} {P+R} L{R} {H} L0 {H} Z" fill="{side}"/>')
+    c.append(f'<path d="M0 {P} A{R} {R} 0 0 1 {R} {P+R} L{R} {H} L0 {H} Z" fill="{side}" fill-opacity="1"/>')
     c.append(f'<path d="M0 {P} A{R} {R} 0 0 1 {R} {P+R} L{R} {H} L{R-1} {H} L{R-1} {P+R} A{R-1} {R-1} 0 0 0 0 {P+1} Z" fill="{line}" fill-opacity="{lop}"/>')
     c.append(f'<rect x="0" y="{sep_y}" width="{R}" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("topright", W, H, c))
     # lati
     c = shadow_layers(shadow_op, "left", W, 1)
-    c.append(f'<rect x="{P}" y="0" width="{R}" height="1" fill="{win}"/>')
+    c.append(f'<rect x="{P}" y="0" width="{R}" height="1" fill="{win}" fill-opacity="1"/>')
     c.append(f'<rect x="{P}" y="0" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("left", W, 1, c))
-    pieces.append(("center", 1, 1, [f'<rect x="0" y="0" width="1" height="1" fill="{win}"/>']))
+    pieces.append(("center", 1, 1, [f'<rect x="0" y="0" width="1" height="1" fill="{win}" fill-opacity="1"/>']))
     c = shadow_layers(shadow_op, "right", W, 1)
-    c.append(f'<rect x="0" y="0" width="{R}" height="1" fill="{win}"/>')
+    c.append(f'<rect x="0" y="0" width="{R}" height="1" fill="{win}" fill-opacity="1"/>')
     c.append(f'<rect x="{R-1}" y="0" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("right", W, 1, c))
     # riga inferiore
     c = shadow_layers(shadow_op, "bottomleft", W, HB)
-    c.append(f'<path d="M{P} 0 A{B} {B} 0 0 0 {P+B} {B} L{W} {B} L{W} 0 Z" fill="{win}"/>')
+    c.append(f'<path d="M{P} 0 A{B} {B} 0 0 0 {P+B} {B} L{W} {B} L{W} 0 Z" fill="{win}" fill-opacity="1"/>')
     c.append(f'<path d="M{P} 0 A{B} {B} 0 0 0 {P+B} {B} L{W} {B} L{W} {B-1} L{P+B} {B-1} A{B-1} {B-1} 0 0 1 {P+1} 0 Z" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("bottomleft", W, HB, c))
     c = shadow_layers(shadow_op, "bottom", 1, HB)
-    c.append(f'<rect x="0" y="0" width="1" height="{B}" fill="{win}"/>')
+    c.append(f'<rect x="0" y="0" width="1" height="{B}" fill="{win}" fill-opacity="1"/>')
     c.append(f'<rect x="0" y="{B-1}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("bottom", 1, HB, c))
     c = shadow_layers(shadow_op, "bottomright", W, HB)
-    c.append(f'<path d="M{R} 0 A{B} {B} 0 0 1 {R-B} {B} L0 {B} L0 0 Z" fill="{win}"/>')
+    c.append(f'<path d="M{R} 0 A{B} {B} 0 0 1 {R-B} {B} L0 {B} L0 0 Z" fill="{win}" fill-opacity="1"/>')
     c.append(f'<path d="M{R} 0 A{B} {B} 0 0 1 {R-B} {B} L0 {B} L0 {B-1} L{R-B} {B-1} A{B-1} {B-1} 0 0 0 {R-1} 0 Z" fill="{line}" fill-opacity="{lop}"/>')
     pieces.append(("bottomright", W, HB, c))
     return [(f"{prefix}-{n}", w, h, c) for n, w, h, c in pieces]
@@ -184,6 +214,7 @@ for mode, m in MODES.items():
     groups += frame_pieces(m, "decoration-inactive", m["shadow_op"] * 0.55)
     groups += frame_pieces(m, "decoration-maximized", 0, maximized=True)
     groups += frame_pieces(m, "decoration-maximized-inactive", 0, maximized=True)
+    groups += mask_pieces()
     write(d / "decoration.svg", svg_doc(groups))
     for kind in GLYPHS:
         write(d / f"{kind}.svg", button_svg(kind, m))

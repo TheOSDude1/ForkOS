@@ -1,0 +1,29 @@
+// ForkOS: logo e dettagli del comando "fastfetch".
+// Per personalizzarlo copia questo file in ~/.config/fastfetch/config.jsonc
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/forkos/fastfetch/logo.txt",
+    "color": { "1": "white", "2": "cyan" },
+    "padding": { "right": 4 }
+  },
+  "display": {
+    "separator": "  ",
+    "key": { "width": 14 },
+    "color": { "keys": "cyan", "title": "cyan" },
+    "size": { "binaryPrefix": "jedec", "ndigits": 1 }
+  },
+  "modules": [
+    "title",
+    { "type": "separator", "string": "─" },
+    { "type": "os", "key": "Sistema", "format": "{name} {version-id}" },
+    { "type": "os", "key": "Build", "format": "{build-id}" },
+    { "type": "host", "key": "Computer", "format": "{name}" },
+    { "type": "cpu", "key": "Processore", "format": "{name}" },
+    { "type": "gpu", "key": "Grafica", "format": "{name}" },
+    { "type": "memory", "key": "Memoria", "format": "{used} di {total}" },
+    { "type": "disk", "key": "Disco", "folders": "/", "format": "{size-used} di {size-total}" },
+    { "type": "battery", "key": "Batteria", "format": "{capacity}" },
+    { "type": "uptime", "key": "Acceso da", "format": "{?days}{days} giorni, {?}{?hours}{hours} ore, {?}{minutes} minuti" }
+  ]
+}

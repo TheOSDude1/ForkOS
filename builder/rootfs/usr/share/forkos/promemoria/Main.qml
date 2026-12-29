@@ -27,7 +27,9 @@ Window {
     readonly property color card: dark ? "#262a33" : "#ffffff"
     readonly property color red: "#ef4444"
     readonly property color orange: "#f59e0b"
-    color: bg
+    // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)
+    readonly property real glassK: typeof glass !== "undefined" ? glass : 1
+    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
     readonly property var swatches: ["#2563EB", "#22c55e", "#a855f7", "#ef4444", "#f59e0b", "#14b8a6", "#ec4899", "#64748b"]
     readonly property var itLocale: Qt.locale("it_IT")
 
@@ -198,7 +200,7 @@ Window {
         id: sidebar
         width: 280
         anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left
-        color: win.side
+        color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, 0.45) : win.side
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.line }
 
         ColumnLayout {

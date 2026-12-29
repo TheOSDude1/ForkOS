@@ -15,7 +15,7 @@ cursorTheme=WhiteSur-cursors
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__ForkOS-Dark
+theme=__aurorae__svg__ForkOS-Dark-T20
 
 [kwinrc][WindowSwitcher]
 LayoutName=org.kde.breeze.desktop

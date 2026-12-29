@@ -180,9 +180,13 @@ def app(hook=None):
     store = Store()
     eng = QQmlApplicationEngine()
     eng.rootContext().setContextProperty("store", store)
+    sys.path.insert(0, "/usr/share/forkos/python")
+    import forkos_vetro
+    forkos_vetro.prepare(eng)
     eng.load(QUrl.fromLocalFile(os.environ.get("FORKOS_QML", "/usr/share/forkos/promemoria/Main.qml")))
     if not eng.rootObjects():
         sys.exit(1)
+    forkos_vetro.blur(eng)
     if hook:
         hook(qa, eng)
     sys.exit(qa.exec())

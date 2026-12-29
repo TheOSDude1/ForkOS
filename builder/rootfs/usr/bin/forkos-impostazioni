@@ -436,6 +436,8 @@ def prefs():
         "mode": kread("forkosrc", "Style", "Mode", "mac"),
         "accent": kread("forkosrc", "Style", "Accent", "#2563EB"),
         "radius": kread("forkosrc", "Style", "Radius", "12"),
+        "transparency": int(kread("forkosrc", "Style", "Transparency", "20") or 0),
+        "batteryPercent": kread("forkosrc", "Style", "BatteryPercent", "in"),
         "nightActive": kread("kwinrc", "NightColor", "Active", "false") == "true",
         "nightMode": kread("kwinrc", "NightColor", "Mode", "Automatic"),
         "nightTemp": kread("kwinrc", "NightColor", "NightTemperature", "4500"),
@@ -467,6 +469,8 @@ def apply(what, value):
         kwrite("kwinrc", "NightColor", "Mode", value)
     elif what == "nightTemp":
         kwrite("kwinrc", "NightColor", "NightTemperature", str(int(value)))
+    elif what == "batteryPercent" and value in ("no", "in", "out"):
+        kwrite("forkosrc", "Style", "BatteryPercent", value)
     elif what == "autolock":
         kwrite("kscreenlockerrc", "Daemon", "Autolock", "true" if value == "on" else "false")
     elif what == "lockTimeout":
@@ -558,6 +562,10 @@ def main(hook=None):
         def apply(self, what, value):
             return json.dumps(apply(what, value))
 
+        @Slot(int)
+        def glass(self, t):
+            forkos_vetro.blur(eng, t > 0)
+
     qa = QGuiApplication(sys.argv)
     infoMode = "--info" in sys.argv
     qa.setApplicationName("Informazioni sul sistema" if infoMode else "Impostazioni")
@@ -570,9 +578,13 @@ def main(hook=None):
     args = [a for a in sys.argv[1:] if a != "--info"]
     eng.rootContext().setContextProperty("startPage", args[0] if args else "")
     eng.rootContext().setContextProperty("appMode", "info" if "--info" in sys.argv else "settings")
+    sys.path.insert(0, "/usr/share/forkos/python")
+    import forkos_vetro
+    forkos_vetro.prepare(eng)
     eng.load(QUrl.fromLocalFile(QML))
     if not eng.rootObjects():
         sys.exit(1)
+    forkos_vetro.blur(eng)
     if hook:
         hook(qa, eng)
     sys.exit(qa.exec())

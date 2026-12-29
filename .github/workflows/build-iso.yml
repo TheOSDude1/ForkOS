@@ -1,7 +1,7 @@
 # Compila le ISO di ForkOS in cloud.
 # - Avvio manuale: scheda "Actions" -> "Build ForkOS ISO" -> "Run workflow".
 # - Automatico: push su main che modifica builder/, VERSION o questo file.
-# - Release: push di un tag "v*" (es. v1.2.4) -> compila e pubblica la Release.
+# - Release: push di un tag "v*" (es. v1.2.5) -> compila e pubblica la Release.
 # Predefinito: solo amd64 (PC x86_64). La ISO arm64 si compila solo scegliendola a mano.
 name: Build ForkOS ISO
 

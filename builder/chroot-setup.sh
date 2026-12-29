@@ -277,7 +277,18 @@ ls /usr/lib/*/qt6/qml/org/kde/layershell/qmldir >/dev/null 2>&1 \
 
 # Stile ForkOS per le app (Kvantum): pulsanti e caselle arrotondati, colore blu di serie
 log "Tema Kvantum ForkOS"
-/usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12
+/usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12 --transparency 20
+# finestre trasparenti: barra del titolo al 20% (di serie) e sfocatura nelle app ForkOS
+/usr/libexec/forkos/forkos-vetro /usr/share/aurorae/themes 20
+grep -q 'id="mask-center"' /usr/share/aurorae/themes/ForkOS-Dark-T20/decoration.svg
+python3 /usr/share/forkos/python/forkos_vetro.py || echo "::warning::Sfocatura non disponibile nelle app ForkOS (libKF6WindowSystem)"
+python3 - <<'PY' || echo "::warning::Configurazione di fastfetch non valida"
+import re, json
+json.loads(re.sub(r"^\s*//.*$", "", open("/etc/xdg/fastfetch/config.jsonc").read(), flags=re.M))
+PY
+command -v fastfetch >/dev/null || echo "::warning::fastfetch non installato"
+test -x /usr/libexec/forkos/forkos-firefox-stile && test -f /usr/share/forkos/firefox/userChrome.css
+test -f /usr/share/forkos/impostazioni/BatteryIcon.qml
 test -f /usr/share/Kvantum/ForkOS/ForkOS.svg && test -f /usr/share/Kvantum/ForkOSDark/ForkOSDark.kvconfig
 if ! compgen -G '/usr/lib/*/qt6/plugins/styles/*kvantum*' >/dev/null; then
     echo "::warning::Stile Kvantum assente: le app restano con lo stile Breeze"

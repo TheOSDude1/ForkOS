@@ -731,9 +731,13 @@ def main(hook=None):
     eng.rootContext().setContextProperty("startApp", args[0] if args else "")
     eng.rootContext().setContextProperty("selfBin", os.path.abspath(__file__))
     eng.rootContext().setContextProperty("startPage", "aggiornamenti" if "--updates" in sys.argv else "scopri")
+    sys.path.insert(0, "/usr/share/forkos/python")
+    import forkos_vetro
+    forkos_vetro.prepare(eng)
     eng.load(QUrl.fromLocalFile(QML))
     if not eng.rootObjects():
         sys.exit(1)
+    forkos_vetro.blur(eng)
     if hook:
         hook(qa, eng)
     sys.exit(qa.exec())

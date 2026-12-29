@@ -1,0 +1,1 @@
+../../plasma/plasmoids/org.forkos.quicksettings/contents/ui/BatteryIcon.qml

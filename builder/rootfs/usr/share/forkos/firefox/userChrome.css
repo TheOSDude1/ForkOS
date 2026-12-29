@@ -1,0 +1,33 @@
+/* ForkOS: pulsanti della finestra di Firefox uguali a quelli delle altre finestre
+ * (giallo riduce, verde ingrandisce, rosso chiude). Anteprima approvata:
+ * docs/mockups/forkos-fase2-ritocchi.html
+ * File gestito da ForkOS (forkos-firefox-stile): togli questa riga per tenere
+ * le tue modifiche: FORKOS-GESTITO */
+.titlebar-buttonbox { align-items: center !important; }
+.titlebar-button {
+  display: flex !important;
+  padding: 0 4px !important;
+  > .toolbarbutton-icon {
+    width: 14px !important; height: 14px !important;
+    padding: 0 !important; margin: 0 !important;
+    border-radius: 50% !important;
+    background-color: var(--forkos-tono) !important;
+    background-image: none !important;
+    background-size: 14px 14px !important;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12) !important;
+    transition: none !important;
+  }
+  &:hover > .toolbarbutton-icon { background-image: var(--forkos-segno) !important; }
+  &:hover:active > .toolbarbutton-icon { filter: brightness(.82); }
+  &:not(:hover):-moz-window-inactive > .toolbarbutton-icon { background-color: light-dark(#d5d8de, #4a4f5a) !important; }
+}
+.titlebar-min { order: 1 !important; --forkos-tono: #FDBC2F;
+  --forkos-segno: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 14 14'%3E%3Cpath d='M5 8h6' stroke='%23000' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.titlebar-max, .titlebar-restore { order: 2 !important; --forkos-tono: #29C840; }
+.titlebar-max { --forkos-segno: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 14 14'%3E%3Cpath d='M5.2 10.8V7L9 10.800zM10.800 5.200V9L7 5.200z' fill='%23000' fill-opacity='.55'/%3E%3C/svg%3E"); }
+.titlebar-restore { --forkos-segno: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 14 14'%3E%3Cpath d='M8 8V4.600L11.400 8zM8 8v3.400L4.600 8z' fill='%23000' fill-opacity='.55'/%3E%3C/svg%3E"); }
+.titlebar-close { order: 3 !important; margin-inline-end: 8px !important; --forkos-tono: #FF5F57;
+  --forkos-segno: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 14 14'%3E%3Cpath d='M5.500 5.500l5 5M10.500 5.500l-5 5' stroke='%23000' stroke-opacity='.55' stroke-width='1.600' stroke-linecap='round'/%3E%3C/svg%3E"); }
+/* solo uno tra "ingrandisci" e "ripristina" */
+:root:not([sizemode="maximized"], [sizemode="fullscreen"]) .titlebar-restore,
+:root:is([sizemode="maximized"], [sizemode="fullscreen"]) .titlebar-max { display: none !important; }

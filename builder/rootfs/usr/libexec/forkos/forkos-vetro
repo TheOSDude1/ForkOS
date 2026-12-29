@@ -1,0 +1,21 @@
+#!/bin/sh
+# ForkOS (GPL-3.0-or-later): barra del titolo trasparente.
+#   forkos-vetro CARTELLA_TEMI PERCENTUALE
+# Dai temi Aurorae pieni (ForkOS e ForkOS-Dark) crea in CARTELLA_TEMI le
+# versioni trasparenti ForkOS-T20, ForkOS-Dark-T20... Nome diverso per ogni
+# percentuale: così KWin carica davvero il disegno nuovo.
+set -eu
+src=/usr/share/aurorae/themes
+[ -z "${FORKOS_TEMI:-}" ] || src=$FORKOS_TEMI
+out=$1; t=$2
+case "$t" in ''|*[!0-9]*) echo "percentuale non valida: $t" >&2; exit 2 ;; esac
+[ "$t" -ge 1 ] && [ "$t" -le 50 ] || { echo "percentuale da 1 a 50" >&2; exit 2; }
+op=$(printf '0.%02d' $((100 - t)))
+for name in ForkOS ForkOS-Dark; do
+    d="$out/$name-T$t"
+    mkdir -p "$d"
+    cp "$src/$name"/*.svg "$d/"
+    sed -e "s/fill-opacity=\"1\"/fill-opacity=\"$op\"/g" -e 's/id="vetro-/id="mask-/g' "$src/$name/decoration.svg" > "$d/decoration.svg"
+    cp "$src/$name/${name}rc" "$d/$name-T${t}rc"
+    sed "s/^X-KDE-PluginInfo-Name=.*/X-KDE-PluginInfo-Name=$name-T$t/; s/^Name=.*/& (trasparente)/" "$src/$name/metadata.desktop" > "$d/metadata.desktop"
+done

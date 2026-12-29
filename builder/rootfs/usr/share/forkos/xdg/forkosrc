@@ -1,3 +1,5 @@
 [Style]
 Mode=mac
 Appearance=dark
+Transparency=20
+BatteryPercent=in

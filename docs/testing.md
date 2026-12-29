@@ -2,7 +2,7 @@
 
 ## Preparare la VM in VMware Workstation Pro (ISO amd64)
 
-1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.4-amd64.iso`.
+1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.5-amd64.iso`.
 2. Sistema guest: **Linux → Ubuntu 64-bit**.
 3. Disco: **40 GB** o più. Memoria: **8 GB** (minimo 4). Processori: **4 core**.
 4. *Customize Hardware* → **Display** → spunta **Accelerate 3D graphics** e imposta 2 GB di memoria grafica.
@@ -17,7 +17,7 @@ L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fa
 
 | # | Cosa provare | Risultato atteso |
 |---|---|---|
-| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.4" |
+| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.5" |
 | 2 | Prima voce del menu | Arriva al desktop Plasma senza chiedere password (utente `forkos`) |
 | 3 | Sessione | *Impostazioni → Informazioni* mostra **Wayland** come piattaforma grafica |
 | 4 | Lingua e tastiera | Menu in italiano; digitando `òàùè` in un editor escono le lettere giuste |

@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+# ForkOS (GPL-3.0-or-later): dà a Firefox (Flatpak) i pulsanti della finestra di
+# ForkOS. Gira all'accesso: mette userChrome.css nei profili di Firefox e, se
+# Firefox non è mai stato aperto, prepara il profilo che userà al primo avvio.
+# Un userChrome.css dell'utente (senza il segno FORKOS-GESTITO) non si tocca.
+import configparser
+import os
+import sys
+
+CSS = "/usr/share/forkos/firefox/userChrome.css"
+MARK = "FORKOS-GESTITO"
+PREF = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
+PROFILE = "forkos.default-release"
+
+
+def read(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def write(p, text):
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(p + ".tmp", p)
+
+
+def style(profile, css):
+    os.makedirs(profile + "/chrome", mode=0o700, exist_ok=True)
+    p = profile + "/chrome/userChrome.css"
+    cur = read(p)
+    if cur is not None and MARK not in cur:
+        return
+    if cur != css:
+        write(p, css)
+    user = read(profile + "/user.js") or ""
+    if "legacyUserProfileCustomizations.stylesheets" not in user:
+        write(profile + "/user.js", user + ("" if not user or user.endswith("\n") else "\n") + PREF + "\n")
+
+
+def seed(root):
+    """profilo pronto per il primo avvio: con compatibility.ini Firefox lo adotta
+    come proprio, invece di crearne un altro (nsToolkitProfileService)"""
+    d = os.path.join(root, PROFILE)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    write(d + "/compatibility.ini", "[Compatibility]\nForkOS=1\n")
+    write(root + "/profiles.ini", "[Profile0]\nName=default-release\nIsRelative=1\nPath=%s\nDefault=1\n\n"
+                                  "[General]\nStartWithLastProfile=1\nVersion=2\n" % PROFILE)
+
+
+def main(home):
+    css = read(CSS)
+    app = home + "/.var/app/org.mozilla.firefox"
+    if css is None:
+        return
+    # posizione classica e quella nuova (XDG), secondo la versione di Firefox
+    roots = [app + "/.mozilla/firefox", app + "/config/mozilla/firefox"]
+    if not any(os.path.exists(r + "/profiles.ini") for r in roots):
+        for r in roots:
+            os.makedirs(r, mode=0o700, exist_ok=True)
+            seed(r)
+    for r in roots:
+        ini = configparser.RawConfigParser(strict=False)
+        try:
+            ini.read(r + "/profiles.ini", encoding="utf-8")
+        except configparser.Error:
+            continue
+        for s in ini.sections():
+            if not s.startswith("Profile") or not ini.has_option(s, "Path"):
+                continue
+            p = ini.get(s, "Path")
+            if ini.get(s, "IsRelative", fallback="1") == "1":
+                p = os.path.join(r, p)
+            if os.path.isdir(p):
+                style(p, css)
+
+
+if __name__ == "__main__":
+    try:
+        main(os.path.expanduser("~"))
+    except Exception as e:
+        print("forkos-firefox-stile:", e, file=sys.stderr)

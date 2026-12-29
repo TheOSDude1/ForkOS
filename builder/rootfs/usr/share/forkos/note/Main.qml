@@ -26,7 +26,9 @@ Window {
     readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
     readonly property color card: dark ? "#262a33" : "#ffffff"
     readonly property color red: "#ef4444"
-    color: bg
+    // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)
+    readonly property real glassK: typeof glass !== "undefined" ? glass : 1
+    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
     readonly property var itLocale: Qt.locale("it_IT")
 
     // ---------- dati ----------
@@ -208,7 +210,7 @@ Window {
         id: sidebar
         width: 220
         anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left
-        color: win.side
+        color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, 0.45) : win.side
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.line }
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 12
@@ -309,12 +311,34 @@ Window {
         }
     }
 
+    // icone a tratto come quelle del centro di controllo (docs/mockups/forkos-fase2-ritocchi.html)
+    component LineIcon: Canvas {
+        property string kind
+        property color tone: "black"
+        width: 18; height: 18
+        onToneChanged: requestPaint()
+        onPaint: {
+            var c = getContext("2d"); c.reset();
+            c.scale(width / 20, height / 20);
+            c.strokeStyle = tone; c.lineWidth = 1.7; c.lineCap = "round"; c.lineJoin = "round";
+            function P(d) { c.beginPath(); c.path = d; c.stroke(); }
+            if (kind === "new") {
+                P("M10.5 3.5 H6 A2.5 2.5 0 0 0 3.5 6 V14 A2.5 2.5 0 0 0 6 16.5 H14 A2.5 2.5 0 0 0 16.5 14 V9.5");
+                P("M8 12 L8.6 9.4 L14.9 3.1 A1.4 1.4 0 0 1 16.9 5.1 L10.6 11.4 Z");
+            } else {
+                P("M3.5 5.5 H16.5 M8 5.5 V4 A1 1 0 0 1 9 3 H11 A1 1 0 0 1 12 4 V5.5");
+                P("M5.2 5.5 L5.9 15.1 A1.5 1.5 0 0 0 7.4 16.5 H12.6 A1.5 1.5 0 0 0 14.1 15.1 L14.8 5.5");
+                P("M8.5 8.8 V13.2 M11.5 8.8 V13.2");
+            }
+        }
+    }
+
     // ================================================================ elenco delle note
     Rectangle {
         id: listPane
         width: 290
         anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: sidebar.right
-        color: win.bg
+        color: win.glassK < 1 ? "transparent" : win.bg
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.line }
         RowLayout {
             id: listHead
@@ -330,7 +354,7 @@ Window {
                 id: newBtn
                 Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 10
                 color: newArea.containsMouse ? Qt.darker(win.chip, win.dark ? 0.85 : 1.05) : win.chip
-                Text { anchors.centerIn: parent; text: "✎"; font.pixelSize: 16; color: win.ink }
+                LineIcon { anchors.centerIn: parent; kind: "new"; tone: win.ink }
                 SequentialAnimation {
                     id: newPop
                     NumberAnimation { target: newBtn; property: "scale"; to: 0.8; duration: 90 }
@@ -441,8 +465,12 @@ Window {
             Rectangle {
                 Layout.preferredHeight: 32; Layout.preferredWidth: tools.inTrash ? delText.implicitWidth + 24 : 36; radius: 10
                 opacity: win.cur !== "" ? 1 : 0.4
-                color: delArea.containsMouse ? Qt.darker(win.chip, win.dark ? 0.85 : 1.05) : win.chip
-                Text { id: delText; anchors.centerIn: parent; text: tools.inTrash ? "Elimina per sempre" : "🗑"; font.pixelSize: 13; color: tools.inTrash ? win.red : win.ink }
+                color: delArea.containsMouse ? Qt.rgba(win.red.r, win.red.g, win.red.b, 0.2) : win.chip
+                Behavior on color { ColorAnimation { duration: 140 } }
+                scale: delArea.pressed ? 0.92 : 1
+                Behavior on scale { NumberAnimation { duration: 90 } }
+                Text { id: delText; visible: tools.inTrash; anchors.centerIn: parent; text: "Elimina per sempre"; font.pixelSize: 13; color: win.red }
+                LineIcon { visible: !tools.inTrash; anchors.centerIn: parent; kind: "trash"; tone: delArea.containsMouse ? win.red : win.ink }
                 MouseArea { id: delArea; anchors.fill: parent; hoverEnabled: true; enabled: win.cur !== ""; onClicked: win.deleteNote(win.cur) }
             }
         }

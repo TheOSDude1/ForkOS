@@ -35,11 +35,19 @@ PlasmoidItem {
                     }
                     root.st = n;
                 } catch (e) { console.warn("ForkOS: stato non valido", e); }
+            } else if (cmd === root.batteryCmd) {
+                var p = out.trim();
+                root.batteryPercent = p === "no" || p === "out" ? p : "in";
             } else if (cmd.indexOf(root.barHelper + " ") === 0) {
                 root.handleNet(cmd.substring(root.barHelper.length + 1), out);
             }
         }
     }
+    // stile dell'icona della batteria, scelto in Impostazioni > Sfondo e stili
+    readonly property bool hasBattery: !!(st.battery && st.battery.available)
+    property string batteryPercent: "in"
+    readonly property string batteryCmd: "sed -n 's/^BatteryPercent=//p' \"$HOME/.config/forkosrc\" 2>/dev/null; echo"
+    Timer { interval: 3000; running: root.hasBattery; repeat: true; triggeredOnStart: true; onTriggered: root.run(root.batteryCmd) }
     function run(cmd) { if (runner.item) runner.item.run(cmd); }
     function refresh() { run(helper + " status"); }
     Timer { interval: (root.panelOpen || root.expanded) ? 2500 : 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh() }
@@ -164,12 +172,14 @@ PlasmoidItem {
                         : root.st.volume.value < 34 ? "audio-volume-low-symbolic"
                         : root.st.volume.value < 67 ? "audio-volume-medium-symbolic" : "audio-volume-high-symbolic"
             }
-            Kirigami.Icon {
-                visible: !!(root.st.battery && root.st.battery.available)
-                width: icons.s; height: icons.s
-                source: !root.st.battery ? "" : root.st.battery.charging ? "battery-good-charging-symbolic"
-                        : root.st.battery.value < 15 ? "battery-caution-symbolic"
-                        : root.st.battery.value < 50 ? "battery-low-symbolic" : "battery-good-symbolic"
+            BatteryIcon {
+                visible: root.hasBattery
+                anchors.verticalCenter: parent.verticalCenter
+                size: icons.s
+                level: root.hasBattery ? root.st.battery.value : 0
+                charging: root.hasBattery && root.st.battery.charging
+                percent: root.batteryPercent
+                ink: Kirigami.Theme.textColor
             }
         }
     }

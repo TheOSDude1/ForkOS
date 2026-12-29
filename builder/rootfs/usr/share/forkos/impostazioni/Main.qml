@@ -23,14 +23,19 @@ Window {
     property color accent: pal.highlight
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color side: dark ? "#1d2027" : "#f1f3f7"
-    readonly property color group: dark ? "#1f2229" : "#f3f4f7"
+    readonly property color group: glassK < 1 ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : dark ? "#1f2229" : "#f3f4f7"
     readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : "#e6e9ef"
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
     readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
     readonly property color card: dark ? "#262a33" : "#ffffff"
     readonly property color tint: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.26 : 0.16)
-    color: bg
+    // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py);
+    // segue subito il cursore "Trasparenza delle finestre"
+    readonly property bool canGlass: typeof glassAvailable !== "undefined" && glassAvailable
+    readonly property int transparency: prefs.transparency === undefined ? 20 : prefs.transparency
+    readonly property real glassK: canGlass ? 1 - transparency / 100 : 1
+    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
     readonly property var accents: ["#2563EB", "#7C3AED", "#DB2777", "#DC2626", "#EA580C", "#CA8A04", "#16A34A", "#0891B2", "#475569"]
 
     // ---------- stato ----------
@@ -118,8 +123,8 @@ Window {
         { id: "suono", name: "Suono", color: "#DB2777", glyph: "sound", keys: "volume audio altoparlanti uscita" },
         { id: "notifiche", name: "Notifiche", color: "#DC2626", glyph: "bell", keys: "non disturbare avvisi" },
         null,
-        { id: "aspetto", name: "Aspetto", color: "#475569", glyph: "look", keys: "tema scuro chiaro colore arrotondamento" },
-        { id: "sfondo", name: "Sfondo e stili", color: "#0891B2", glyph: "wall", keys: "immagine desktop blocco lock screen orologio" },
+        { id: "aspetto", name: "Aspetto", color: "#475569", glyph: "look", keys: "tema scuro chiaro colore arrotondamento trasparenza sfocatura vetro" },
+        { id: "sfondo", name: "Sfondo e stili", color: "#0891B2", glyph: "wall", keys: "immagine desktop blocco lock screen orologio batteria percentuale icona" },
         { id: "barra", name: "Barra e Dock", color: "#475569", glyph: "bar", keys: "dock taskbar stile mac windows" },
         { id: "island", name: "Fork Island", color: "#111827", glyph: "island", keys: "isola pillola musica timer bordo claude" },
         null,
@@ -139,6 +144,7 @@ Window {
     function back() { if (stack.length < 2) return; goingBack = true; var s = stack.slice(); s.pop(); stack = s; }
     function load(id) {
         if (id === "wifi" || id === "rete") cmd("net", ["/usr/libexec/forkos/forkos-bar", "net"]);
+        if (id === "batteria") cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]);
         if (id === "bluetooth") ask("bt", ["bt"]);
         if (id === "schermo" || id === "risoluzione" || id === "disposizione") ask("screens", ["screens"]);
         if (id === "suono") { ask("sinks", ["sinks"]); cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]); }
@@ -158,7 +164,7 @@ Window {
         Rectangle {
             Layout.fillHeight: true
             Layout.preferredWidth: 250
-            color: win.side
+            color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, 0.45) : win.side
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 14
                 spacing: 2
@@ -272,13 +278,14 @@ Window {
     function titleOf(id) {
         var t = { risoluzione: "Risoluzione", disposizione: "Disposizione", luce: "Luce notturna", colore: "Colore e forma",
                   uscita: "Uscita audio", info: "Informazioni", bloccoschermo: "Blocco dello schermo",
-                  lockscreen: "Lock screen", sfondi: "Sfondo" }[id];
+                  lockscreen: "Lock screen", sfondi: "Sfondo", batteria: "Stile icona batteria" }[id];
         return t || catName(id);
     }
     function leadOf(id) {
         return ({ barra: "Scegli tra queste 2 opzioni per avere un look sempre familiare e riconoscibile.",
                   island: "La pillola nera al centro della barra: notifiche, musica, timer, Claude Code e stato del sistema.",
-                  sfondo: "Sfondo del desktop e della schermata di blocco, e l'aspetto dell'orologio.",
+                  sfondo: "Sfondo del desktop e della schermata di blocco, aspetto dell'orologio e icona della batteria.",
+                  batteria: "Come appare la batteria nella barra.",
                   lockscreen: "Come appare lo schermo quando il computer è bloccato o torna dallo standby.",
                   sfondi: "Scegli un'immagine per il desktop e per la schermata di blocco." })[id] || "";
     }
@@ -286,7 +293,7 @@ Window {
         if (id.indexOf("sys_") === 0) return pSys;
         return ({ wifi: pWifi, bluetooth: pBt, rete: pRete, schermo: pSchermo, risoluzione: pRisoluzione,
                   disposizione: pDisposizione, luce: pLuce, suono: pSuono, uscita: pUscita, notifiche: pNotifiche,
-                  aspetto: pAspetto, colore: pColore, sfondo: pSfondo, sfondi: pSfondi, lockscreen: pLock, island: pIsland, barra: pBarra, utenti: pUtenti,
+                  aspetto: pAspetto, colore: pColore, sfondo: pSfondo, sfondi: pSfondi, lockscreen: pLock, batteria: pBatteria, island: pIsland, barra: pBarra, utenti: pUtenti,
                   privacy: pPrivacy, bloccoschermo: pBlocco, generali: pGenerali, info: pInfo })[id] || null;
     }
 
@@ -567,6 +574,14 @@ Window {
             Group {
                 Row2 { title: "Colore e forma dei controlli"; sub: "Pulsanti, selezioni e caselle"; nav: true; onClicked: win.push("colore")
                     Rectangle { width: 18; height: 18; radius: 9; color: win.prefs.accent || win.accent } }
+                Row2 { title: "Trasparenza delle finestre"
+                    sub: win.transparency > 0 ? win.transparency + "% · con lo sfondo sfocato dietro" : "Spenta: finestre piene"
+                    Slider2 { from: 0; to: 50
+                        Component.onCompleted: value = win.transparency
+                        onMoved: (v) => { var p = JSON.parse(JSON.stringify(win.prefs)); p.transparency = Math.round(v); win.prefs = p; }
+                        onReleased: (v) => { sys.glass(Math.round(v)); win.cmd("style", ["forkos-style", "transparency", String(Math.round(v))]);
+                            win.say("Le altre app la prendono alla prossima apertura"); }
+                    } }
                 Row2 { title: "Icone e puntatore"; sub: "WhiteSur"; nav: true; onClicked: win.kde("kcm_icons") }
                 Row2 { title: "Caratteri"; sub: "Inter"; nav: true; onClicked: win.kde("kcm_fonts") }
             }
@@ -723,10 +738,44 @@ Window {
                 Row2 { title: "Lock screen"; sub: "Layout e stile dell'orologio"; nav: true; onClicked: win.push("lockscreen") }
                 Row2 { title: "Sfondo"; nav: true; onClicked: win.push("sfondi")
                     sub: win.prefs.sameWallpaper === false ? "Diverso per desktop e blocco schermo" : "Uguale per desktop e blocco schermo" }
+                Row2 { title: "Stile icona batteria"; nav: true; onClicked: win.push("batteria")
+                    sub: ({ no: "Senza percentuale", out: "Percentuale accanto all'icona" })[win.prefs.batteryPercent] || "Percentuale dentro l'icona" }
             }
         }
     }
 
+    Component {
+        id: pBatteria
+        ColumnLayout {
+            id: batPage
+            spacing: 0
+            readonly property var st: win.status.battery || ({ available: false })
+            // anteprima su un pezzo di barra
+            Rectangle {
+                Layout.fillWidth: true; Layout.preferredHeight: 120; Layout.bottomMargin: 16
+                radius: 16; color: "#0b0f1a"; clip: true
+                Image { anchors.fill: parent; source: win.deskWallUrl; fillMode: Image.PreserveAspectCrop; sourceSize.width: 800; asynchronous: true }
+                Rectangle {
+                    anchors.centerIn: parent; width: parent.width - 48; height: 36; radius: 12
+                    color: win.dark ? "#c8161a22" : "#d8f4f6fa"
+                    Row {
+                        anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 16
+                        BatteryIcon { anchors.verticalCenter: parent.verticalCenter; size: 18; ink: win.ink; percent: win.prefs.batteryPercent || "in"
+                            level: batPage.st.available ? batPage.st.value : 76; charging: !!batPage.st.charging }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(new Date(), "ddd d MMM  HH:mm"); color: win.ink; font.pixelSize: 13 }
+                    }
+                }
+            }
+            Group {
+                Row2 { title: "Percentuale"
+                    Segmented { readonly property var ids: ["no", "in", "out"]; options: ["Nascosta", "Dentro", "Fuori"]
+                        current: Math.max(0, ids.indexOf(win.prefs.batteryPercent || "in"))
+                        onPicked: (i) => { sys.apply("batteryPercent", ids[i]); win.refreshPrefs(); } } }
+            }
+            Text { visible: !!win.status.battery && !batPage.st.available; text: "Questo computer non ha una batteria: l'icona compare solo sui portatili."
+                color: win.ink2; font.pixelSize: 13; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        }
+    }
     Component {
         id: pLock
         ColumnLayout {
@@ -1052,19 +1101,29 @@ Window {
     }
 
     // ---------- Informazioni sul sistema ----------
-    // logo ForkOS disegnato (così segue il tema chiaro/scuro)
-    component ForkLogo: Canvas {
-        property color ink: win.ink
-        onInkChanged: requestPaint()
+    // sfondo scuro di ForkOS con il logo dentro (docs/mockups/forkos-fase2-ritocchi.html).
+    // Stesse curve dello sfondo "Biforcazione" (builder/tools/render-assets.py).
+    component InfoHero: Canvas {
+        id: hero
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
         onPaint: {
             var c = getContext("2d"); c.reset();
-            var k = Math.min(width / 375, height / 230); c.translate((width - 375 * k) / 2 - 30 * k, (height - 230 * k) / 2 - 40 * k); c.scale(k, k);
-            c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 34;
-            c.strokeStyle = ink; c.beginPath(); c.moveTo(48, 58); c.lineTo(148, 150); c.lineTo(48, 242); c.stroke();
-            c.strokeStyle = "#22D3EE"; c.beginPath(); c.moveTo(186, 242); c.lineTo(356, 242); c.stroke();
-            c.beginPath(); c.moveTo(246, 242); c.bezierCurveTo(306, 242, 296, 110, 356, 110); c.stroke();
-            c.fillStyle = "#22D3EE"; c.beginPath(); c.arc(372, 242, 30, 0, 2 * Math.PI); c.fill();
-            c.strokeStyle = ink; c.lineWidth = 16; c.beginPath(); c.arc(372, 110, 24, 0, 2 * Math.PI); c.stroke();
+            var w = width, h = height, r = 16;
+            c.beginPath(); c.moveTo(r, 0); c.arcTo(w, 0, w, h, r); c.arcTo(w, h, 0, h, r); c.arcTo(0, h, 0, 0, r); c.arcTo(0, 0, w, 0, r); c.closePath(); c.clip();
+            var k = w / 1600; c.scale(k, k); c.translate(0, -0.08 * (900 - h / k));
+            var a = c.createLinearGradient(0, 0, 1600, 900); a.addColorStop(0, "#0b0f1a"); a.addColorStop(1, "#101a33");
+            c.fillStyle = a; c.fillRect(0, 0, 1600, 900);
+            var b = c.createLinearGradient(-100, 0, 1700, 0); b.addColorStop(0, "#1d4ed8"); b.addColorStop(1, "#22D3EE");
+            c.strokeStyle = b; c.lineWidth = 150; c.globalAlpha = 0.8;
+            c.beginPath(); c.moveTo(-100, 760); c.bezierCurveTo(400, 760, 560, 640, 820, 560); c.bezierCurveTo(1080, 480, 1200, 300, 1700, 240); c.stroke();
+            c.lineWidth = 110; c.globalAlpha = 0.35;
+            c.beginPath(); c.moveTo(-100, 760); c.bezierCurveTo(400, 760, 640, 720, 900, 740); c.bezierCurveTo(1160, 760, 1300, 820, 1700, 860); c.stroke();
+        }
+        Image {
+            anchors.centerIn: parent; height: parent.height * 0.68; width: height * 495 / 524
+            source: "file:///usr/share/forkos/logos/forkos-logo.svg"; fillMode: Image.PreserveAspectFit
+            sourceSize.width: 495; sourceSize.height: 524
         }
     }
     function sysText() {
@@ -1091,9 +1150,8 @@ Window {
             // intestazione con il logo (solo Informazioni)
             ColumnLayout {
                 visible: !!(parent.sec && parent.sec.header)
-                Layout.fillWidth: true; Layout.bottomMargin: 22; spacing: 4
-                ForkLogo { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 120; Layout.preferredHeight: 74; Layout.bottomMargin: 8 }
-                Text { Layout.alignment: Qt.AlignHCenter; text: parent.parent.sec && parent.parent.sec.header ? parent.parent.sec.header.name : ""; color: win.ink; font.pixelSize: 28; font.weight: Font.Bold }
+                Layout.fillWidth: true; Layout.bottomMargin: 16; spacing: 10
+                InfoHero { Layout.fillWidth: true; Layout.preferredHeight: Math.round(width * 0.29) }
                 Text { Layout.alignment: Qt.AlignHCenter; text: parent.parent.sec && parent.parent.sec.header ? parent.parent.sec.header.line : ""; color: win.ink2; font.pixelSize: 14 }
             }
             // barra della memoria

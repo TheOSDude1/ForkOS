@@ -27,7 +27,9 @@ Window {
     readonly property color fnBg: dark ? "#3a3f4a" : "#d7dce6"
     readonly property color opBg: dark ? Qt.darker(accent, 2.2) : Qt.lighter(accent, 1.85)
     readonly property color opInk: dark ? Qt.lighter(accent, 1.7) : accent
-    color: bg
+    // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)
+    readonly property real glassK: typeof glass !== "undefined" ? glass : 1
+    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
 
     // ---------- stato ----------
     property bool scientific: false

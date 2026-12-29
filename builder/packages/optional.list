@@ -23,3 +23,5 @@ gir1.2-flatpak-1.0
 kde-config-flatpak
 # portachiavi aperto con la password di login, senza altre richieste
 libpam-kwallet5
+# informazioni sul sistema nel terminale
+fastfetch

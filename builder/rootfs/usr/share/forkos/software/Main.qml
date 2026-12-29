@@ -21,14 +21,16 @@ Window {
     readonly property color accent: pal.highlight
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color side: dark ? "#1d2027" : "#f1f3f7"
-    readonly property color group: dark ? "#1f2229" : "#f3f4f7"
+    readonly property color group: glassK < 1 ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : dark ? "#1f2229" : "#f3f4f7"
     readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : "#e6e9ef"
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
     readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
     readonly property color card: dark ? "#262a33" : "#ffffff"
     readonly property color tint: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.26 : 0.16)
-    color: bg
+    // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)
+    readonly property real glassK: typeof glass !== "undefined" ? glass : 1
+    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
 
     // ---------- dati ----------
     property var apps: []                  // catalogo (senza descrizioni)
@@ -248,7 +250,7 @@ Window {
         // ---------------------------------------------------------- barra a sinistra
         Rectangle {
             Layout.preferredWidth: 240; Layout.fillHeight: true
-            color: win.side
+            color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, 0.45) : win.side
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 14
                 spacing: 2

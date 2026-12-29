@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ForkOS: aspetto di Firefox
+Comment=Pulsanti della finestra di Firefox uguali alle altre finestre
+Exec=/usr/libexec/forkos/forkos-firefox-stile
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=1
