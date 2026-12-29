@@ -1,4 +1,4 @@
-# ForkOS 1.2.7
+# ForkOS 1.2.8
 
 Distribuzione Linux basata su **Ubuntu 26.04 LTS** con **KDE Plasma 6 (Wayland)**
 pesantemente personalizzato: stile intercambiabile macOS / Windows, title bar

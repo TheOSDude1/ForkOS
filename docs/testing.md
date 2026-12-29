@@ -2,7 +2,7 @@
 
 ## Preparare la VM in VMware Workstation Pro (ISO amd64)
 
-1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.7-amd64.iso`.
+1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.8-amd64.iso`.
 2. Sistema guest: **Linux → Ubuntu 64-bit**.
 3. Disco: **40 GB** o più. Memoria: **8 GB** (minimo 4). Processori: **4 core**.
 4. *Customize Hardware* → **Display** → spunta **Accelerate 3D graphics** e imposta 2 GB di memoria grafica.
@@ -17,7 +17,7 @@ L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fa
 
 | # | Cosa provare | Risultato atteso |
 |---|---|---|
-| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.7" |
+| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.8" |
 | 2 | Prima voce del menu | Arriva al desktop Plasma senza chiedere password (utente `forkos`) |
 | 3 | Sessione | *Impostazioni → Informazioni* mostra **Wayland** come piattaforma grafica |
 | 4 | Lingua e tastiera | Menu in italiano; digitando `òàùè` in un editor escono le lettere giuste |
@@ -75,6 +75,17 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 | 4 | Spegni, poi riaccendi e riavvia | "Spegnimento in corso" e "Riavvio in corso" con la barra che scorre, senza logo |
 | 5 | Dolphin → Questo computer | Un'icona per ogni disco aperto, con barra e spazio libero; un clic apre il disco |
 | 6 | Collega e apri una chiavetta | Compare in Questo computer in pochi secondi e sparisce quando la espelli |
+
+## ForkOS 1.2.8 — accesso identico alla schermata di blocco
+
+| # | Cosa | Risultato atteso |
+|---|---|---|
+| 1 | Accendi il computer e non toccare nulla | Sfondo nitido, orologio grande e "Premi un tasto o clicca per accedere", come al risveglio dalla sospensione |
+| 2 | Premi un tasto o clicca | Lo sfondo si sfoca, l'orologio si rimpicciolisce e compare la password |
+| 3 | Cambia sfondo, aspetta 10 secondi ed esci dalla sessione | L'accesso mostra il nuovo sfondo |
+| 4 | Cambia layout e orologio in Impostazioni → Sfondo e stili → Lock screen, poi riavvia | L'accesso usa lo stesso layout e lo stesso orologio |
+
+Se l'accesso non segue le scelte: `ls -l /var/lib/forkos/accesso /var/lib/forkos/schermata; systemctl status forkos-accesso.service forkos-accesso.path --no-pager`
 
 ## Come riportarmi un errore
 

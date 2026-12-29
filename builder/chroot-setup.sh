@@ -271,7 +271,28 @@ test -x /usr/libexec/forkos/forkos-accesso
 systemd-tmpfiles --create forkos-accesso.conf
 test -k /var/lib/forkos/accesso
 ln -sfn /var/lib/forkos/schermata/theme.conf.user /usr/share/sddm/themes/forkos/theme.conf.user
-systemctl enable forkos-accesso.path
+systemctl enable forkos-accesso.path forkos-accesso.service
+# Prova completa: un utente finto sceglie layout e sfondo, e la vera schermata
+# di accesso di SDDM (in modalità di prova) deve mostrarli
+AC=$(mktemp -d)
+mkdir -p "$AC/.config"
+printf '[LockScreen]\nLayout=left\nWeight=bold\n' > "$AC/.config/forkosrc"
+chown -R nobody "$AC"
+runuser -u nobody -- env HOME="$AC" XDG_CONFIG_HOME="$AC/.config" XDG_DATA_HOME="$AC/data" /usr/libexec/forkos/forkos-lockscreen-sync
+/usr/libexec/forkos/forkos-accesso
+grep -qx 'forkosLayout=left' /usr/share/sddm/themes/forkos/theme.conf.user
+grep -qx 'forkosWeight=bold' /usr/share/sddm/themes/forkos/theme.conf.user
+test -s /var/lib/forkos/schermata/sfondo.jpg
+GREETER=$(command -v sddm-greeter-qt6 || command -v sddm-greeter || true)
+HOME=$AC XDG_RUNTIME_DIR=$AC QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="*.debug=true;qt.*=false" \
+    timeout -k 5 15 "$GREETER" --test-mode --theme /usr/share/sddm/themes/forkos > "$AC/log" 2>&1 || true
+if grep -q 'forkos-login: layout=left sfondo=/var/lib/forkos/schermata/sfondo.jpg' "$AC/log" && ! grep -qE 'Main\.qml:[0-9]+.*(Error|is not)|allback' "$AC/log"; then
+    echo "Schermata di accesso: caricata con layout e sfondo scelti"
+else
+    grep -vE '^\s*$' "$AC/log" | tail -8 | sed 's/^/::warning::schermata di accesso: /'
+    echo "::warning::La prova della schermata di accesso non è riuscita"
+fi
+rm -rf "$AC" /var/lib/forkos/accesso/* /var/lib/forkos/schermata/*
 
 # Dolphin ForkOS: barra in alto, tasto destro, barra a sinistra
 test -f /usr/share/forkos/data/kxmlgui5/dolphin/dolphinui.rc && test -f /usr/share/forkos/xdg/dolphinrc

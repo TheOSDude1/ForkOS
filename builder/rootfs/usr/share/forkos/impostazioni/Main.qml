@@ -899,7 +899,7 @@ Window {
             }
             Group {
                 Row2 { title: "Scegli un'immagine…"; nav: true; onClicked: fileDlg.open() }
-                Row2 { title: "Sfondo della schermata di accesso"; sub: "Si cambia dalle impostazioni di SDDM"; nav: true; onClicked: win.kde("kcm_sddm") }
+                Row2 { title: "Schermata di accesso"; sub: "Usa lo stesso sfondo e lo stesso layout della schermata di blocco" }
             }
         }
     }

@@ -1,6 +1,8 @@
 [Unit]
 Description=ForkOS: aggiorna la schermata di accesso
 StartLimitIntervalSec=0
+# a ogni avvio, prima che compaia la schermata di accesso
+Before=display-manager.service
 
 [Service]
 Type=oneshot
@@ -12,3 +14,6 @@ ProtectHome=yes
 PrivateNetwork=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+
+[Install]
+WantedBy=graphical.target

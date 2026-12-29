@@ -6,6 +6,7 @@
 # <uid>.jpg, scritti da forkos-lockscreen-sync). Questo script gira come root
 # (forkos-accesso.path), prende le più recenti, le controlla e scrive
 # /var/lib/forkos/schermata/theme.conf.user, collegato al tema SDDM.
+# Parte anche a ogni avvio, prima della schermata di accesso.
 # I file degli utenti non sono fidati: niente collegamenti, solo valori previsti.
 import json
 import os
@@ -13,6 +14,7 @@ import pwd
 import re
 import stat
 import sys
+import time
 
 SRC = os.environ.get("FORKOS_ACCESSO") or "/var/lib/forkos/accesso"
 OUT = os.environ.get("FORKOS_SCHERMATA") or "/var/lib/forkos/schermata"
@@ -33,6 +35,12 @@ def read_own(name, uid, limit):
 
 def replace(name, data):
     path = os.path.join(OUT, name)
+    try:
+        with open(path, "rb") as f:
+            if f.read() == data:
+                return
+    except OSError:
+        pass
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:
         f.write(data)
@@ -52,7 +60,30 @@ def candidates():
     return [uid for _, uid in sorted(found, reverse=True)]
 
 
+def snapshot():
+    """stato della cartella: serve a capire se qualcosa è cambiato nel frattempo"""
+    out = []
+    for name in sorted(os.listdir(SRC)):
+        try:
+            st = os.lstat(os.path.join(SRC, name))
+            out.append((name, st.st_mtime_ns, st.st_ctime, st.st_size))
+        except OSError:
+            pass
+    return out
+
+
 def main():
+    # Mentre questo servizio lavora, systemd non segue la cartella: una modifica
+    # arrivata adesso andrebbe persa. Si riguarda finché non è tutto fermo.
+    for _ in range(30):
+        before = snapshot()
+        update()
+        if not any(abs(time.time() - s[2]) < 5 for s in before) and before == snapshot():
+            return
+        time.sleep(1)
+
+
+def update():
     for uid in candidates():
         try:
             pwd.getpwuid(uid)

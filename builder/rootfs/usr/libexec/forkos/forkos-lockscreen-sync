@@ -13,6 +13,7 @@
 #
 # Parte all'accesso e ogni volta che cambiano forkosrc, lo sfondo del desktop o
 # kscreenlockerrc (unità systemd forkos-lockscreen-sync.path), e dalle Impostazioni.
+import fcntl
 import glob
 import json
 import os
@@ -48,8 +49,12 @@ def kgroups(path):
 
 
 def dark_mode():
-    g = kgroups(os.path.join(CFG, "kdeglobals")).get("[General]", {})
-    return "dark" in g.get("ColorScheme", "").lower()
+    # finché l'utente non sceglie, vale l'aspetto di serie di ForkOS
+    for path in (os.path.join(CFG, "kdeglobals"), "/usr/share/forkos/xdg/kdeglobals"):
+        scheme = kgroups(path).get("[General]", {}).get("ColorScheme", "")
+        if scheme:
+            return "dark" in scheme.lower()
+    return False
 
 
 def resolve(img):
@@ -165,7 +170,31 @@ def publish(lock, img):
     replace_text(base + ".json", data)
 
 
+def watched():
+    """date dei file di configurazione seguiti da forkos-lockscreen-sync.path"""
+    out = []
+    for name in ("forkosrc", "plasma-org.kde.plasma.desktop-appletsrc", "kscreenlockerrc", "kdeglobals"):
+        try:
+            out.append(os.stat(os.path.join(CFG, name)).st_mtime_ns)
+        except OSError:
+            out.append(0)
+    return out
+
+
 def main():
+    # uno alla volta (parte sia da systemd sia dalle Impostazioni); se intanto
+    # cambia ancora qualcosa si rifà: systemd non segue i file mentre lavoriamo
+    os.makedirs(DATA, exist_ok=True)
+    with open(os.path.join(DATA, "sync.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for _ in range(10):
+            before = watched()
+            sync()
+            if watched() == before:
+                break
+
+
+def sync():
     fork = kgroups(os.path.join(CFG, "forkosrc"))
     lock = dict(LOCK_DEFAULTS)
     lock.update({k: v for k, v in fork.get("[LockScreen]", {}).items() if k in LOCK_DEFAULTS})

@@ -1,7 +1,9 @@
 /*
  * Schermata di accesso ForkOS (tema SDDM, GPL-3.0-or-later).
- * Stesso disegno della schermata di blocco (share/forkos/lockscreen/LockScreen.qml):
- * sfondo, orologio e layout arrivano da theme.conf.user, scritto da
+ * Stessa schermata del blocco (share/forkos/lockscreen/LockScreen.qml): prima
+ * sfondo nitido e orologio grande, poi al primo tasto o clic sfocatura e password.
+ * Se si cambia una delle due, cambiare anche l'altra.
+ * Sfondo, orologio e layout arrivano da theme.conf.user, scritto da
  * /usr/libexec/forkos/forkos-accesso con le scelte dell'ultimo utente che le ha
  * cambiate. In più: scelta dell'utente, sessione, sospendi, riavvia, spegni.
  * Anteprima approvata: docs/mockups/forkos-fase3-4.html
@@ -27,6 +29,15 @@ Rectangle {
     property int sessionIndex: sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
     property string message: ""
     property bool busy: false
+    property bool uiVisible: false         // come nel blocco: la password compare al primo tasto o clic
+    function showUi() { uiVisible = true; hideTimer.restart(); password.forceActiveFocus(); }
+    Timer {
+        id: hideTimer; interval: 15000
+        onTriggered: {
+            if (password.text === "" && manualUser.text === "" && !root.busy && !root.done && !sessionMenu.open) root.uiVisible = false;
+            else restart();
+        }
+    }
     property bool done: false              // accesso riuscito: animazione d'uscita
     readonly property int userCount: users.count
     readonly property real s: Math.max(0.75, Math.min(1.4, height / 900))   // scala per schermi piccoli o grandi
@@ -85,9 +96,9 @@ Rectangle {
             active: !root.softwareRendering && wall.status === Image.Ready
             source: "Blur.qml"
             layer.enabled: true          // sfocatura calcolata una volta sola, non a ogni fotogramma
-            onLoaded: { item.source = wall; item.amount = 1; }
+            onLoaded: { item.source = wall; item.amount = Qt.binding(() => root.uiVisible ? 1 : 0); }
         }
-        Rectangle { anchors.fill: parent; color: "#0a0e18"; opacity: 0.26 }
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0.04, 0.06, 0.1, root.uiVisible ? 0.22 : 0.08); Behavior on color { ColorAnimation { duration: 400 } } }
     }
     // velo nero che si apre all'avvio
     Rectangle { id: curtain; anchors.fill: parent; color: "black"; opacity: 1 }
@@ -97,8 +108,11 @@ Rectangle {
         id: clock
         spacing: 6
         x: root.centered ? (root.width - width) / 2 : root.width * 0.07
-        y: root.layoutId === "bottom" ? root.height * 0.82 - height : root.height * (root.centered ? 0.1 : 0.09)
-        scale: root.centered ? 0.82 : 1
+        y: root.layoutId === "bottom" ? root.height * 0.91 - height
+           : root.height * (root.centered ? (root.uiVisible ? 0.1 : 0.14) : 0.09)
+        Behavior on y { SpringAnimation { spring: 2.6; damping: 0.32; epsilon: 0.3 } }
+        scale: root.centered && root.uiVisible ? 0.82 : 1
+        Behavior on scale { SpringAnimation { spring: 2.6; damping: 0.32; epsilon: 0.002 } }
         transformOrigin: root.centered ? Item.Top : Item.TopLeft
         opacity: 0
         transform: Translate { id: clockT; y: -30 }
@@ -149,7 +163,8 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width
         height: col.height
-        y: root.height * (root.layoutId === "bottom" ? 0.28 : 0.46)
+        y: root.height * (root.done ? 0.326 : root.layoutId === "bottom" ? 0.32 : root.uiVisible ? 0.5 : 0.58)
+        Behavior on y { SpringAnimation { spring: 2.6; damping: 0.32; epsilon: 0.3 } }
         opacity: 0
         transform: [Translate { id: centerT; y: 40 }, Scale { id: centerS; origin.x: center.width / 2; origin.y: center.height / 2 }]
 
@@ -185,6 +200,8 @@ Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: nameText.top; anchors.bottomMargin: Math.round(10 * root.s)
                                 size: Math.round((ud.on ? 96 : 60) * root.s)
+                                scale: root.uiVisible ? 1 : 0.9
+                                Behavior on scale { SpringAnimation { spring: 3; damping: 0.3; epsilon: 0.002 } }
                                 Behavior on size { SpringAnimation { spring: 3.5; damping: 0.3; epsilon: 0.3 } }
                                 imagePath: model.icon || ""
                                 letter: (model.realName || model.name || "?").charAt(0).toUpperCase()
@@ -199,7 +216,7 @@ Rectangle {
                                 color: "white"; font.family: "Inter"; font.pixelSize: Math.round((ud.on ? 19 : 14) * root.s); font.weight: Font.DemiBold
                                 style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.15)
                             }
-                            MouseArea { anchors.fill: parent; onClicked: { root.userIndex = index; password.forceActiveFocus(); } }
+                            MouseArea { anchors.fill: parent; onClicked: { root.userIndex = index; root.showUi(); } }
                         }
                     }
                 }
@@ -208,6 +225,8 @@ Rectangle {
             // nessun elenco di utenti: si scrive il nome
             Pill {
                 visible: root.userCount === 0
+                opacity: root.uiVisible ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 250 } }
                 anchors.horizontalCenter: parent.horizontalCenter
                 TextInput {
                     id: manualUser
@@ -225,6 +244,8 @@ Rectangle {
                 id: pwPill
                 anchors.horizontalCenter: parent.horizontalCenter
                 transform: Translate { id: shakeT }
+                opacity: root.uiVisible && !root.done ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 250 } }
                 border.color: root.message !== "" ? Qt.rgba(1, 0.55, 0.55, 0.9) : Qt.rgba(1, 1, 1, password.activeFocus ? 0.5 : 0.28)
                 Behavior on border.color { ColorAnimation { duration: 200 } }
                 TextInput {
@@ -238,6 +259,13 @@ Rectangle {
                     enabled: !root.busy && !root.done
                     clip: true
                     onAccepted: root.login()
+                    // primo tasto: compare la password (una lettera vale già come primo carattere)
+                    Keys.onPressed: (e) => {
+                        if (e.key === Qt.Key_Escape) { text = ""; sessionMenu.open = false; root.uiVisible = false; e.accepted = true; return; }
+                        var hidden = !root.uiVisible;
+                        root.showUi();
+                        e.accepted = hidden && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space);
+                    }
                     Keys.onLeftPressed: (e) => { if (text === "" && root.userCount > 1) { root.userIndex = Math.max(0, root.userIndex - 1); } else e.accepted = false; }
                     Keys.onRightPressed: (e) => { if (text === "" && root.userCount > 1) { root.userIndex = Math.min(root.userCount - 1, root.userIndex + 1); } else e.accepted = false; }
                     // ogni carattere fa "respirare" un attimo il campo
@@ -295,9 +323,11 @@ Rectangle {
                 id: hint
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.message !== "" ? root.message
-                    : (keyboard && keyboard.capsLock ? "Bloc Maiusc attivo" : "Premi Invio per accedere")
+                    : (keyboard && keyboard.capsLock ? "Bloc Maiusc attivo" : (root.uiVisible ? "" : "Premi un tasto o clicca per accedere"))
+                opacity: root.done ? 0 : root.message !== "" ? 1 : 0.7
+                Behavior on opacity { NumberAnimation { duration: 220 } }
                 color: root.message !== "" ? "#ffd7d7" : "white"
-                                font.family: "Inter"; font.pixelSize: 12
+                font.family: "Inter"; font.pixelSize: 13
                 Behavior on color { ColorAnimation { duration: 200 } }
             }
         }
@@ -306,7 +336,8 @@ Rectangle {
     // ---------- in basso: sessione, sospendi, riavvia, spegni ----------
     Row {
         id: bottom
-        anchors.horizontalCenter: parent.horizontalCenter
+        // con l'orologio in basso a sinistra i pulsanti vanno a destra
+        x: root.layoutId === "bottom" ? root.width * 0.93 - width : (root.width - width) / 2
         anchors.bottom: parent.bottom; anchors.bottomMargin: parent.height * 0.045
         spacing: Math.round(26 * root.s)
         Repeater {
@@ -379,7 +410,7 @@ Rectangle {
         radius: 16
         color: Qt.rgba(0.12, 0.13, 0.18, 0.82)
         border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.14)
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: bottom.horizontalCenter
         anchors.bottom: bottom.top; anchors.bottomMargin: 12
         visible: opacity > 0
         opacity: open ? 1 : 0
@@ -433,10 +464,7 @@ Rectangle {
         running: root.done
         NumberAnimation { target: clock; property: "opacity"; to: 0; duration: 300 }
         NumberAnimation { target: bottom; property: "opacity"; to: 0; duration: 300 }
-        NumberAnimation { target: pwPill; property: "opacity"; to: 0; duration: 220 }
-        NumberAnimation { target: hint; property: "opacity"; to: 0; duration: 220 }
         NumberAnimation { target: track; property: "opacity"; to: 1; duration: 350 }
-        NumberAnimation { target: center; property: "y"; to: root.height * 0.326; duration: 450; easing.type: Easing.OutCubic }
     }
     Rectangle {
         id: track
@@ -446,11 +474,22 @@ Rectangle {
         width: 220; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.22)
     }
 
-    MouseArea {                       // clic fuori dal menu: si chiude
+    MouseArea {                       // clic o movimento: compare la password; fuori dal menu: si chiude
         anchors.fill: parent; z: -1
-        onClicked: { sessionMenu.open = false; password.forceActiveFocus(); }
+        hoverEnabled: true
+        property point last: Qt.point(-1, -1)
+        onClicked: { sessionMenu.open = false; root.showUi(); }
+        onPositionChanged: (m) => {
+            // un piccolo movimento non basta (il mouse può spostarsi da solo)
+            if (last.x >= 0 && Math.abs(m.x - last.x) + Math.abs(m.y - last.y) > 6) root.showUi();
+            last = Qt.point(m.x, m.y);
+        }
     }
-    Component.onCompleted: password.forceActiveFocus()
+    Component.onCompleted: {
+        password.forceActiveFocus();
+        // nel registro di sistema (e nel controllo della build): cosa sta mostrando
+        console.log("forkos-login: layout=" + layoutId + " sfondo=" + config.background);
+    }
 
     // ---------- componenti ----------
     component Pill: Rectangle {
