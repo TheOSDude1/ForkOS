@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS — Fasi 3 e 4 (anteprima)</title>
+<style>
+:root{--acc:#2563EB;--bg:#0e0f13;--card:#1b1e25;--ink:#eceef3;--ink2:#969ca8;--line:rgba(255,255,255,.09);--chip:#2f343e;--glass:rgba(24,27,35,.72)}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Noto Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);cursor:default}
+.wrap{max-width:1200px;margin:0 auto;padding:26px 24px 80px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:48px 0 6px}
+p{color:var(--ink2);margin:0 0 14px;font-size:14px;line-height:1.55;max-width:800px}
+p.lim{border-left:3px solid var(--acc);padding-left:12px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;background:var(--chip);border-radius:12px;padding:3px;gap:2px}
+.seg button{padding:6px 12px;border-radius:10px;font-size:13px}.seg button.on{background:#4a515f}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.b{background:var(--chip);border-radius:10px;padding:8px 14px;font-size:13px}.b:hover{background:#3b414d}.b.pri{background:var(--acc);color:#fff}
+svg.g{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.fit{position:relative;width:100%;border-radius:18px;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:1200px;height:720px;transform-origin:0 0;overflow:hidden;user-select:none;-webkit-user-select:none;font-size:13px}
+.wall{position:absolute;inset:0;background-size:cover;background-position:center;transition:filter .35s}
+.v{background:var(--glass);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 14px 40px rgba(0,0,0,.35)}
+.edit .wall{filter:brightness(.55) blur(3px)}.edit .dim{opacity:.12;pointer-events:none}
+/* barra */
+.bar{position:absolute;left:0;right:0;top:0;height:32px;display:flex;align-items:center;gap:4px;padding:0 8px;box-shadow:none;transition:opacity .3s}
+.bar.win{top:auto;bottom:0;height:52px}
+.it{height:26px;display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:9px;position:relative;white-space:nowrap}.it:hover{background:rgba(255,255,255,.1)}
+.sp{flex:1}
+.pill{height:24px;border-radius:12px;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:12px;border:1.5px solid transparent}
+.dock{position:absolute;display:flex;gap:8px;padding:8px;border-radius:20px;transition:opacity .3s}
+.dock.bottom{bottom:12px;left:50%;transform:translateX(-50%)}
+.dock.left{left:12px;top:50%;transform:translateY(-50%);flex-direction:column}.dock.right{right:12px;top:50%;transform:translateY(-50%);flex-direction:column}
+.app{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);flex:none}
+.app.s{width:34px;height:34px;border-radius:9px;font-size:14px}
+.dv{width:1px;background:rgba(255,255,255,.18);align-self:stretch;margin:4px 2px}.left .dv,.right .dv{height:1px;width:auto;margin:2px 4px}
+.edit .jig{animation:jig .28s infinite alternate ease-in-out}.edit .jig:nth-child(2n){animation-delay:-.14s}
+@keyframes jig{from{rotate:-1.1deg}to{rotate:1.1deg}}
+.edit .wd.jig{animation-name:jw}@keyframes jw{from{rotate:-.4deg}to{rotate:.4deg}}
+.rm{position:absolute;left:-7px;top:-7px;width:20px;height:20px;border-radius:50%;background:#d7dbe3;color:#15171c;display:none;align-items:center;justify-content:center;font-weight:800;font-size:15px;line-height:1;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.target .rm{display:flex}.gone{opacity:.25}
+.ghost{position:absolute;z-index:90;pointer-events:none;scale:1.12;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
+/* widget */
+.wd{position:absolute;border-radius:22px;padding:14px 16px;overflow:visible}.wd h4{margin:0 0 4px;font-size:12px;color:var(--ink2);font-weight:600}
+.wd .big{font-size:44px;font-weight:300;line-height:1}
+.target .wd{cursor:grab}.wd.dragging{z-index:50;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:none!important;scale:1.03}
+.slot{position:absolute;border-radius:22px;border:2px dashed rgba(255,255,255,.55);background:rgba(255,255,255,.07)}.slot.bad{border-color:#ff6b61}
+.gal{background:rgba(30,33,42,.92)!important;position:absolute;left:760px;translate:-50% 0;bottom:20px;width:820px;border-radius:24px;padding:14px 18px 16px;z-index:60;animation:up .35s cubic-bezier(.2,1.2,.4,1)}
+.gal.top{left:50%;bottom:auto;top:200px;width:720px}@keyframes up{from{transform:translateY(60px);opacity:0}}
+.gal header{display:flex;align-items:center;gap:12px;margin-bottom:12px}.gal header b{font-size:15px}.gal header span{color:var(--ink2);flex:1}
+.cards{display:flex;gap:10px;flex-wrap:wrap}.card{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 14px;min-width:104px;text-align:center;font-size:12px}.card:hover{background:rgba(255,255,255,.14)}.card svg.g{margin:0 auto 7px;width:24px;height:24px}.card .app{margin:0 auto 6px}
+.card small{display:block;color:var(--ink2);margin-top:2px}
+/* menu */
+.ctx{background:rgba(35,38,46,.95)!important;position:absolute;z-index:120;min-width:210px;border-radius:20px;padding:7px;animation:pop .12s}@keyframes pop{from{scale:.96;opacity:0}}
+.ctx button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 12px;border-radius:13px;font-size:13px}.ctx button:hover{background:rgba(255,255,255,.13)}.ctx hr{border:0;border-top:1px solid var(--line);margin:5px 8px}.ctx .red{color:#ff7a72}
+.am{background:rgba(24,27,35,.88)!important;position:absolute;width:600px;height:500px;border-radius:22px;padding:16px;z-index:40;display:flex;flex-direction:column;gap:12px;animation:pop .16s}
+.am.bottom{left:300px;bottom:88px}.am.left{left:88px;top:110px}.am.right{right:88px;top:110px}.am.win{left:300px;bottom:62px}
+.se{background:rgba(255,255,255,.07);border-radius:12px;height:38px;display:flex;align-items:center;gap:10px;padding:0 13px;color:var(--ink2)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;align-content:start;flex:1}
+.ce{height:92px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:7px;padding-top:9px;font-size:12px;position:relative}.ce:hover{background:color-mix(in oklab,var(--acc) 20%,transparent)}.ce.over{background:color-mix(in oklab,var(--acc) 40%,transparent);outline:2px solid var(--acc)}
+.fo{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px}.fo i{border-radius:4px}
+.fold{position:absolute;inset:70px 60px 90px;border-radius:22px;background:rgba(38,42,52,.97);padding:18px;z-index:5;animation:pop .16s;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.fold input{background:none;border:0;color:var(--ink);font:600 18px Inter,system-ui,sans-serif;text-align:center;width:100%;margin-bottom:12px;border-radius:8px}
+/* isola */
+.isl{position:absolute;top:36px;right:10px;width:380px;border-radius:28px;padding:16px;z-index:45;color:#fff;display:flex;flex-direction:column;gap:12px;animation:isl .4s cubic-bezier(.2,1.3,.4,1);transform-origin:100% 0;border:1.5px solid}
+.isl.winb{top:auto;bottom:58px;transform-origin:100% 100%}@keyframes isl{from{scale:.3;opacity:0}}
+.isl section{background:rgba(255,255,255,.07);border-radius:16px;padding:11px 13px}
+.mt{display:flex;gap:12px}.mt>div{flex:1}.mt small{color:rgba(255,255,255,.65);display:block}.mt b{font-size:16px}.tk{height:5px;border-radius:3px;background:rgba(255,255,255,.16);margin-top:6px;overflow:hidden}.tk i{display:block;height:100%;border-radius:3px}
+/* impostazioni */
+.set{display:flex;background:#16181d;border:1px solid var(--line);border-radius:18px;margin-top:16px;overflow:hidden}
+.set nav{width:210px;padding:12px;background:#1b1e25;flex:none}.set nav button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:14px}.set nav button.on{background:color-mix(in oklab,var(--acc) 38%,transparent)}
+.set main{flex:1;padding:20px 24px;min-width:0}.set h3{margin:0 0 14px;font-size:21px}
+.lb{font-size:12px;color:var(--ink2);font-weight:600;margin:16px 0 6px 4px}
+.gr{background:#1f2229;border-radius:14px}.gr>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;font-size:14px;min-height:50px;flex-wrap:wrap}.gr>div+div{border-top:1px solid var(--line)}.gr small{display:block;color:var(--ink2);font-size:12px;margin-top:2px}
+select{background:var(--chip);color:var(--ink);border:0;border-radius:10px;padding:7px 10px;font:inherit;font-size:13px}
+.sws{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.sws button{width:25px;height:25px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}.sws .on{outline:2px solid #fff;outline-offset:2px}.sws input{width:30px;height:28px;border:0;background:none;padding:0}
+.han{touch-action:none;cursor:grab;color:var(--ink2);padding:4px 8px;font-size:16px}
+/* accesso */
+.full{position:absolute;inset:0;color:#fff;text-align:center}.full .wall{transition:filter .5s}
+.ck{position:absolute;transition:.5s cubic-bezier(.3,1,.4,1)}.ck b{display:block;font-weight:200;font-size:120px;line-height:1;letter-spacing:-3px}.ck span{font-size:20px}
+.us{position:absolute;display:flex;flex-direction:column;align-items:center;gap:12px;width:280px}.av{width:92px;height:92px;border-radius:50%;background:linear-gradient(#7aa7ff,var(--acc));display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:600}
+.pw{width:230px;height:38px;border-radius:19px;border:0;background:rgba(255,255,255,.2);color:#fff;padding:0 16px;font:inherit;backdrop-filter:blur(14px)}.pw::placeholder{color:rgba(255,255,255,.7)}
+.pow{position:absolute;bottom:32px;left:0;right:0;display:flex;justify-content:center;gap:34px}.pow button{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px}.pow i{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center}.pow button:hover i{background:rgba(255,255,255,.32)}
+.prog{position:absolute;left:50%;translate:-50% 0;height:6px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}
+.prog i{display:block;height:100%;border-radius:3px;background:#fff}
+.ind i{position:absolute;width:40%;animation:ind 1.5s infinite cubic-bezier(.6,.2,.4,.9)}@keyframes ind{from{left:-40%}to{left:100%}}
+/* dolphin */
+.dol{display:flex;height:400px;border-radius:16px;overflow:hidden;background:#1d2027;border:1px solid var(--line);font-size:14px}.dol nav{width:200px;background:#181a20;padding:12px}.dol nav button{display:flex;gap:10px;align-items:center;width:100%;padding:8px 10px;border-radius:10px;text-align:left}.dol nav .on{background:color-mix(in oklab,var(--acc) 34%,transparent)}
+.dol main{flex:1;padding:18px;overflow:auto}.drs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.dr{display:flex;gap:14px;align-items:center;padding:14px;border-radius:14px;background:rgba(255,255,255,.05)}.dr:hover{background:color-mix(in oklab,var(--acc) 20%,transparent)}.dr svg{width:34px!important;height:34px!important;color:#9fb6dd}.dr>div{flex:1;min-width:0}.dr small{color:var(--ink2)}
+.toast{position:absolute;left:50%;translate:-50% 0;top:60px;border-radius:14px;padding:10px 18px;z-index:150;animation:pop .2s}
+@media(prefers-reduced-motion:reduce){.jig,.gal,.isl{animation:none!important}}
+@media(max-width:760px){.set{flex-direction:column}.set nav{width:auto;display:flex;overflow:auto}.dol nav{width:130px}}
+</style></head><body><div class="wrap">
+<h1>Fasi 3 e 4: tutto quello che manca</h1>
+<p>Il desktop qui sotto funziona: usa il <b>tasto destro</b> su widget, barra, dock e app del menu, e trascina gli elementi. Le impostazioni sotto cambiano il desktop in diretta.</p>
+<div class="row"><span class="seg" id="mode"></span>
+<button class="b" data-do="w">Modifica widget</button><button class="b" data-do="d">Modifica barra e dock</button><button class="b" data-do="m">Menu applicazioni</button><button class="b" data-do="i">Fork Island</button><button class="b" data-do="r">Ricomincia</button></div>
+<div class="fit"><div class="stage" id="desk"></div></div>
+<div class="set"><nav id="nav"></nav><main id="pane"></main></div>
+<p class="lim" style="margin-top:14px">Ventole e temperatura compaiono solo se il computer ha i sensori: se mancano, la voce non si potrà scegliere.</p>
+
+<h2>Accesso, caricamento e spegnimento</h2>
+<p>La stessa schermata all'avvio e dopo la sospensione, con lo sfondo e il layout scelti nelle impostazioni. All'avvio ci sono in più i tre pulsanti in basso. Premi Invio nella password per vedere il caricamento.</p>
+<div class="row"><span class="seg" id="scr"></span><span class="seg" id="lay"></span><span class="seg" id="wal"></span></div>
+<div class="fit"><div class="stage" id="login"></div></div>
+<p class="lim" style="margin-top:14px">Lo sfondo scelto viene copiato in una cartella di sistema, perché la schermata d'accesso parte prima di entrare nel tuo utente. Con più utenti vale quello dell'ultimo che l'ha cambiato.</p>
+
+<h2>Dolphin: Questo computer</h2>
+<p>Una voce nuova nel menu laterale mostra tutti i dischi con lo spazio usato, come su Windows. Dolphin non accetta schede personalizzate, quindi la barra dello spazio è disegnata dentro l'icona del disco.</p>
+<div class="dol" id="dol"></div>
+</div>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const P={grid:'M3.500 3.500h5v5h-5zM11.500 3.500h5v5h-5zM3.500 11.500h5v5h-5zM11.500 11.500h5v5h-5z',edit:'M10.500 3.500H6A2.500 2.500 0 0 0 3.500 6v8A2.500 2.500 0 0 0 6 16.500h8a2.500 2.500 0 0 0 2.500-2.500V9.500M8 12l.6-2.600 6.300-6.300a1.400 1.400 0 0 1 2 2L10.600 11.400z',trash:'M3.500 5.500h13M8 5.500V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.500M5.200 5.500l.7 9.600a1.500 1.500 0 0 0 1.500 1.400h5.200a1.500 1.500 0 0 0 1.500-1.400l.7-9.600',plus:'M10 4v12M4 10h12',clock:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6v4l3 2',sun:'M10 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M10 2v1.500M10 16.500V18M2 10h1.500M16.500 10H18M4.300 4.300l1.100 1.100M14.600 14.600l1.100 1.100M4.300 15.700l1.100-1.100M14.600 5.400l1.100-1.100',cal:'M4 5h12v11H4zM4 8.500h12M7 3v3M13 3v3',cpu:'M6 6h8v8H6zM8 3v3M12 3v3M8 14v3M12 14v3M3 8h3M3 12h3M14 8h3M14 12h3',list:'M8 5.500h9M8 10h9M8 14.500h9M3.500 5.500h.5M3.500 10h.5M3.500 14.500h.5',note:'M8 15V4.500l8-1.500v10M8 15a2 2 0 1 1-4 0 2 2 0 0 1 4 0M16 13a2 2 0 1 1-4 0 2 2 0 0 1 4 0',batt:'M3 7h12v6H3zM17 9v2M5 9v2M7.500 9v2',disk:'M3 11.500h14V16H3zM3 11.500L5.500 5h9l2.500 6.500M13.500 13.800h.5',bell:'M10 3a4.500 4.500 0 0 0-4.500 4.500V11L4 13.500h12L14.500 11V7.500A4.500 4.500 0 0 0 10 3M8.500 16h3',wifi:'M3 8a10 10 0 0 1 14 0M5.500 11a6.500 6.500 0 0 1 9 0M8 13.800a3 3 0 0 1 4 0M10 16.200v.1',ctl:'M3 6.500h8M15 6.500h2M3 13.500h2M9 13.500h8M13 4.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 11.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4',up:'M5.500 12l4.500-4.500 4.500 4.500',home:'M3.500 9.500L10 4l6.500 5.500V16h-13z',pc:'M3 4h14v9H3zM7.500 16.500h5M10 13v3.500',search:'M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4M13 13l4 4',off:'M10 3v7M6 5.500a6 6 0 1 0 8 0',moon:'M16 12A6.500 6.500 0 0 1 8 4a6.500 6.500 0 1 0 8 8z',re:'M16 10a6 6 0 1 1-2-4.500M14.500 2.500v3.300h-3.300',pin:'M7 3h6l-1 5 2.500 3h-9L8 8zM10 11v6',usb:'M7 8V3h6v5M5.500 8h9v6l-2 3h-5l-2-3z',fold:'M3 5h5l2 2h7v9H3z'};
+const ic=n=>`<svg class="g" viewBox="0 0 20 20"><path d="${P[n]}"/></svg>`;
+const logo='<svg class="g" viewBox="0 0 20 20" style="stroke-width:2.200"><path d="M3 5l5 5-5 5"/><path d="M10 15h7M12 15c3 0 2-7 5-7" stroke="#22D3EE"/></svg>';
+const svgW=(a,b,c,d)=>`url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><linearGradient id="b" x2="1"><stop stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient></defs><path fill="url(#a)" d="M0 0h1600v900H0z"/><path d="M-100 760C400 760 560 640 820 560S1200 300 1700 240" stroke="url(#b)" stroke-width="150" fill="none" opacity=".8"/><path d="M-100 760C400 760 640 720 900 740S1300 820 1700 860" stroke="url(#b)" stroke-width="110" fill="none" opacity=".35"/></svg>`)}')`;
+const WALLS={'Biforcazione':svgW('#0b0f1a','#101a33','#1d4ed8','#22D3EE'),'Tramonto':svgW('#2b1030','#5c1f3a','#f97316','#fde047'),'Bosco':svgW('#07170f','#0f3324','#059669','#a3e635')};
+const A={dol:['File','#3b82f6,#1d4ed8','F'],fox:['Firefox','#fb923c,#dc2626','Fx'],kon:['Terminale','#475569,#0f172a','>_'],vlc:['VLC','#fdba74,#ea580c','V'],sw:['Centro software','#60a5fa,#7c3aed','S'],imp:['Impostazioni','#94a3b8,#475569','I'],note:['Note','#fde047,#eab308','N'],prom:['Promemoria','#f8fafc,#cbd5e1','P'],calc:['Calcolatrice','#6b7280,#111827','='],claude:['Claude','#e8a583,#c2613f','C'],spot:['Spotify','#4ade80,#16a34a','♪'],gimp:['GIMP','#a8a29e,#57534e','G'],krita:['Krita','#f0abfc,#7c3aed','K'],lo:['Writer','#93c5fd,#0369a1','W'],calcs:['Calc','#86efac,#15803d','X'],steam:['Steam','#38bdf8,#0c4a6e','St'],disc:['Discord','#a5b4fc,#4f46e5','D'],foto:['Foto','#fda4af,#e11d48','Fo']};
+const app=(k,c='')=>`<div class="app ${c}" style="background:linear-gradient(${A[k][1]})">${A[k][2]}</div>`;
+const W={clock:['Orologio','clock',300,120],weather:['Meteo','sun',140,140],cal:['Calendario','cal',140,140],sys:['Sistema','cpu',300,120],rem:['Promemoria','list',300,160],music:['Musica','note',300,100],batt:['Batteria','batt',140,140],disk:['Dischi','disk',300,100]};
+const B={appmenu:['Menu dell\'app','list'],stato:['App in background','up'],devices:['Dischi collegati','usb'],bell:['Notifiche','bell'],ctl:['Centro di controllo','ctl'],wifi:['Wi-Fi','wifi'],batt:['Batteria','batt'],weather:['Meteo','sun'],clock:['Orologio','clock'],island:['Fork Island','grid']};
+const MET={cpu:['Processore','12%',12],gpu:['Scheda grafica','8%',8],ram:['Memoria','3,1 GB',39],temp:['Temperatura','46 °C',46],fan:['Ventole','1850 g/m',42],disk:['Disco','122 GB',26],net:['Rete','4,2 MB/s',30],batt:['Batteria','76%',76]};
+const init=()=>({mode:'mac',edit:null,menu:false,isl:false,folder:null,pane:'isl',wall:'Biforcazione',align:'center',pos:'bottom',size:46,
+ wd:[['clock',20,52],['weather',20,192],['cal',180,192],['sys',20,352],['rem',20,492]].map(([k,x,y])=>({k,x,y})),
+ bar:['appmenu','stato','devices','bell','ctl','clock','island'],dock:['dol','fox','kon','vlc','sw','imp'],trash:true,
+ apps:['dol','fox','kon','vlc','sw','imp','note','prom','calc','claude','spot','gimp',{n:'Ufficio',a:['lo','calcs']},'krita','steam','disc','foto'],
+ I:{bg:'#0a0b0e',bar:'acc',barc:'#22D3EE',m:['cpu','ram','temp'],order:['music','sys','extra'],extra:'timer'}});
+let S=init(),drag=null;
+const desk=$('#desk');
+function wbody(k){return{clock:`<div class="big">14:32</div><h4 style="margin-top:8px">martedì 29 dicembre</h4>`,weather:`<h4>Roma</h4><div class="big" style="font-size:36px">12°</div><div style="margin-top:14px">Sereno</div>`,cal:`<h4>DICEMBRE</h4><div class="big" style="font-weight:600">29</div><div style="margin-top:10px;color:var(--ink2)">Nessun evento</div>`,sys:`<h4>Sistema</h4><div class="mt" style="margin-top:12px">${['cpu','ram','disk'].map(m=>met(m,'var(--acc)')).join('')}</div>`,rem:`<h4>Promemoria</h4><div style="line-height:2.100">○ Consegnare il progetto<br>○ Comprare il caricatore<br>○ Backup del disco</div>`,music:`<h4>In riproduzione</h4><b style="font-size:16px">Canzone preferita</b><br><span style="color:var(--ink2)">Artista</span>`,batt:`<h4>Batteria</h4><div class="big" style="font-size:36px">76%</div><div class="tk" style="margin-top:18px"><i style="width:76%;background:#34C759"></i></div>`,disk:`<h4>Disco principale</h4>122 GB su 476 GB<div class="tk" style="margin-top:12px"><i style="width:26%;background:var(--acc)"></i></div>`}[k]}
+function met(m,c){const[n,v,p]=MET[m];return`<div><small>${n}</small><b>${v}</b><div class="tk"><i style="width:${p}%;background:${c}"></i></div></div>`}
+const bc=()=>S.I.bar==='acc'?'var(--acc)':S.I.barc;
+function bitem(k){if(k==='island')return`<div class="pill" style="background:${S.I.bg};border-color:var(--acc)">♪ Canzone preferita</div>`;if(k==='clock')return'mar 29 dic&nbsp; 14:32';if(k==='appmenu')return'<b>File</b>&nbsp; Modifica &nbsp;Vista';if(k==='weather')return ic('sun')+'12°';return ic(B[k][1])}
+function islandHtml(){const c=bc(),x={music:`<section><b>Canzone preferita</b><br><span style="opacity:.65">Artista</span><div class="tk"><i style="width:40%;background:${c}"></i></div></section>`,sys:`<section class="mt">${S.I.m.map(m=>met(m,c)).join('')}</section>`,extra:{timer:`<section class="row" style="margin:0;justify-content:space-between">Timer ${['1','5','10','25'].map(n=>`<span class="b" style="background:rgba(255,255,255,.12)">${n} min</span>`).join('')}</section>`,rem:`<section>○ Consegnare il progetto<br><span style="opacity:.65">Oggi, 18:00</span></section>`,weather:`<section>${'Roma · 12° · Sereno'}</section>`,cal:`<section>Prossimo evento<br><b>Lezione, 15:00</b></section>`,none:''}[S.I.extra]};
+ return S.I.order.map(k=>x[k]).join('')}
+function render(){
+ const E=S.edit,mac=S.mode==='mac';desk.className='stage'+(E?' edit':'');
+ const tb=(k,i)=>`<div class="it jig" data-bar="${i}">${E==='bars'?'<span class="rm" data-rmbar="'+i+'">−</span>':''}${bitem(k)}</div>`;
+ const di=(k,i)=>`<div class="jig" style="position:relative" data-dock="${i}">${E==='bars'?'<span class="rm" data-rmdock="'+i+'">−</span>':''}${app(k,mac?'':'s')}</div>`;
+ const li=S.bar.map(tb),am=S.bar.indexOf('appmenu');
+ const launch=mac?`<div data-launch class="app" style="background:linear-gradient(#64748b,#334155)">${ic('grid')}</div>`:`<div data-launch class="it">${logo}</div>`;
+ const right=S.bar.map((k,i)=>k==='appmenu'?'':tb(k,i)).join('');
+ let h=`<div class="wall" style="background-image:${WALLS[S.wall]}"></div>`;
+ h+=`<div class="${E==='widgets'?'target':E?'dim':''}">${S.wd.map((w,i)=>{const d=W[w.k];return`<div class="wd v jig" data-wd="${i}" style="left:${w.x}px;top:${w.y}px;width:${d[2]}px;height:${d[3]}px">${E==='widgets'?`<span class="rm" data-rmwd="${i}">−</span>`:''}${wbody(w.k)}</div>`}).join('')}</div>`;
+ const cl=E==='bars'?'target':E?'dim':'';
+ h+=mac?`<div class="bar v ${cl}" data-area="bar"><div class="it">${logo}</div>${am>=0?tb('appmenu',am):''}<span class="sp"></span>${right}</div><div class="dock v ${S.pos} ${cl}" data-area="dock">${launch}${S.dock.map(di).join('')}${S.trash?`<div class="dv"></div><div class="app" style="background:linear-gradient(#64748b,#334155)">${ic('trash')}</div>`:''}</div>`
+ :`<div class="bar win v ${cl}" data-area="bar">${S.align==='center'?'<span class="sp"></span>':''}${launch}<div data-area="dock" style="display:flex;gap:7px">${S.dock.map(di).join('')}</div><span class="sp"></span>${right}</div>`;
+ if(S.isl)h+=`<div class="isl ${mac?'':'winb'}" style="background:${S.I.bg};border-color:var(--acc)">${islandHtml()}</div>`;
+ if(S.menu){const c=(a,i)=>typeof a==='string'?`<div class="ce" data-app="${i}">${app(a)}${A[a][0]}</div>`:`<div class="ce" data-app="${i}"><div class="fo">${a.a.slice(0,4).map(x=>`<i style="background:linear-gradient(${A[x][1]})"></i>`).join('')}</div>${a.n}</div>`;
+  h+=`<div class="am v ${mac?S.pos:'win'}"><div class="se">${ic('search')}Cerca app, file, impostazioni…</div><div class="grid">${S.apps.map(c).join('')}</div><div style="color:var(--ink2);font-size:12px">Trascina un'app sopra un'altra per creare una cartella</div>`;
+  const f=S.folder!=null&&S.apps[S.folder];if(f&&f.a)h+=`<div class="fold"><input value="${f.n}" aria-label="Nome della cartella"><div class="grid" style="grid-template-columns:repeat(4,1fr)">${f.a.map((x,i)=>`<div class="ce" data-fa="${i}">${app(x)}${A[x][0]}</div>`).join('')}</div></div>`;h+='</div>'}
+ if(E==='widgets')h+=`<div class="gal v"><header><b>Widget</b><span>Trascinali sul desktop, oppure cliccali per aggiungerli</span><button class="b pri" data-done>Fine</button></header><div class="cards">${Object.keys(W).filter(k=>!S.wd.some(w=>w.k===k)).map(k=>`<div class="card" data-addwd="${k}">${ic(W[k][1])}${W[k][0]}</div>`).join('')||'<span style="color:var(--ink2);padding:12px">Sono già tutti sul desktop</span>'}</div></div>`;
+ if(E==='bars'){const bb=Object.keys(B).filter(k=>!S.bar.includes(k)&&(mac||k!=='appmenu')),dd=Object.keys(A).filter(k=>!S.dock.includes(k));
+  h+=`<div class="gal top v"><header><b>${mac?'Barra e dock':'Barra delle applicazioni'}</b><span>Trascina per riordinare, porta fuori per togliere</span><button class="b pri" data-done>Fine</button></header><div class="lb" style="margin-top:0">Elementi della barra</div><div class="cards">${bb.map(k=>`<div class="card" data-addbar="${k}">${ic(B[k][1])}${B[k][0]}</div>`).join('')||'<span style="color:var(--ink2);padding:6px">Ci sono già tutti</span>'}</div><div class="lb">App</div><div class="cards" style="max-height:104px;overflow:auto">${dd.map(k=>`<div class="card" data-adddock="${k}" style="min-width:84px">${app(k,'s')}${A[k][0]}</div>`).join('')}</div></div>`}
+ desk.innerHTML=h;
+ $('#mode').innerHTML=[['mac','Stile macOS'],['win','Stile Windows']].map(([k,n])=>`<button data-mode="${k}" class="${S.mode===k?'on':''}">${n}</button>`).join('');
+ const fi=$('.fold input',desk);if(fi)fi.oninput=()=>S.apps[S.folder].n=fi.value;
+}
+// ---- impostazioni
+const seg=(k,v,o)=>`<span class="seg">${o.map(([a,b])=>`<button data-set="${k}" data-v="${a}" class="${v===a?'on':''}">${b}</button>`).join('')}</span>`;
+const sel=(k,v,o)=>`<select data-sel="${k}">${Object.entries(o).map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select>`;
+const sws=(k,v,l)=>`<span class="sws">${l.map(c=>`<button aria-label="${c}" data-set="${k}" data-v="${c}" class="${v===c?'on':''}" style="background:${c}"></button>`).join('')}<input type="color" aria-label="Colore personalizzato" data-sel="${k}" value="${v}"></span>`;
+const names={music:'Musica',sys:'Stato del sistema',extra:'Riquadro libero'};
+function pane(){
+ $('#nav').innerHTML=[['isl','Fork Island'],['mac','Barra e Dock'],['win','Barra di Windows'],['wd','Widget']].map(([k,n])=>`<button data-pane="${k}" class="${S.pane===k?'on':''}">${n}</button>`).join('');
+ const I=S.I,mn=Object.fromEntries(Object.entries(MET).map(([k,v])=>[k,v[0]]));
+ const chk=(l,o)=>Object.keys(o).filter(k=>!(S.pane==='win'&&k==='appmenu')).map(k=>`<div>${o[k][0]}<button class="b ${S[l].includes(k)?'pri':''}" data-tog="${l}" data-k="${k}">${S[l].includes(k)?'Visibile':'Nascosto'}</button></div>`).join('');
+ $('#pane').innerHTML={isl:`<h3>Fork Island</h3><div class="gr"><div>Colore dello sfondo ${sws('I.bg',I.bg,['#0a0b0e','#23262e','#101f45','#2a1240','#0c2b22'])}</div><div>Colore delle barre ${seg('I.bar',I.bar,[['acc','Colore di sistema'],['cus','Personalizzato']])}</div>${I.bar==='cus'?`<div>Colore ${sws('I.barc',I.barc,['#22D3EE','#34C759','#FDBC2F','#FF5F57','#c084fc'])}</div>`:''}</div>
+<div class="lb">Informazioni nell'isola aperta</div><div class="gr">${I.m.map((m,i)=>`<div>${['A sinistra','Al centro','A destra'][i]} ${sel('m'+i,m,mn)}</div>`).join('')}<div>Riquadro libero ${sel('extra',I.extra,{timer:'Avvio rapido del timer',rem:'Prossimo promemoria',cal:'Prossimo evento',weather:'Meteo',none:'Niente'})}</div></div>
+<div class="lb">Ordine dei riquadri (trascina)</div><div class="gr" id="ord">${I.order.map((k,i)=>`<div data-ord="${i}"><span><span class="han">⠿</span> ${names[k]}</span></div>`).join('')}</div>`,
+ mac:`<h3>Barra e Dock</h3><div class="row"><button class="b pri" data-go="mac">Modifica sul desktop</button></div><div class="gr"><div>Posizione della dock ${seg('pos',S.pos,[['left','Sinistra'],['bottom','In basso'],['right','Destra']])}</div><div>Cestino nella dock ${seg('trash',S.trash?'1':'',[['1','Visibile'],['','Nascosto']])}</div></div><div class="lb">Elementi della barra</div><div class="gr">${chk('bar',B)}</div>`,
+ win:`<h3>Barra di Windows</h3><div class="row"><button class="b pri" data-go="win">Modifica sul desktop</button></div><div class="gr"><div>App ${seg('align',S.align,[['left','A sinistra'],['center','Al centro']])}</div></div><div class="lb">Elementi della barra</div><div class="gr">${chk('bar',B)}</div>`,
+ wd:`<h3>Widget</h3><div class="row"><button class="b pri" data-go="wd">Modifica sul desktop</button></div><div class="gr">${Object.keys(W).map(k=>{const on=S.wd.some(w=>w.k===k);return`<div>${W[k][0]}<button class="b ${on?'pri':''}" data-togwd="${k}">${on?'Sul desktop':'Aggiungi'}</button></div>`}).join('')}</div>`}[S.pane];
+}
+const all=()=>{render();pane()};
+const pt=e=>{const r=desk.getBoundingClientRect(),s=r.width/1200;return{x:(e.clientX-r.left)/s,y:(e.clientY-r.top)/s,s}};
+const hit=(a,b)=>a.x<b.x+b.w+8&&b.x<a.x+a.w+8&&a.y<b.y+b.h+8&&b.y<a.y+a.h+8;
+const box=(k,x,y)=>({x,y,w:W[k][2],h:W[k][3]});
+const free=(k,x,y,skip)=>{const b=box(k,x,y);return x>=0&&y>=36&&x+b.w<=1200&&y+b.h<=(x+b.w>330?560:700)&&!S.wd.some((w,i)=>i!==skip&&hit(b,box(w.k,w.x,w.y)))};
+function addW(k){for(let x=20;x<900;x+=20)for(let y=52;y<560;y+=20)if(free(k,x,y,-1)){S.wd.push({k,x,y});return all()}say('Non c\'è più spazio sul desktop')}
+function say(t){const d=document.createElement('div');d.className='toast v';d.textContent=t;desk.append(d);setTimeout(()=>d.remove(),1800)}
+function ctx(p,items){closeCtx();const d=document.createElement('div');d.className='ctx v';d.style.cssText=`left:${Math.min(p.x,970)}px;top:${Math.min(p.y,720-items.length*38-14)}px`;
+ items.forEach(it=>{if(!it)return d.append(document.createElement('hr'));const b=document.createElement('button');b.innerHTML=ic(it[0])+it[1];if(it[3])b.className='red';b.onclick=e=>{e.stopPropagation();closeCtx();it[2]()};d.append(b)});desk.append(d)}
+const closeCtx=()=>$$('.ctx').forEach(x=>x.remove());
+const edit=k=>{S.edit=k;S.menu=S.isl=false;S.folder=null;all()};
+desk.oncontextmenu=e=>{e.preventDefault();if(S.edit)return;const p=pt(e),q=s=>e.target.closest(s);let t;
+ const sett=k=>['ctl','Impostazioni',()=>{S.pane=k;all();$('.set').scrollIntoView({behavior:'smooth',block:'center'})}];
+ if(t=q('[data-fa]')){const f=S.folder,i=+t.dataset.fa,k=S.apps[f].a[i];return ctx(p,[pinItem(k),['fold','Togli dalla cartella',()=>{const F=S.apps[f];F.a.splice(i,1);S.apps.push(k);if(F.a.length<2){S.apps.splice(f,1,...F.a);S.folder=null}all()}]])}
+ if(t=q('[data-app]')){const i=+t.dataset.app,a=S.apps[i];return ctx(p,typeof a==='string'?[pinItem(a),['fold','Crea cartella',()=>{S.apps[i]={n:'Nuova cartella',a:[a]};S.folder=i;all()}]]:[['edit','Apri e rinomina',()=>{S.folder=i;all()}],['grid','Sciogli la cartella',()=>{S.apps.splice(i,1,...a.a);all()}]])}
+ if(q('.am'))return;
+ if(t=q('[data-wd]')){const i=+t.dataset.wd;return ctx(p,[['edit','Modifica widget',()=>edit('widgets')],null,['trash','Rimuovi widget',()=>{S.wd.splice(i,1);all()},1]])}
+ if(t=q('[data-dock]')){const i=+t.dataset.dock;return ctx(p,[['trash','Rimuovi dalla dock',()=>{S.dock.splice(i,1);all()}],null,['edit','Modifica barra e dock',()=>edit('bars')],sett(S.mode)])}
+ if(q('.bar')||q('.dock'))return ctx(p,[['edit',S.mode==='mac'?'Modifica barra e dock':'Modifica barra',()=>edit('bars')],sett(S.mode)]);
+ ctx(p,[['edit','Modifica widget',()=>edit('widgets')],['ctl','Impostazioni widget',sett('wd')[2]]])};
+const pinItem=k=>S.dock.includes(k)?['pin','Rimuovi dalla dock',()=>{S.dock=S.dock.filter(x=>x!==k);all()}]:['pin',S.mode==='mac'?'Aggiungi alla dock':'Aggiungi alla barra',()=>{S.dock.push(k);all();say(A[k][0]+' aggiunta')}];
+// ---- trascinamenti
+function startDrag(e,html,o){const p=pt(e);drag={...o,sx:p.x,sy:p.y,html,on:false}}
+desk.onpointerdown=e=>{if(e.button)return;const q=s=>e.target.closest(s);if(!q('.ctx'))closeCtx();let t;
+ if(q('.rm,button,input'))return;
+ if(t=q('[data-app]'))return startDrag(e,app0(S.apps[+t.dataset.app]),{t:'app',i:+t.dataset.app});
+ if(S.edit==='widgets'){if(t=q('[data-wd]')){const i=+t.dataset.wd,p=pt(e),w=S.wd[i];e.preventDefault();drag={t:'wd',i,k:w.k,dx:p.x-w.x,dy:p.y-w.y,sx:p.x,sy:p.y,on:true,el:t,nx:w.x,ny:w.y};t.classList.add('dragging')}else if(t=q('[data-addwd]')){const k=t.dataset.addwd;drag={t:'nw',k,sx:pt(e).x,sy:pt(e).y,on:false}}}
+ if(S.edit==='bars'){if(t=q('[data-dock]')){const i=+t.dataset.dock;startDrag(e,app(S.dock[i]),{t:'list',l:'dock',i,k:S.dock[i]})}else if(t=q('[data-adddock]'))startDrag(e,app(t.dataset.adddock),{t:'list',l:'dock',i:-1,k:t.dataset.adddock});
+  else if(t=q('[data-bar]')){const i=+t.dataset.bar;startDrag(e,`<div class="it v">${bitem(S.bar[i])}</div>`,{t:'list',l:'bar',i,k:S.bar[i]})}else if(t=q('[data-addbar]'))startDrag(e,`<div class="it v">${bitem(t.dataset.addbar)}</div>`,{t:'list',l:'bar',i:-1,k:t.dataset.addbar})}};
+const app0=a=>typeof a==='string'?app(a):`<div class="fo"></div>`;
+let ghost,slot;
+addEventListener('pointermove',e=>{const d=drag;if(!d)return;const p=pt(e);if(!d.on){if(Math.hypot(p.x-d.sx,p.y-d.sy)<6)return;d.on=true;
+  if(d.t==='nw'){S.wd.push({k:d.k,x:-999,y:-999});d.i=S.wd.length-1;d.dx=W[d.k][2]/2;d.dy=W[d.k][3]/2;d.isNew=true;d.nx=null;render();d.el=$(`[data-wd="${d.i}"]`);d.el.classList.add('dragging');$('.gal').style.opacity=.25}
+  else{ghost=document.createElement('div');ghost.className='ghost';ghost.innerHTML=d.html;desk.append(ghost)}}
+ if(d.t==='wd'||d.t==='nw'){const x=p.x-d.dx,y=p.y-d.dy;d.el.style.left=x+'px';d.el.style.top=y+'px';const gx=Math.round(x/20)*20,gy=Math.round((y-12)/20)*20+12,ok=free(d.k,gx,gy,d.i);if(ok){d.nx=gx;d.ny=gy}
+  if(!slot){slot=document.createElement('div');desk.insertBefore(slot,desk.children[1])}slot.className='slot'+(ok?'':' bad');slot.style.cssText=`left:${gx}px;top:${gy}px;width:${W[d.k][2]}px;height:${W[d.k][3]}px`;return}
+ ghost.style.left=p.x-23+'px';ghost.style.top=p.y-23+'px';
+ if(d.t==='app'){$$('.ce.over').forEach(x=>x.classList.remove('over'));const c=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-app]');d.to=null;d.over=null;if(c&&+c.dataset.app!==d.i){const r=c.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;if(f>.22&&f<.78){c.classList.add('over');d.over=+c.dataset.app}else d.to=+c.dataset.app+(f>=.78?1:0)}
+  const a=S.apps[d.i],pinz=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-area="dock"]');d.pin=!!pinz&&typeof a==='string';return}
+ // lista: posto più vicino nella barra o nella dock
+ const area=$(`[data-area="${d.l}"]`),r=area.getBoundingClientRect(),m=60*p.s;d.near=e.clientX>r.left-m&&e.clientX<r.right+m&&e.clientY>r.top-m&&e.clientY<r.bottom+m;
+ const its=$$(`[data-${d.l}]`,desk),vert=d.l==='dock'&&S.mode==='mac'&&S.pos!=='bottom';
+ d.at=S[d.l].length;for(const el of its){const b=el.getBoundingClientRect(),i=+el.dataset[d.l];if(d.l==='bar'&&S.bar[i]==='appmenu')continue;if(vert?e.clientY<b.top+b.height/2:e.clientX<b.left+b.width/2){d.at=i;break}}
+ its.forEach(el=>{const i=+el.dataset[d.l];el.classList.toggle('gone',i===d.i);el.style.boxShadow=d.near&&i===d.at&&i!==d.i?(vert?'0 -3px 0 #fff':'-3px 0 0 #fff'):''});
+});
+addEventListener('pointerup',()=>{const d=drag;drag=null;ghost?.remove();ghost=null;slot?.remove();slot=null;if(!d||!d.on)return;eat=true;setTimeout(()=>eat=false);
+ if(d.t==='wd'||d.t==='nw'){if(d.nx==null)S.wd.splice(d.i,1);else{S.wd[d.i].x=d.nx;S.wd[d.i].y=d.ny}}
+ else if(d.t==='app'){const a=S.apps[d.i];if(d.pin){if(!S.dock.includes(a))S.dock.push(a)}else if(d.over!=null&&typeof a==='string'){const o=S.apps[d.over];S.apps[d.over]=typeof o==='string'?{n:'Nuova cartella',a:[o,a]}:{n:o.n,a:[...o.a,a]};const isN=typeof o==='string';S.apps.splice(d.i,1);if(isN)S.folder=d.over-(d.i<d.over?1:0)}else if(d.to!=null){S.apps.splice(d.i,1);S.apps.splice(d.to-(d.i<d.to?1:0),0,a)}}
+ else{const L=S[d.l];if(d.i>=0)L.splice(d.i,1);if(d.near)L.splice(d.at-(d.i>=0&&d.i<d.at?1:0),0,d.k)}
+ all()});
+let eat=false;
+desk.onclick=e=>{if(eat)return;const q=s=>e.target.closest(s),D=(s,k)=>q(s)?.dataset[k];let t;
+ if(q('[data-done]'))return edit(null);
+ if(t=D('[data-rmwd]','rmwd')){S.wd.splice(t,1);return all()}if(t=D('[data-rmbar]','rmbar')){S.bar.splice(t,1);return all()}if(t=D('[data-rmdock]','rmdock')){S.dock.splice(t,1);return all()}
+ if(t=D('[data-addwd]','addwd'))return addW(t);if(t=D('[data-addbar]','addbar')){S.bar.splice(Math.max(1,S.bar.length-2),0,t);return all()}if(t=D('[data-adddock]','adddock')){S.dock.push(t);return all()}
+ if(S.edit)return;
+ if(q('.fold'))return;
+ if(t=D('[data-app]','app')){if(S.apps[t].a){S.folder=+t;return render()}S.menu=false;render();return say('Apro '+A[S.apps[t]][0])}
+ if(q('.am')){S.folder=null;return render()}
+ if(q('.isl')||q('.ctx'))return;
+ if(q('[data-launch]')){S.menu=!S.menu;S.isl=false;S.folder=null;return render()}
+ if(q('.pill')){S.isl=!S.isl;S.menu=false;return render()}
+ if(S.menu||S.isl){S.menu=S.isl=false;render()}};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.mode){S.mode=d.mode;S.menu=S.isl=false;S.edit=null;if(S.pane==='mac'||S.pane==='win')S.pane=d.mode;all()}
+ if(d.do==='w')edit(S.edit==='widgets'?null:'widgets');if(d.do==='d')edit(S.edit==='bars'?null:'bars');if(d.do==='m'){S.edit=null;S.menu=!S.menu;S.isl=false;S.folder=null;all()}if(d.do==='i'){S.edit=null;S.isl=!S.isl;S.menu=false;if(!S.bar.includes('island'))S.bar.push('island');all()}if(d.do==='r'){S=init();all()}
+ if(d.pane){S.pane=d.pane;if(d.pane==='isl'){S.edit=null;S.isl=true;S.menu=false}else S.isl=false;if(d.pane==='mac'||d.pane==='win')S.mode=d.pane;all()}
+ if(d.go){if(d.go!=='wd')S.mode=d.go;edit(d.go==='wd'?'widgets':'bars');desk.parentNode.scrollIntoView({behavior:'smooth',block:'center'})}
+ if(d.set)put(d.set,d.v);if(d.tog){const l=S[d.tog];l.includes(d.k)?l.splice(l.indexOf(d.k),1):l.splice(Math.max(0,l.length-1),0,d.k);all()}
+ if(d.togwd){const i=S.wd.findIndex(w=>w.k===d.togwd);if(i>=0){S.wd.splice(i,1);all()}else addW(d.togwd)}
+ if(d.scr){L.s=d.scr;login()}if(d.lay){L.l=d.lay;login()}if(d.wal){S.wall=d.wal;render();login()}});
+function put(k,v){if(k.startsWith('I.')){S.I[k.slice(2)]=v;S.isl=true}else if(k==='trash')S.trash=!!v;else if(k==='extra'){S.I.extra=v;S.isl=true}else if(/^m\d$/.test(k)){S.I.m[+k[1]]=v;S.isl=true}else S[k]=v;all()}
+document.addEventListener('change',e=>{const k=e.target.dataset?.sel;if(k)put(k,e.target.value)});
+// ordine dei riquadri dell'isola
+let od=null;document.addEventListener('pointerdown',e=>{const h=e.target.closest('.han');if(h){od=+h.closest('[data-ord]').dataset.ord;e.preventDefault()}});
+addEventListener('pointermove',e=>{if(od==null)return;const r=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-ord]');if(r&&+r.dataset.ord!==od){const o=S.I.order,j=+r.dataset.ord;[o[od],o[j]]=[o[j],o[od]];od=j;S.isl=true;all()}});addEventListener('pointerup',()=>od=null);
+// ---- accesso
+const L={s:'boot',l:'center'},lg=$('#login');let tm;
+function login(){clearInterval(tm);const w=(x='')=>`<div class="wall" style="background-image:${WALLS[S.wall]};${x}"></div>`;
+ $('#scr').innerHTML=[['boot','Accesso all\'avvio'],['wake','Dopo la sospensione'],['load','Caricamento'],['off','Spegnimento'],['re','Riavvio']].map(([k,n])=>`<button data-scr="${k}" class="${L.s===k?'on':''}">${n}</button>`).join('');
+ $('#lay').innerHTML=[['center','Centrato'],['left','In alto a sinistra'],['bottom','In basso a sinistra']].map(([k,n])=>`<button data-lay="${k}" class="${L.l===k?'on':''}">${n}</button>`).join('');
+ $('#wal').innerHTML=Object.keys(WALLS).map(k=>`<button data-wal="${k}" class="${S.wall===k?'on':''}">${k}</button>`).join('');
+ if(L.s==='boot'||L.s==='wake'){const c={center:'left:0;right:0;top:80px',left:'left:84px;top:64px;text-align:left',bottom:`left:84px;bottom:${L.s==='boot'?130:64}px;text-align:left`}[L.l],u={center:'left:460px;top:330px',left:'left:460px;top:330px',bottom:'left:460px;top:200px'}[L.l];
+  lg.innerHTML=`<div class="full">${w('filter:blur(14px) brightness(.8);inset:-30px')}<div class="ck" style="${c}"><b>14:32</b><span>martedì 29 dicembre</span></div><div class="us" style="${u}"><div class="av">U</div><b style="font-size:18px">Utente</b><input class="pw" type="password" autocomplete="off" placeholder="Password" aria-label="Password"></div>${L.s==='boot'?`<div class="pow"><button data-scr="wake"><i>${ic('moon')}</i>Sospendi</button><button data-scr="re"><i>${ic('re')}</i>Riavvia</button><button data-scr="off"><i>${ic('off')}</i>Spegni</button></div>`:''}</div>`;
+  $('.pw').onkeydown=e=>{if(e.key==='Enter'){L.s='load';login()}}}
+ else if(L.s==='load'){lg.innerHTML=`<div class="full">${w('filter:blur(26px) brightness(.72);inset:-50px')}<div class="us" style="left:460px;top:235px"><div class="av">U</div><b style="font-size:18px">Utente</b></div><div class="prog" style="top:440px;width:220px"><i style="width:0"></i></div></div>`;let p=0;tm=setInterval(()=>{p=p>=100?0:p+1.200;const i=$('.prog i',lg);if(i)i.style.width=Math.min(p,100)+'%'},35)}
+ else lg.innerHTML=`<div class="full" style="background:#0b0d11"><div style="position:absolute;left:0;right:0;top:318px;font-size:26px;font-weight:500">${L.s==='off'?'Spegnimento in corso':'Riavvio in corso'}</div><div class="prog ind" style="top:446px;width:138px;height:4px"><i></i></div></div>`}
+// ---- dolphin
+const DR=[['Disco principale','disk',122,476,'/'],['Archivio','disk',1650,1863,'/media/Archivio'],['Chiavetta','usb',9,29,'/media/Chiavetta']];
+$('#dol').innerHTML=`<nav>${[['pc','Questo computer',1],['home','Home'],['fold','Documenti'],['fold','Scaricati'],['fold','Immagini'],['trash','Cestino']].map(([i,n,o])=>`<button class="${o?'on':''}">${ic(i)}${n}</button>`).join('')}</nav><main><b style="font-size:18px">Questo computer</b><div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:18px">${DR.map(([n,i,u,t])=>`<div class="ce" style="width:150px;height:158px"><svg viewBox="0 0 96 80" width="96" height="80"><rect x="4" y="6" width="88" height="68" rx="14" fill="#39404e"/><g transform="translate(33 12) scale(1.5)" fill="none" stroke="#cfdcf5" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"><path d="${P[i]}"/></g><rect x="14" y="56" width="68" height="8" rx="4" fill="#1b1f28"/><rect x="14" y="56" width="${68*u/t}" height="8" rx="4" fill="${u/t>.85?'#FF5F57':'#2563EB'}"/></svg><b style="font-weight:500">${n}</b><small style="color:var(--ink2);text-align:center">${(t-u).toLocaleString('it')} GB liberi<br>su ${t.toLocaleString('it')} GB</small></div>`).join('')}</div></main>`;
+function fit(){$$('.fit').forEach(f=>{const s=f.clientWidth/1200;f.style.height=720*s+'px';f.firstElementChild.style.transform=`scale(${s})`})}
+addEventListener('resize',fit);all();login();fit();
+</script></body></html>

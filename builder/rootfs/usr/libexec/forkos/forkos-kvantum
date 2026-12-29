@@ -267,6 +267,8 @@ def build_config(c, acc, radius, dark, transp=0):
     big = 2 * r                 # pulsanti e caselle: angolo = r
     small = max(8, r)           # righe e voci dei menu: angolo = r/2
     panel = min(2 * r, 24)      # menu, suggerimenti, cornici
+    menu = min(3 * r, 40)       # menu del tasto destro: angolo = 1,5 r (di serie 18)
+    item = max(8, menu - 12)    # voci: angolo concentrico (bordo del menu largo 6)
     text = c["text"]
     lines = """[%%General]
 author=ForkOS
@@ -302,6 +304,9 @@ reduce_window_opacity=%(transp)d
 opaque=kaffeine,kmplayer,kdenlive,vlc,smplayer,avidemux,kamoso,dragon,digikam,krita,gwenview,VirtualBox,VirtualBoxVM
 splitter_width=9
 popup_blurring=true
+# la sfocatura segue gli angoli (10 è il massimo di Kvantum), altrimenti è un rettangolo
+menu_blur_radius=10
+tooltip_blur_radius=6
 reduce_menu_opacity=4
 vertical_spin_indicators=false
 inline_spin_indicators=true
@@ -617,11 +622,11 @@ interior=false
 inherits=PanelButtonCommand
 frame.element=menu
 interior.element=menu
-frame.top=5
-frame.bottom=5
-frame.left=5
-frame.right=5
-frame.expansion=%(panel)d
+frame.top=6
+frame.bottom=6
+frame.left=6
+frame.right=6
+frame.expansion=%(menu)d
 text.normal.color=%(text)s
 
 [MenuItem]
@@ -634,7 +639,7 @@ frame.top=6
 frame.bottom=6
 frame.left=6
 frame.right=6
-frame.expansion=16
+frame.expansion=%(item)d
 text.margin.top=2
 text.margin.bottom=2
 text.margin.left=6
@@ -702,7 +707,7 @@ interior=false
 
 [Window]
 interior=false
-""" % dict(glass=str(transp > 0).lower(), transp=transp, ba="8c" if transp else "", menur=max(8, min(14, r)), dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
+""" % dict(menu=menu, item=item, glass=str(transp > 0).lower(), transp=transp, ba="8c" if transp else "", menur=max(8, min(14, r)), dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
            light=mix("#ffffff", c["btn"], 0.5), midlight=mix("#ffffff", c["btn"], 0.2),
            darkc=c["border"], mid=c["border"], acc=acc, text=text,
            disabled=mix(text, c["window"], 0.45), tiptext=c["tiptext"],
