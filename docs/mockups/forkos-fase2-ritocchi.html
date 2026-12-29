@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS — Fase 2: ritocchi grafici (anteprima)</title>
+<style>
+:root{--acc:#2563EB;--bg:#e9ecf2;--win:246,247,250;--base:255,255,255;--ink:#15171c;--ink2:#626977;--line:rgba(20,25,40,.1);--chip:#e2e6ee;--card:#fff;--op:.8}
+body.dark{--bg:#0e0f13;--win:29,32,39;--base:22,24,30;--ink:#eceef3;--ink2:#969ca8;--line:rgba(255,255,255,.09);--chip:#2f343e;--card:#1b1e25}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Noto Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);cursor:default}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 24px 80px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:46px 0 6px}
+p{color:var(--ink2);margin:0 0 14px;font-size:14px;line-height:1.55;max-width:760px}
+p.lim{border-left:3px solid var(--acc);padding-left:12px}
+.opts{display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px;position:sticky;top:10px;z-index:30;margin:18px 0}
+.opts b,.lab{font-size:13px;color:var(--ink2);font-weight:600}
+.sw{width:22px;height:22px;border-radius:50%;border:0;outline-offset:2px}.sw.on{outline:2px solid var(--ink)}
+.seg{display:inline-flex;background:var(--chip);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;color:var(--ink);padding:6px 12px;border-radius:10px;font:inherit;font-size:13px}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+svg.g{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.desk{border-radius:20px;padding:34px;background:#0b0f1a url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201600%20900%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%230b0f1a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23101a33%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id%3D%22b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2322D3EE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%221600%22%20height%3D%22900%22%20fill%3D%22url%28%23a%29%22/%3E%3Cpath%20d%3D%22M-100%20760%20C%20400%20760%20560%20640%20820%20560%20C%201080%20480%201200%20300%201700%20240%22%20stroke%3D%22url%28%23b%29%22%20stroke-width%3D%22150%22%20fill%3D%22none%22%20opacity%3D%22.8%22/%3E%3Cpath%20d%3D%22M-100%20760%20C%20400%20760%20640%20720%20900%20740%20C%201160%20760%201300%20820%201700%20860%22%20stroke%3D%22url%28%23b%29%22%20stroke-width%3D%22110%22%20fill%3D%22none%22%20opacity%3D%22.35%22/%3E%3C/svg%3E") center/cover}
+.win{border-radius:14px;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.4),0 0 0 1px rgba(127,127,127,.22);background:rgb(var(--win))}
+.glass .win{background:rgba(var(--win),var(--op));backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
+.title{height:38px;display:flex;align-items:center;justify-content:center;position:relative;font-size:13px;font-weight:600}
+.bt{display:flex;gap:8px}.title .bt{position:absolute;right:12px}
+.bt i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.bt i:nth-child(1){background:#FDBC2F}.bt i:nth-child(2){background:#28C840}.bt i:nth-child(3){background:#FF5F57}
+.tabs{display:flex;align-items:center;height:44px;padding:0 12px 0 8px;gap:6px;font-size:13px}
+.tab{background:var(--chip);border-radius:10px;padding:8px 14px;box-shadow:0 1px 3px rgba(0,0,0,.18);min-width:170px}
+.url{display:flex;gap:10px;align-items:center;padding:4px 12px 10px}.url div{flex:1;background:var(--chip);border-radius:10px;padding:7px 14px;font-size:13px;color:var(--ink2)}
+.page{height:110px;background:rgb(var(--base));border-top:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink2);font-size:13px}
+.bar{display:flex;align-items:center;justify-content:flex-end;gap:16px;height:36px;border-radius:12px;padding:0 16px;color:#fff;background:rgba(20,24,34,.55);backdrop-filter:blur(20px);font-size:13px}
+.batt{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.set{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px}
+.set>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;font-size:14px;flex-wrap:wrap}.set>div+div{border-top:1px solid var(--line)}
+.dol{display:flex;height:230px;font-size:13.5px}.places{width:190px;padding:10px}.places div{padding:7px 10px;border-radius:10px}.places .on{background:color-mix(in oklab,var(--acc) 26%,transparent)}
+.split{width:11px;display:flex;align-items:center;justify-content:center;cursor:ew-resize;flex:none}
+.split i{width:4px;height:44px;border-radius:2px;background:var(--ink2);opacity:.55;transition:.16s}
+.split:hover i,.split.drag i{background:var(--acc);opacity:1;height:60px}
+.files{flex:1;background:rgba(var(--base),.55);border-left:1px solid var(--line);display:flex;gap:22px;padding:22px;min-width:0;overflow:hidden}
+.fo{width:74px;text-align:center;font-size:12.5px;flex:none}.fo i{display:block;height:52px;border-radius:8px;background:color-mix(in oklab,var(--acc) 72%,white);margin-bottom:7px}
+.term{background:rgba(0,0,0,.6);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);color:#33ff66;font:13px/1.55 "JetBrains Mono",ui-monospace,Menlo,monospace;padding:16px 18px 20px;overflow:auto}
+.term .in{display:flex;gap:30px;align-items:center;margin:10px 0}.term pre{margin:0;font:inherit}.term b{color:#22D3EE;font-weight:600}
+.term .ic{width:170px;flex:none}.term .ic svg{width:100%;height:auto;display:block}
+.tb{display:flex;align-items:center;gap:8px;padding:10px 14px}
+.ib{width:36px;height:32px;border:0;border-radius:10px;background:var(--chip);color:var(--ink);display:flex;align-items:center;justify-content:center;transition:.14s}
+.ib:hover{background:color-mix(in oklab,var(--acc) 22%,var(--chip))}.ib.del:hover{background:rgba(220,38,38,.2);color:#ef4444}.ib:active{transform:scale(.92)}
+.info{display:flex;height:480px}.side{width:196px;padding:12px 10px;font-size:13.5px;flex:none}.side div{padding:8px 10px;border-radius:10px}.side .on{background:color-mix(in oklab,var(--acc) 26%,transparent)}
+.main{flex:1;background:rgba(var(--base),.6);padding:18px;overflow:auto;min-width:0}
+.hero{height:196px;border-radius:16px;background:#0b0f1a url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201600%20900%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%230b0f1a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23101a33%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id%3D%22b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2322D3EE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%221600%22%20height%3D%22900%22%20fill%3D%22url%28%23a%29%22/%3E%3Cpath%20d%3D%22M-100%20760%20C%20400%20760%20560%20640%20820%20560%20C%201080%20480%201200%20300%201700%20240%22%20stroke%3D%22url%28%23b%29%22%20stroke-width%3D%22150%22%20fill%3D%22none%22%20opacity%3D%22.8%22/%3E%3Cpath%20d%3D%22M-100%20760%20C%20400%20760%20640%20720%20900%20740%20C%201160%20760%201300%20820%201700%20860%22%20stroke%3D%22url%28%23b%29%22%20stroke-width%3D%22110%22%20fill%3D%22none%22%20opacity%3D%22.35%22/%3E%3C/svg%3E") 50% 8%/cover;display:flex;align-items:center;justify-content:center}
+.hero svg{height:132px;width:auto}
+.kv{margin-top:14px;border-radius:14px;background:rgba(127,135,155,.12);font-size:13.5px}.kv div{display:flex;justify-content:space-between;gap:12px;padding:11px 14px}.kv div+div{border-top:1px solid var(--line)}.kv span:last-child{color:var(--ink2);text-align:right}
+input[type=range]{accent-color:var(--acc);width:200px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:640px){.desk{padding:14px}.places{width:130px}.side{display:none}.term .in{flex-direction:column;align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body class="dark"><div class="wrap">
+<h1>Fase 2: ritocchi grafici</h1>
+<p>Prova i controlli: tutto quello che vedi qui è interattivo. Le lettere A e B sono le scelte che ti chiedo.</p>
+<div class="opts"><b>Tema</b><span class="seg" id="tema"><button class="on" data-v="dark">Scuro</button><button data-v="">Chiaro</button></span><b>Colore</b><span id="cols" class="row" style="margin:0;gap:10px"></span></div>
+
+<h2>Pulsanti di Firefox</h2>
+<p>I tre pulsanti di Firefox diventano uguali a quelli delle altre finestre: stesso colore, stessa misura, stesso ordine.</p>
+<div class="row"><span class="seg" id="ff"><button class="on" data-v="a">A · nella riga delle schede</button><button data-v="b">B · barra del titolo ForkOS</button></span></div>
+<div class="desk"><div class="win"><div class="title" id="fft" hidden>Nuova scheda — Firefox<span class="bt"><i></i><i></i><i></i></span></div>
+<div class="tabs"><span class="tab">Nuova scheda</span><span style="font-size:18px;padding:0 8px">+</span><span style="flex:1"></span><span class="bt" id="ffb"><i></i><i></i><i></i></span></div><div class="url"><div>Cerca o scrivi un indirizzo</div></div><div class="page">Pagina web</div></div></div>
+<p class="lim" style="margin-top:14px">A è più compatta, ma usa uno stile non ufficiale di Firefox: un suo aggiornamento può romperla. B usa la vera barra di ForkOS e non si rompe, ma occupa una riga in più.</p>
+
+<h2>Icona della batteria</h2>
+<p>Disegno nuovo con lo stesso tratto delle altre icone della barra. Lo stile si sceglie da Impostazioni › Sfondo e stili › Stile icona batteria.</p>
+<div class="desk"><div class="bar"><svg class="g" viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5.2 11a7 7 0 0 1 9.6 0M8 14a3 3 0 0 1 4 0"/></svg><svg class="g" viewBox="0 0 20 20"><path d="M3 8v4h3l4 3V5L6 8zM13 7.5a4 4 0 0 1 0 5M15.3 5.5a7 7 0 0 1 0 9"/></svg><span class="batt" id="batt"></span><span>mar 29 dic 12:30</span></div></div>
+<div class="set"><div>Percentuale<span class="seg" id="bp"><button data-v="no">Nascosta</button><button class="on" data-v="in">Dentro</button><button data-v="out">Fuori</button></span></div>
+<div>Prova un livello<span class="row" style="margin:0"><input id="bl" type="range" min="1" max="100" value="76" aria-label="Livello batteria"><span class="seg" id="bc"><button class="on" data-v="">A batteria</button><button data-v="1">In carica</button></span></span></div></div>
+
+<h2>Barretta del menu laterale di Dolphin</h2>
+<p>Al posto della maniglia di adesso c'è una piccola barra arrotondata. Passaci sopra e trascinala.</p>
+<div class="desk glass"><div class="win"><div class="title">Home — Dolphin<span class="bt"><i></i><i></i><i></i></span></div><div class="dol"><div class="places" id="pl"><div class="on">Home</div><div>Scrivania</div><div>Documenti</div><div>Scaricati</div></div><div class="split" id="sp"><i></i></div><div class="files"><div class="fo"><i></i>Documenti</div><div class="fo"><i></i>Immagini</div><div class="fo"><i></i>Musica</div><div class="fo"><i></i>Video</div></div></div></div></div>
+
+<h2>fastfetch nel terminale</h2>
+<p>Logo ForkOS e solo i dettagli utili, con i nomi in italiano. Il terminale è già quello nuovo, verde su nero sfocato.</p>
+<div class="row"><span class="seg" id="ft"><button class="on" data-v="a">A · logo disegnato con caratteri</button><button data-v="b">B · logo vero</button></span></div>
+<div class="desk"><div class="win" style="background:none"><div class="title" style="background:rgb(var(--win))">Terminale<span class="bt"><i></i><i></i><i></i></span></div><div class="term">utente@forkos:~$ fastfetch<div class="in"><pre id="asc" aria-hidden="true"></pre><div class="ic" id="ico" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="9.0 -51.0 415.0 415.0" width="512" height="512" role="img" aria-label="ForkOS">
+  <title>ForkOS</title>
+  <defs>
+    <mask id="hole-i" maskUnits="userSpaceOnUse" x="0" y="0" width="440" height="340">
+      <rect width="440" height="340" fill="#fff"/>
+      <circle cx="246" cy="242" r="17" fill="#000"/>
+      <circle cx="372" cy="110" r="15" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" mask="url(#hole-i)">
+    <path d="M48 58 L148 150 L48 242" stroke="#F5F7FA" stroke-width="30"/>
+    <path d="M186 242 H356" stroke="#22D3EE" stroke-width="30"/>
+    <path d="M246 242 C306 242 296 110 356 110" stroke="#22D3EE" stroke-width="30"/>
+    <circle cx="246" cy="242" r="24" stroke="#22D3EE" stroke-width="14"/>
+    <circle cx="372" cy="242" r="28" fill="#22D3EE" stroke="none"/>
+    <circle cx="372" cy="110" r="22" stroke="#F5F7FA" stroke-width="14"/>
+  </g>
+</svg>
+</div><pre><b>utente</b>@<b>forkos</b>
+───────────────────────
+<b>Sistema</b>     ForkOS 1.2.4
+<b>Build</b>       64fe32b
+<b>Computer</b>    Latitude E5470
+<b>Processore</b>  Intel Core i5
+<b>Grafica</b>     Intel HD Graphics
+<b>Memoria</b>     3,1 GB di 8 GB
+<b>Disco</b>       24 GB di 256 GB
+<b>Batteria</b>    76%
+<b>Acceso da</b>   2 ore, 14 minuti</pre></div>utente@forkos:~$ ▮</div></div></div>
+<p class="lim" style="margin-top:14px">B è più bello nel terminale di ForkOS, ma in altri terminali l'immagine può non comparire. A funziona ovunque.</p>
+
+<h2>Icone di Note</h2>
+<p>Nuova nota ed Elimina con lo stesso tratto del centro di controllo, al posto del simbolo + e dell'emoji del cestino. Elimina diventa rosso al passaggio.</p>
+<div class="desk glass"><div class="win"><div class="title">Note<span class="bt"><i></i><i></i><i></i></span></div><div class="tb"><button class="ib" aria-label="Nuova nota"><svg class="g" viewBox="0 0 20 20"><path d="M10.5 3.5H6A2.5 2.5 0 0 0 3.500 6v8A2.500 2.500 0 0 0 6 16.500h8a2.500 2.500 0 0 0 2.500-2.500V9.500M8 12l.6-2.600 6.300-6.300a1.400 1.400 0 0 1 2 2l-6.300 6.300z"/></svg></button><span style="flex:1"></span><button class="ib del" aria-label="Elimina"><svg class="g" viewBox="0 0 20 20"><path d="M3.500 5.500h13M8 5.500V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.500M5.200 5.500l.7 9.600A1.500 1.500 0 0 0 7.400 16.500h5.200a1.500 1.500 0 0 0 1.500-1.400l.7-9.600M8.500 8.800v4.400M11.500 8.800v4.400"/></svg></button></div><div class="page" style="background:rgba(var(--base),.6)">Lista della spesa</div></div></div>
+
+<h2>Trasparenza e nuove Informazioni</h2>
+<p>La finestra Informazioni ha in alto lo sfondo scuro di ForkOS con il logo dentro. Il cursore regola la trasparenza di tutte le finestre, con lo sfondo sfocato dietro.</p>
+<div class="row"><span class="lab">Trasparenza</span><input id="op" type="range" min="0" max="50" value="20" aria-label="Trasparenza"><span class="lab" id="opv">20%</span></div>
+<div class="desk glass"><div class="win"><div class="title">Informazioni sul sistema<span class="bt"><i></i><i></i><i></i></span></div><div class="info"><div class="side"><div class="on">Informazioni</div><div>Processore</div><div>Memoria</div><div>Grafica e schermi</div><div>Dischi</div><div>Rete</div><div>Dispositivi</div><div>Audio</div><div>Energia</div></div><div class="main"><div class="hero"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-24.4 19.0 494.6 523.8" width="495" height="524" role="img" aria-label="ForkOS">
+  <title>ForkOS</title>
+  <defs>
+    <mask id="hole-l" maskUnits="userSpaceOnUse" x="0" y="0" width="440" height="340">
+      <rect width="440" height="340" fill="#fff"/>
+      <circle cx="246" cy="242" r="17" fill="#000"/>
+      <circle cx="372" cy="110" r="15" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" mask="url(#hole-l)">
+    <path d="M48 58 L148 150 L48 242" stroke="#F5F7FA" stroke-width="30"/>
+    <path d="M186 242 H356" stroke="#22D3EE" stroke-width="30"/>
+    <path d="M246 242 C306 242 296 110 356 110" stroke="#22D3EE" stroke-width="30"/>
+    <circle cx="246" cy="242" r="24" stroke="#22D3EE" stroke-width="14"/>
+    <circle cx="372" cy="242" r="28" fill="#22D3EE" stroke="none"/>
+    <circle cx="372" cy="110" r="22" stroke="#F5F7FA" stroke-width="14"/>
+  </g>
+  <g>
+    <path d="M-0.44000000000003503 517.52V421.15999999999997H61.599999999999966V439.64H19.095999999999965V461.024H58.167999999999964V479.50399999999996H19.359999999999967V517.52Z" fill="#F5F7FA"/>
+    <path d="M106.47999999999996 518.84Q96.84399999999997 518.84 89.71599999999997 515.21Q82.58799999999997 511.58 78.69399999999996 505.046Q74.79999999999997 498.512 74.79999999999997 489.79999999999995V472.64Q74.79999999999997 463.928 78.69399999999996 457.394Q82.58799999999997 450.86 89.71599999999997 447.23Q96.84399999999997 443.59999999999997 106.47999999999996 443.59999999999997Q116.24799999999996 443.59999999999997 123.30999999999996 447.23Q130.37199999999996 450.86 134.26599999999996 457.394Q138.15999999999997 463.928 138.15999999999997 472.64V489.79999999999995Q138.15999999999997 498.512 134.26599999999996 505.046Q130.37199999999996 511.58 123.30999999999996 515.21Q116.24799999999996 518.84 106.47999999999996 518.84ZM106.47999999999996 501.68Q112.28799999999997 501.68 115.32399999999997 498.578Q118.35999999999997 495.476 118.35999999999997 489.79999999999995V472.64Q118.35999999999997 466.832 115.32399999999997 463.796Q112.28799999999997 460.76 106.47999999999996 460.76Q100.80399999999997 460.76 97.70199999999997 463.796Q94.59999999999997 466.832 94.59999999999997 472.64V489.79999999999995Q94.59999999999997 495.476 97.70199999999997 498.578Q100.80399999999997 501.68 106.47999999999996 501.68Z" fill="#F5F7FA"/>
+    <path d="M154.79199999999997 517.52V444.91999999999996H173.93199999999996V458.64799999999997Q175.51599999999996 451.652 180.86199999999997 447.626Q186.20799999999997 443.59999999999997 194.25999999999996 443.59999999999997Q205.21599999999998 443.59999999999997 211.41999999999996 450.99199999999996Q217.62399999999997 458.38399999999996 217.62399999999997 471.32V478.58H197.82399999999996V472.64Q197.82399999999996 466.964 194.78799999999995 463.86199999999997Q191.75199999999998 460.76 186.20799999999997 460.76Q180.664 460.76 177.628 464.258Q174.59199999999998 467.756 174.59199999999998 474.224V517.52Z" fill="#F5F7FA"/>
+    <path d="M229.37199999999996 517.52V421.15999999999997H249.17199999999997V472.376H259.20399999999995L274.38399999999996 444.91999999999996H296.164L275.96799999999996 480.428L296.55999999999995 517.52H274.38399999999996L259.072 489.008H249.17199999999997V517.52Z" fill="#F5F7FA"/>
+    <path d="M336.15999999999997 518.84Q321.63999999999993 518.84 313.05999999999995 510.656Q304.47999999999996 502.472 304.47999999999996 488.47999999999996V450.2Q304.47999999999996 436.07599999999996 313.05999999999995 427.95799999999997Q321.63999999999993 419.84 336.15999999999997 419.84Q350.67999999999995 419.84 359.25999999999993 427.95799999999997Q367.8399999999999 436.07599999999996 367.8399999999999 450.2V488.47999999999996Q367.8399999999999 502.472 359.25999999999993 510.656Q350.67999999999995 518.84 336.15999999999997 518.84ZM336.15999999999997 501.68Q348.03999999999996 501.68 348.03999999999996 489.79999999999995V448.88Q348.03999999999996 437.0 336.15999999999997 437.0Q324.28 437.0 324.28 448.88V489.79999999999995Q324.28 501.68 336.15999999999997 501.68Z" fill="#22D3EE"/>
+    <path d="M412.9839999999999 518.84Q402.81999999999994 518.84 395.2299999999999 515.2760000000001Q387.63999999999993 511.712 383.48199999999997 505.178Q379.32399999999996 498.644 379.32399999999996 489.79999999999995H398.59599999999995Q398.59599999999995 495.212 402.48999999999995 498.446Q406.38399999999996 501.68 412.9839999999999 501.68Q419.45199999999994 501.68 423.08199999999994 498.578Q426.71199999999993 495.476 426.71199999999993 490.328Q426.71199999999993 486.236 424.3359999999999 483.00199999999995Q421.9599999999999 479.768 417.3399999999999 478.712L405.5919999999999 475.94Q394.23999999999995 473.29999999999995 387.57399999999996 465.71Q380.90799999999996 458.12 380.90799999999996 447.55999999999995Q380.90799999999996 434.62399999999997 389.28999999999996 427.23199999999997Q397.67199999999997 419.84 412.19199999999995 419.84Q426.71199999999993 419.84 435.2919999999999 427.298Q443.87199999999996 434.756 443.87199999999996 447.428H424.59999999999997Q424.59999999999997 442.412 421.29999999999995 439.57399999999996Q417.99999999999994 436.736 412.19199999999995 436.736Q406.51599999999996 436.736 403.34799999999996 439.508Q400.17999999999995 442.28 400.17999999999995 446.9Q400.17999999999995 454.424 409.28799999999995 456.536L421.43199999999996 459.308Q432.78399999999993 461.816 439.44999999999993 470.198Q446.116 478.58 446.116 490.328Q446.116 498.90799999999996 442.09 505.376Q438.06399999999996 511.844 430.606 515.342Q423.14799999999997 518.84 412.9839999999999 518.84Z" fill="#22D3EE"/>
+  </g>
+</svg>
+</div><div class="kv"><div><span>Versione di ForkOS</span><span>1.2.4</span></div><div><span>Nome della build</span><span>64fe32b (29/12/2026)</span></div><div><span>Nome del computer</span><span>forkos</span></div><div><span>Modello</span><span>Latitude E5470</span></div></div></div></div></div></div>
+<p class="lim" style="margin-top:14px">Vale per le app di ForkOS e di KDE (Dolphin, Impostazioni, Note, Kate…). Firefox, Claude e altre app esterne disegnano da sole il proprio sfondo e restano opache. Sul tuo Dell la sfocatura fa lavorare un po' di più la scheda grafica: con il cursore a 0 si spegne.</p>
+</div>
+<script>
+const $=q=>document.querySelector(q);
+function seg(id,f){const s=$(id);s.onclick=e=>{const b=e.target.closest('button');if(!b)return;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f(b.dataset.v)}}
+seg('#tema',v=>document.body.className=v);
+['#2563EB','#7C3AED','#DB2777','#EA580C','#16A34A','#0891B2'].forEach((c,i)=>{const b=document.createElement('button');b.className='sw'+(i?'':' on');b.style.background=c;b.setAttribute('aria-label','Colore '+c);b.onclick=()=>{document.documentElement.style.setProperty('--acc',c);document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b))};$('#cols').append(b)});
+seg('#ff',v=>{$('#fft').hidden=v==='a';$('#fft').style.display=v==='a'?'none':'';$('#ffb').style.display=v==='a'?'':'none'});$('#fft').style.display='none';
+let bp='in',bc='';
+function batt(){const l=+$('#bl').value,col=bc?'#34C759':l<=10?'#FF453A':l<=20?'#FDBC2F':'#fff',w=Math.max(2,21*l/100),inn=bp==='in';
+ const bolt='<path d="M13.600 3.200 9.800 8.600h2.700l-1 4.200 3.900-5.500h-2.700z" fill="#fff" stroke="#10131b" stroke-width="1" paint-order="stroke"/>';
+ $('#batt').innerHTML=(bp==='out'?l+'%':'')+`<svg width="${inn?34:29}" height="${inn?19:16}" viewBox="0 0 29 16" role="img" aria-label="Batteria ${l}%"><rect x=".75" y="1.750" width="24.500" height="12.500" rx="4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.300"/><path d="M27 6v4c.9-.3 1.500-1.100 1.500-2S27.900 6.300 27 6z" fill="#fff" fill-opacity=".6"/><rect x="2.500" y="3.500" width="${w}" height="9" rx="2.400" fill="${col}" fill-opacity="${inn&&!bc&&l>20?.42:1}"/>${inn?`<text x="13" y="11.400" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" stroke="#10131b" stroke-opacity=".55" stroke-width="1.600" paint-order="stroke" font-family="Inter,system-ui,sans-serif">${l}</text>`:bc?bolt:''}</svg>`+(inn&&bc?'<svg width="9" height="14" viewBox="9 2.500 7.500 11"><path d="M13.600 3.200 9.800 8.600h2.700l-1 4.200 3.900-5.500h-2.700z" fill="#34C759"/></svg>':'')}
+seg('#bp',v=>{bp=v;batt()});seg('#bc',v=>{bc=v;batt()});$('#bl').oninput=batt;batt();
+const sp=$('#sp');sp.onpointerdown=e=>{sp.setPointerCapture(e.pointerId);sp.classList.add('drag');const x=e.clientX,w=$('#pl').offsetWidth;sp.onpointermove=m=>$('#pl').style.width=Math.min(320,Math.max(90,w+m.clientX-x))+'px'};sp.onpointerup=()=>{sp.onpointermove=null;sp.classList.remove('drag')};
+seg('#ft',v=>{$('#asc').style.display=v==='a'?'':'none';$('#ico').hidden=v==='a'});
+const W='#F5F7FA',C='#22D3EE',R=[["██╗            ",W,"  ╭──╮",W],["╚██╗          ",W,"╭──┤  │",W],[" ╚██╗        ",W,"╭╯  ╰──╯",W],["  ╚██╗      ",W,"╭╯",C],["  ██╔╝     ",W,"╭╯",C],[" ██╔╝   ",W,"╭──╮    ╭──╮",C],["██╔╝    ",W,"│  ├────┤██│",C],["╚═╝     ",W,"╰──╯    ╰──╯",C]];
+$('#asc').innerHTML=R.map(r=>`<span style="color:${r[1]}">${r[0]}</span><span style="color:${r[3]}">${r[2]}</span>`).join('\n');
+$('#op').oninput=e=>{$('#opv').textContent=e.target.value+'%';document.documentElement.style.setProperty('--op',1-e.target.value/100)};
+</script></body></html>
