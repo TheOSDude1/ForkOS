@@ -267,7 +267,7 @@ def sysinfo():
         m = re.match(r"Bus \d+ Device \d+: ID [0-9a-f:]+\s*(.*)", line)
         if m and m.group(1) and "root hub" not in m.group(1):
             rows.append(["USB", m.group(1)])
-    S["sys_usb"] = {"kcm": "kcmusb", "groups": [{"rows": rows or [["USB", "Nessun dispositivo collegato"]]}]}
+    S["sys_usb"] = {"kcm": "kcm_usb", "groups": [{"rows": rows or [["USB", "Nessun dispositivo collegato"]]}]}
 
     # --- audio
     rows = []
