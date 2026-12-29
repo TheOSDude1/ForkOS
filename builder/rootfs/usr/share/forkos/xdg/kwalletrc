@@ -1,0 +1,11 @@
+# ForkOS: il portachiavi si apre da solo all'accesso, senza chiedere password
+# (con la password di login tramite PAM, oppure con forkos-portachiavi).
+[Wallet]
+Enabled=true
+First Use=false
+Default Wallet=kdewallet
+Leave Open=true
+Close When Idle=false
+Close on Screensaver=false
+Launch Manager=false
+Prompt on Open=false

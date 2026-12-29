@@ -17,3 +17,9 @@ python3-gi
 gir1.2-packagekitglib-1.0
 python3-yaml
 appstream
+# percentuale delle installazioni da Flathub nel Centro software
+gir1.2-flatpak-1.0
+# pagina "Permessi delle app (Flatpak)" delle Impostazioni
+kde-config-flatpak
+# portachiavi aperto con la password di login, senza altre richieste
+libpam-kwallet5

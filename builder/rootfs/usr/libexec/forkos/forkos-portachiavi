@@ -1,0 +1,57 @@
+#!/usr/bin/python3
+# ForkOS (GPL-3.0-or-later): apre il portachiavi di KDE (KWallet) all'accesso,
+# così nessuna app chiede una password che l'utente non ha mai scelto.
+# Di norma lo apre già PAM con la password di login. Se PAM non può (accesso
+# automatico), qui si crea e si apre con una chiave casuale salvata nella
+# cartella dell'utente e leggibile solo da lui (permessi 0600).
+# Un portachiavi già esistente con un'altra password non viene toccato.
+import os
+import sys
+import time
+
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+KEY = os.path.join(DATA, "forkos", "portachiavi.key")
+WALLET = os.path.join(DATA, "kwalletd", "kdewallet.kwl")
+SIZE = 56           # lunghezza della chiave che si aspetta KWallet
+
+
+def key(create):
+    try:
+        with open(KEY, "rb") as f:
+            k = f.read()
+        if len(k) == SIZE:
+            return k
+    except OSError:
+        pass
+    if not create:
+        return None
+    os.makedirs(os.path.dirname(KEY), mode=0o700, exist_ok=True)
+    k = os.urandom(SIZE)
+    fd = os.open(KEY, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(k)
+    return k
+
+
+def main():
+    import dbus
+    bus = dbus.SessionBus()
+    wallet = dbus.Interface(bus.get_object("org.kde.kwalletd6", "/modules/kwalletd6"), "org.kde.KWallet")
+    if not wallet.isEnabled():
+        return
+    for _ in range(5):          # lascia finire l'apertura fatta da PAM
+        if wallet.isOpen("kdewallet"):
+            return
+        time.sleep(1)
+    k = key(create=not os.path.exists(WALLET))
+    if k is None:
+        return
+    secretd = dbus.Interface(bus.get_object("org.kde.ksecretd", "/ksecretd"), "org.kde.KWallet")
+    secretd.pamOpen("kdewallet", dbus.ByteArray(k), dbus.Int32(0))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:      # mai bloccare l'accesso
+        print("forkos-portachiavi:", e, file=sys.stderr)

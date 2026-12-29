@@ -41,6 +41,16 @@ def os_release():
     return d
 
 
+def build_name():
+    """es. "f056b85 (19/12/2026)": il codice che compare anche nel menu di avvio della ISO"""
+    d = {}
+    for line in _read("/etc/forkos-release").splitlines():
+        k, _, v = line.partition("=")
+        d[k] = v.strip('"')
+    name, day = d.get("FORKOS_BUILD", ""), d.get("FORKOS_BUILD_DATE", "")
+    return name + (" (%s)" % "/".join(reversed(day.split("-"))) if name and day else "")
+
+
 def info():
     r = os_release()
     cpu = ""
@@ -68,7 +78,7 @@ def info():
             face = f
             break
     return {"name": r.get("NAME", "ForkOS"), "version": r.get("VERSION", r.get("VERSION_ID", "")),
-            "pretty": r.get("PRETTY_NAME", "ForkOS"), "host": socket.gethostname(), "cpu": cpu,
+            "build": build_name(), "pretty": r.get("PRETTY_NAME", "ForkOS"), "host": socket.gethostname(), "cpu": cpu,
             "cores": os.cpu_count() or 0, "memory": mem, "diskTotal": du.total, "diskUsed": du.used,
             "kernel": os.uname().release, "user": pw.pw_name, "realName": real, "face": face}
 
@@ -149,8 +159,9 @@ def sysinfo():
     S["sys_info"] = {"kcm": "kcm_about-distro", "header": {
         "name": r.get("NAME", "ForkOS"),
         "line": "Versione %s · basata su Ubuntu %s e KDE Plasma %s" % (
-            r.get("VERSION", "1.0.0").split(" ")[0], r.get("UBUNTU_VERSION", "26.04"), ".".join(plasma.split(".")[:2]) or "6")},
+            r.get("VERSION", "").split(" ")[0], r.get("UBUNTU_VERSION", "26.04"), ".".join(plasma.split(".")[:2]) or "6")},
         "groups": [
+            {"rows": [["Versione di ForkOS", r.get("VERSION", "").split(" ")[0]], ["Nome della build", base["build"]]]},
             {"rows": [["Nome del computer", base["host"]], ["Modello", model],
                       ["Processore", ((base["cpu"] or lc.get("Model name", "")) + (" · %d core" % base["cores"] if base["cores"] else ""))
                        if (base["cpu"] or lc.get("Model name")) else ""],
@@ -203,7 +214,7 @@ def sysinfo():
                     " · principale" if m.get("primary") else "")])
     except Exception:
         pass
-    S["sys_gpu"] = {"kcm": "kcm_opengl", "groups": [{"rows": rows or [["Scheda video", "Non trovata"]]},
+    S["sys_gpu"] = {"kcm": "kcm_egl", "groups": [{"rows": rows or [["Scheda video", "Non trovata"]]},
                                                     {"label": "Schermi", "rows": scr or [["Schermi", "Non rilevati"]]}]}
 
     # --- dischi
@@ -247,7 +258,7 @@ def sysinfo():
             ["Stato", "Connessa" if i.get("operstate") == "UP" else "Non connessa"],
             ["Indirizzo IPv4", ", ".join(v4) or "—"], ["Indirizzo IPv6", ", ".join(v6) or "—"],
             ["Indirizzo MAC", i.get("address", "")]]})
-    S["sys_net"] = {"kcm": "kcm_nic", "groups": groups or [{"rows": [["Rete", "Nessuna scheda di rete"]]}]}
+    S["sys_net"] = {"kcm": "kcm_network", "groups": groups or [{"rows": [["Rete", "Nessuna scheda di rete"]]}]}
 
     # --- dispositivi
     rows = []
@@ -256,7 +267,7 @@ def sysinfo():
         m = re.match(r"Bus \d+ Device \d+: ID [0-9a-f:]+\s*(.*)", line)
         if m and m.group(1) and "root hub" not in m.group(1):
             rows.append(["USB", m.group(1)])
-    S["sys_usb"] = {"kcm": "kcm_usb", "groups": [{"rows": rows or [["USB", "Nessun dispositivo collegato"]]}]}
+    S["sys_usb"] = {"kcm": "kcmusb", "groups": [{"rows": rows or [["USB", "Nessun dispositivo collegato"]]}]}
 
     # --- audio
     rows = []
@@ -339,19 +350,26 @@ def screens():
     for o in data.get("outputs", []):
         if not o.get("connected", True):
             continue
-        modes, seen = [], set()
+        # una voce per risoluzione, con dentro tutte le frequenze disponibili
+        modes, by_size = [], {}
         for m in o.get("modes", []):
             w, h = m.get("size", {}).get("width", 0), m.get("size", {}).get("height", 0)
-            key = (w, h)
-            if key in seen:
-                continue
-            seen.add(key)
-            modes.append({"id": str(m.get("id")), "w": w, "h": h, "hz": round(m.get("refreshRate", 0))})
+            hz = float(m.get("refreshRate", 0) or 0)
+            e = by_size.get((w, h))
+            if e is None:
+                e = by_size[(w, h)] = {"w": w, "h": h, "rates": []}
+                modes.append(e)
+            if all(abs(r["hz"] - hz) > 0.005 for r in e["rates"]):
+                e["rates"].append({"id": str(m.get("id")), "hz": round(hz, 2)})
+        for e in modes:
+            e["rates"].sort(key=lambda r: -r["hz"])
+            e["id"], e["hz"] = e["rates"][0]["id"], e["rates"][0]["hz"]
         modes.sort(key=lambda m: -m["w"] * m["h"])
         cur = next((m for m in o.get("modes", []) if str(m.get("id")) == str(o.get("currentModeId"))), None)
         pref = (o.get("preferredModes") or [None])[0]
         res.append({"name": o.get("name"), "enabled": o.get("enabled", False), "modes": modes,
                     "current": "%dx%d" % (cur["size"]["width"], cur["size"]["height"]) if cur else "",
+                    "currentId": str(cur.get("id")) if cur else "", "hz": round(float(cur.get("refreshRate", 0) or 0), 2) if cur else 0,
                     "preferred": str(pref) if pref is not None else "", "scale": o.get("scale", 1),
                     "primary": o.get("priority", 0) == 1, "type": o.get("type", 0)})
     return {"ok": True, "screens": res}

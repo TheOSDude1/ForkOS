@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ForkOS: controllo del disco
+Comment=Nella sessione live avvisa se il disco è in modalità RAID
+Exec=/usr/libexec/forkos/forkos-avviso-raid
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

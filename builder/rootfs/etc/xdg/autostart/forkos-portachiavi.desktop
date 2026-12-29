@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ForkOS: portachiavi
+Comment=Apre il portachiavi all'accesso senza chiedere password
+Exec=/usr/libexec/forkos/forkos-portachiavi
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=1

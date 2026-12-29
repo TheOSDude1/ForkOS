@@ -14,10 +14,13 @@
 #   arrange NOME:X:Y ...        posizione degli schermi (coordinate logiche)
 #   phones                      telefoni associati in KDE Connect
 #   phone ID ring|clip|share|sms|app
+import datetime
+import glob
 import json
 import os
 import subprocess
 import sys
+import time
 
 try:
     import dbus
@@ -357,6 +360,102 @@ def phone(ident, action):
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- Claude Code
+class ClaudeLog:
+    """Stato di Claude Code letto dai registri delle conversazioni
+    (~/.claude/projects/*/*.jsonl). Li scrive sia il comando "claude" sia l'app
+    di Claude, quindi la Fork Island funziona anche quando gli hook
+    (forkos-claude-hook) non vengono chiamati. Si legge solo ciò che è stato
+    aggiunto dall'ultima volta; del testo non si conserva niente."""
+    ACTIVE = 600        # secondi senza novità: non sta più lavorando
+
+    def __init__(self, home=None, run_dir=None):
+        self.home = home or os.path.expanduser("~")
+        self.out = os.path.join(run_dir or os.environ.get("XDG_RUNTIME_DIR") or "/tmp/forkos-%d" % os.getuid(), "forkos")
+        self.files = {}         # percorso -> stato
+        self.last = None
+
+    def roots(self):
+        return [os.environ.get("CLAUDE_CONFIG_DIR") or self.home + "/.claude"] + glob.glob(self.home + "/.var/app/*/.claude")
+
+    @staticmethod
+    def when(d):
+        try:
+            return int(datetime.datetime.fromisoformat(d["timestamp"].replace("Z", "+00:00")).timestamp() * 1000)
+        except (KeyError, ValueError, AttributeError):
+            return int(time.time() * 1000)
+
+    def feed(self, s, line):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            return
+        if not isinstance(d, dict) or d.get("isSidechain") or d.get("type") not in ("user", "assistant"):
+            return
+        s["cwd"] = d.get("cwd") or s["cwd"]
+        m = d.get("message") or {}
+        c = m.get("content")
+        blocks = [x for x in c if isinstance(x, dict)] if isinstance(c, list) else []
+        if d["type"] == "assistant":
+            if m.get("stop_reason") in ("end_turn", "stop_sequence", "max_tokens", "refusal"):
+                if s["state"] != "idle":
+                    s.update(state="done", end=self.when(d))
+            elif any(x.get("type") == "tool_use" and x.get("name") in ("AskUserQuestion", "ExitPlanMode") for x in blocks):
+                s["state"] = "wait"
+            return
+        if any(x.get("type") == "tool_result" for x in blocks):
+            if s["state"] == "wait":
+                s["state"] = "run"
+            return
+        text = c if isinstance(c, str) else " ".join(x.get("text") or "" for x in blocks)
+        if text.startswith("[Request interrupted"):
+            s.update(state="done", end=self.when(d))
+        elif not d.get("isMeta") and not text.startswith(("<command-", "<local-command")):
+            s.update(state="run", start=self.when(d), end=0)
+
+    def poll(self):
+        now = time.time()
+        for root in self.roots():
+            for p in glob.glob(root + "/projects/*/*.jsonl"):
+                try:
+                    st = os.stat(p)
+                except OSError:
+                    continue
+                s = self.files.get(p)
+                if s is None:
+                    if now - st.st_mtime > self.ACTIVE:
+                        continue
+                    # conversazione lunga: basta la parte finale
+                    s = self.files[p] = {"pos": max(0, st.st_size - 4000000), "rest": b"", "state": "idle",
+                                         "start": 0, "end": 0, "cwd": "", "mtime": 0}
+                if st.st_size < s["pos"]:
+                    s.update(pos=0, rest=b"")
+                s["mtime"] = st.st_mtime
+                if st.st_size == s["pos"]:
+                    continue
+                with open(p, "rb") as f:
+                    f.seek(s["pos"])
+                    data = s["rest"] + f.read()
+                    s["pos"] = f.tell()
+                lines = data.split(b"\n")
+                s["rest"] = lines.pop()
+                for line in lines:
+                    self.feed(s, line)
+        live = [s for s in self.files.values() if now - s["mtime"] <= self.ACTIVE]
+        active = [s for s in live if s["state"] in ("run", "wait")]
+        done = [s for s in live if s["state"] == "done"]
+        s = max(active, key=lambda x: x["start"]) if active else max(done, key=lambda x: x["end"]) if done else None
+        show = {k: s[k] for k in ("state", "start", "end", "cwd")} if s else {"state": "idle"}
+        res = json.dumps({"show": show, "running": len(active)})
+        if res != self.last:
+            os.makedirs(self.out, mode=0o700, exist_ok=True)
+            tmp = self.out + "/claude-log.json.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(res)
+            os.replace(tmp, self.out + "/claude-log.json")
+            self.last = res
+
+
 # ---------------------------------------------------------------- host
 def daemon():
     from dbus.mainloop.glib import DBusGMainLoop
@@ -377,6 +476,16 @@ def daemon():
 
     # se il watcher (kded) riparte, ci si registra di nuovo
     b.watch_name_owner(WATCHER, lambda owner: owner and GLib.timeout_add(500, register))
+    claude = ClaudeLog()
+
+    def claude_tick():
+        try:
+            claude.poll()
+        except Exception as e:
+            print("forkos-stato: claude:", e, file=sys.stderr)
+        return True
+
+    GLib.timeout_add(1500, claude_tick)
     GLib.MainLoop().run()
 
 

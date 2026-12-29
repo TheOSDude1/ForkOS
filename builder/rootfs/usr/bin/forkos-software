@@ -19,6 +19,8 @@
 #   forkos-software --json removal PKG cosa verrebbe tolto insieme al pacchetto
 #   forkos-software --pk refresh|install PKG|remove PKG|update
 #                                     azioni con PackageKit; stampa "Status:" e "Percentage:"
+#   forkos-software --fp install REF|remove REF|update
+#                                     azioni con Flatpak (libflatpak), stesso formato
 import glob
 import gzip
 import json
@@ -400,13 +402,25 @@ def pk(a):
     def say(*parts):
         print(*parts, flush=True)
 
+    last = {}
+    words = {"download": "Scarico", "install": "Installo", "remove": "Tolgo", "update": "Aggiorno",
+             "refresh-cache": "Aggiorno l'elenco", "loading-cache": "Preparo", "query": "Preparo",
+             "dep-resolve": "Preparo", "wait": "In attesa", "waiting-for-lock": "In attesa di un altro aggiornamento",
+             "waiting-for-auth": "In attesa della password", "running": "Installo", "finished": "Fatto"}
+
     def progress(prog, kind, _data=None):
+        # PackageKit avvisa centinaia di volte al secondo: si stampa solo ciò che cambia
         if kind == P.ProgressType.PERCENTAGE:
             v = prog.get_property("percentage")
-            if 0 <= v <= 100:
+            if 0 <= v <= 100 and v != last.get("pct"):
+                last["pct"] = v
                 say("Percentage:\t%d%%" % v)
         elif kind == P.ProgressType.STATUS:
-            say("Status:\t" + P.status_enum_to_string(prog.get_property("status")))
+            s = P.status_enum_to_string(prog.get_property("status"))
+            s = words.get(s, "Preparo")
+            if s != last.get("status"):
+                last["status"] = s
+                say("Status:\t" + s)
 
     def check(res):
         err = res.get_error_code() if res else None
@@ -442,6 +456,95 @@ def pk(a):
     except (GLib.Error, RuntimeError) as e:
         msg = getattr(e, "message", None) or str(e)
         say(msg)
+        sys.exit(1)
+
+
+# ------------------------------------------------------------------ Flatpak
+def fp_cli(a):
+    """senza la libreria di Flatpak: comando flatpak (senza percentuale)"""
+    base = ["flatpak", {"install": "install", "remove": "uninstall", "update": "update"}[a[0]],
+            "--system", "-y", "--noninteractive"]
+    if a[0] == "install":
+        base.append("flathub")
+    os.execvp("flatpak", base + a[1:])
+
+
+def fp(a):
+    """Installa, toglie e aggiorna i Flatpak dicendo a che punto è: il comando
+    "flatpak --noninteractive" non stampa la percentuale, la libreria sì.
+    Firme verificate da Flatpak; la password la chiede polkit."""
+    if not a or a[0] not in ("install", "remove", "update") or (a[0] != "update" and len(a) < 2):
+        print("uso: --fp install REF|remove REF|update [REF]")
+        sys.exit(1)
+    try:
+        import gi
+        gi.require_version("Flatpak", "1.0")
+        from gi.repository import Flatpak, GLib
+    except (ImportError, ValueError):
+        fp_cli(a)
+        return
+
+    def say(*parts):
+        print(*parts, flush=True)
+
+    st = {"done": 0, "total": 1, "error": ""}
+
+    def full(ref):
+        """org.app.Id -> riferimento completo dell'app installata o di Flathub"""
+        if ref.startswith("app/") or ref.startswith("runtime/"):
+            return ref
+        for r in inst.list_installed_refs_by_kind(Flatpak.RefKind.APP, None):
+            if r.get_name() == ref:
+                return r.format_ref()
+        return "app/%s/%s/stable" % (ref, Flatpak.get_default_arch())
+
+    def ready(t):
+        st["total"] = max(1, len(t.get_operations()))
+        return True
+
+    def changed(prog):
+        v = prog.get_progress()
+        say("Percentage:\t%d%%" % min(99, int((st["done"] * 100 + v) / st["total"])))
+
+    def new_op(_t, op, prog):
+        kind = op.get_operation_type()
+        verb = "Aggiorno" if kind == Flatpak.TransactionOperationType.UPDATE else \
+            "Tolgo" if kind == Flatpak.TransactionOperationType.UNINSTALL else "Scarico"
+        say("Status:\t%s %d di %d" % (verb, st["done"] + 1, st["total"]))
+        prog.set_update_frequency(500)
+        prog.connect("changed", changed)
+
+    def op_done(_t, _op, _commit, _res):
+        st["done"] += 1
+
+    def op_error(_t, _op, err, details):
+        if details & Flatpak.TransactionErrorDetails.NON_FATAL:
+            return True         # es. una lingua facoltativa che manca
+        st["error"] = err.message
+        return False
+
+    try:
+        inst = Flatpak.Installation.new_system(None)
+        t = Flatpak.Transaction.new_for_installation(inst, None)
+        t.connect("ready", ready)
+        t.connect("new-operation", new_op)
+        t.connect("operation-done", op_done)
+        t.connect("operation-error", op_error)
+        if a[0] == "install":
+            t.add_install("flathub", full(a[1]), None)
+        elif a[0] == "remove":
+            t.add_uninstall(full(a[1]), None)
+        else:
+            refs = [full(r) for r in a[1:]] or [r.format_ref() for r in inst.list_installed_refs_for_update(None)]
+            for r in refs:
+                t.add_update(r, None, None)
+        if not t.is_empty():
+            t.run(None)
+        say("Percentage:\t100%")
+    except GLib.Error as e:
+        if "already installed" in e.message.lower():
+            return
+        say(st["error"] or e.message)
         sys.exit(1)
 
 
@@ -562,7 +665,16 @@ def main(hook=None):
         def act(self, tag, argsJson):
             """installare, togliere, aggiornare: avanzamento con progress, fine con finished"""
             args = json.loads(argsJson)
-            last = {"text": ""}
+            last = {"text": "", "sent": None, "at": 0.0}
+
+            def emit(pct):
+                # al massimo 5 volte al secondo, e solo se è cambiato qualcosa:
+                # ogni avviso ridisegna la pagina
+                now, what = time.monotonic(), (pct, last["text"])
+                if what == last["sent"] or (now - last["at"] < 0.2 and 0 <= pct < 99):
+                    return
+                last["sent"], last["at"] = what, now
+                self.progress.emit(tag, pct, last["text"])
 
             def out(data):
                 for line in re.split(r"[\r\n]+", data):
@@ -571,10 +683,10 @@ def main(hook=None):
                         continue
                     m = re.search(r"(?:Percentage:\s*|\s)(\d{1,3})%?\s*$", line) if line.startswith("Percentage") else re.search(r"(\d{1,3})%", line)
                     if m and int(m.group(1)) <= 100:
-                        self.progress.emit(tag, int(m.group(1)), last["text"])
+                        emit(int(m.group(1)))
                     elif line.startswith("Status:"):
                         last["text"] = line.split(":", 1)[1].strip()
-                        self.progress.emit(tag, -1, last["text"])
+                        emit(-1)
 
             def done(code, all_out):
                 msg = ""
@@ -585,6 +697,10 @@ def main(hook=None):
                         msg = "comando non trovato: " + args[0]
                 self.finished.emit(tag, code == 0, msg)
             self._start(args, on_out=out, on_done=done, c_locale=True)
+
+        @Slot(str, str)
+        def notify(self, title, text):
+            QProcess.startDetached("notify-send", ["-a", "Centro software", "-i", "plasmadiscover", title, text])
 
         @Slot(str)
         def launch(self, cmd):
@@ -602,6 +718,8 @@ def main(hook=None):
 
     qa = QGuiApplication(sys.argv)
     qa.setApplicationName("Centro software")
+    # chiudendo la finestra durante un'installazione l'app la finisce in background
+    qa.setQuitOnLastWindowClosed(False)
     qa.setOrganizationName("ForkOS")
     qa.setDesktopFileName("org.forkos.software")
     qa.setWindowIcon(QIcon.fromTheme("plasmadiscover", QIcon.fromTheme("system-software-install")))
@@ -626,5 +744,7 @@ if __name__ == "__main__":
         cli(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == "--pk":
         pk(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == "--fp":
+        fp(sys.argv[2:])
     else:
         main()

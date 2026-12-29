@@ -38,6 +38,6 @@ ColumnLayout {
         th: v.th
         leftText: v.devs.length === 1 ? "1 dispositivo" : v.devs.length + " dispositivi"
         rightText: "Apri nel file manager ›"
-        onRightClicked: v.ctl.openApp("dolphin")
+        onRightClicked: v.ctl.openDevs()
     }
 }

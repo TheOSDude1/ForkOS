@@ -9,4 +9,5 @@ HOME_URL="https://github.com/TheOSDude1/ForkOS"
 SUPPORT_URL="https://github.com/TheOSDude1/ForkOS/blob/main/docs/testing.md"
 BUG_REPORT_URL="https://github.com/TheOSDude1/ForkOS/issues"
 UBUNTU_CODENAME=resolute
+BUILD_ID=@BUILD@
 LOGO=forkos

@@ -371,6 +371,12 @@ min_height=2font
 inherits=PanelButtonCommand
 frame.element=tbutton
 interior.element=tbutton
+# poco margine sopra e sotto: nella barra di stato di Dolphin il pulsante è alto
+# una ventina di pixel e il testo dello spazio libero veniva tagliato
+frame.top=2
+frame.bottom=2
+text.margin.top=0
+text.margin.bottom=0
 text.margin.left=6
 text.margin.right=6
 min_width=0
@@ -378,6 +384,10 @@ min_height=0
 
 [ToolbarButton]
 inherits=PanelButtonTool
+frame.top=3
+frame.bottom=3
+text.margin.top=6
+text.margin.bottom=6
 
 [DropDownButton]
 inherits=PanelButtonCommand

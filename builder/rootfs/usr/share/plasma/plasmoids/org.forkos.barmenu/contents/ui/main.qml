@@ -22,6 +22,9 @@ PlasmoidItem {
     readonly property string kind: Plasmoid.configuration.kind || "calendar"
     preferredRepresentation: compactRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    // nessun disco collegato: il pannello nasconde del tutto l'icona
+    readonly property bool hideMe: kind === "devices" && devs.length === 0 && !panelOpen
+    Plasmoid.status: hideMe ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
     toolTipMainText: kind === "calendar" ? Qt.formatDate(now, "dddd d MMMM yyyy")
                    : kind === "network" ? "Reti" : kind === "devices" ? "Dischi e dispositivi"
@@ -196,6 +199,12 @@ PlasmoidItem {
         if (d.mounted) { run("xdg-open " + q(d.mountpoint)); panelOpen = false; return; }
         busy = d.path; bar("mount " + q(d.path));
     }
+    // "Apri nel file manager": il disco, non la Home
+    function openDevs() {
+        var on = devs.filter(d => d.mounted);
+        if (devs.length === 1 || on.length === 0) { if (devs.length) openDev(devs[0]); else openApp("dolphin"); return; }
+        openApp("dolphin " + on.map(d => q(d.mountpoint)).join(" "));      // più dischi: una scheda per ciascuno
+    }
     function ejectDev(d) { devMessage = ""; busy = d.disk; bar("eject " + q(d.disk)); }
 
     // ---------- notifiche ----------
@@ -258,8 +267,11 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         id: btn
-        readonly property bool hide: root.kind === "devices" && root.devs.length === 0 && !root.panelOpen
-        visible: !hide
+        readonly property bool hide: root.hideMe
+        // Plasma ignora "visible" qui: larghezza 0 e icona trasparente
+        enabled: !hide
+        opacity: hide ? 0 : 1
+        clip: hide
         Layout.minimumWidth: hide ? 0 : content.implicitWidth + 14
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth

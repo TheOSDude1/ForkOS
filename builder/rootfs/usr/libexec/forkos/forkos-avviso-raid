@@ -1,0 +1,16 @@
+#!/bin/sh
+# ForkOS: nella sessione live avvisa se il controller del disco è in modalità
+# RAID / Intel RST. Su alcuni PC (es. Dell Latitude) in quella modalità il
+# sistema installato non vede il disco e si ferma su "(initramfs)".
+grep -q 'boot=casper' /proc/cmdline || exit 0
+# classe 0104 = controller RAID, 8086 = Intel
+lspci -n 2>/dev/null | grep -qE ' 0104: 8086:' || exit 0
+sleep 6
+exec kdialog --title "Prima di installare ForkOS" --sorry "Il disco di questo PC è in modalità RAID (Intel RST).
+Dopo l'installazione ForkOS potrebbe non avviarsi.
+
+Entra nel BIOS e imposta il controller del disco su AHCI:
+la voce si chiama di solito «SATA Operation», «SATA Mode» o «VMD».
+
+Attenzione: se vuoi tenere Windows su questo PC, non cambiarla
+prima di averlo preparato, altrimenti Windows non si avvia più."

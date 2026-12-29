@@ -373,7 +373,7 @@ Window {
             spacing: 0
             Group {
                 Row2 { title: "Disposizione"; sub: win.screensList.length > 1 ? win.screensList.length + " schermi collegati" : "Uno schermo"; nav: true; onClicked: win.push("disposizione") }
-                Row2 { title: "Risoluzione e dimensione"; sub: win.screensList.length ? win.screensList[0].current + " · " + Math.round(win.screensList[0].scale * 100) + "%" : ""; nav: true; onClicked: win.push("risoluzione") }
+                Row2 { title: "Risoluzione, dimensione e Hertz"; sub: win.screensList.length ? win.screensList[0].current + " · " + String(win.screensList[0].hz).replace(".", ",") + " Hz · " + Math.round(win.screensList[0].scale * 100) + "%" : ""; nav: true; onClicked: win.push("risoluzione") }
                 Row2 { title: "Luce notturna"; sub: "Colori più caldi la sera"; nav: true; onClicked: win.push("luce") }
             }
             Group {
@@ -399,9 +399,21 @@ Window {
                     Group {
                         Row2 { title: "Risoluzione"
                             Combo2 {
-                                options: scr.modes.map(m => m.w + " × " + m.h + (String(m.id) === scr.preferred ? " (consigliata)" : ""))
+                                options: scr.modes.map(m => m.w + " × " + m.h + (m.rates.some(r => r.id === scr.preferred) ? " (consigliata)" : ""))
                                 current: { for (var i = 0; i < scr.modes.length; i++) if (scr.modes[i].w + "x" + scr.modes[i].h === scr.current) return i; return 0; }
-                                onPicked: (i) => win.cmd("refreshScreens", ["kscreen-doctor", "output." + scr.name + ".mode." + scr.modes[i].id])
+                                // stessa frequenza di adesso, se la nuova risoluzione ce l'ha
+                                onPicked: (i) => {
+                                    var same = scr.modes[i].rates.filter(r => Math.abs(r.hz - scr.hz) < 0.6)[0];
+                                    win.cmd("refreshScreens", ["kscreen-doctor", "output." + scr.name + ".mode." + (same || scr.modes[i].rates[0]).id]);
+                                }
+                            } }
+                        Row2 { title: "Frequenza di aggiornamento"; sub: rates.length > 1 ? "Più è alta, più i movimenti sono fluidi" : "Lo schermo ha una sola frequenza a questa risoluzione"
+                            readonly property var rates: { var m = scr.modes.filter(m => m.w + "x" + m.h === scr.current)[0]; return m ? m.rates : []; }
+                            id: hzRow
+                            Combo2 {
+                                options: hzRow.rates.map(r => String(r.hz).replace(".", ",") + " Hz")
+                                current: { for (var i = 0; i < hzRow.rates.length; i++) if (hzRow.rates[i].id === scr.currentId) return i; return 0; }
+                                onPicked: (i) => win.cmd("refreshScreens", ["kscreen-doctor", "output." + scr.name + ".mode." + hzRow.rates[i].id])
                             } }
                         Row2 { title: "Dimensione di testi e finestre"
                             Combo2 {
@@ -970,11 +982,11 @@ Window {
             spacing: 0
             Group {
                 Row2 { title: "Blocco dello schermo"; sub: win.prefs.autolock ? "Dopo " + win.prefs.lockTimeout + " minuti" : "Mai"; nav: true; onClicked: win.push("bloccoschermo") }
-                Row2 { title: "Password e chiavi salvate"; sub: "KWallet"; nav: true; onClicked: win.kde("kcm_kwallet5") }
+                Row2 { title: "Password salvate"; sub: "Si aprono con KeePassXC"; nav: true; onClicked: sys.open("keepassxc") }
             }
             Group {
                 Row2 { title: "Cronologia dei file recenti"; nav: true; onClicked: win.kde("kcm_recentFiles") }
-                Row2 { title: "Permessi delle app (Flatpak)"; nav: true; onClicked: win.kde("kcm_flatpak") }
+                Row2 { title: "Permessi delle app (Flatpak)"; nav: true; onClicked: win.kde("kcm_app-permissions") }
             }
         }
     }
@@ -1028,6 +1040,7 @@ Window {
             spacing: 0
             Group {
                 Row2 { title: "Sistema"; Value { text: win.info.pretty || "" } }
+                Row2 { title: "Nome della build"; visible: !!win.info.build; Value { text: win.info.build || "" } }
                 Row2 { title: "Nome del computer"; Value { text: win.info.host || "" } }
                 Row2 { title: "Processore"; Value { text: (win.info.cpu || "") + (win.info.cores ? " · " + win.info.cores + " core" : "") } }
                 Row2 { title: "Memoria"; Value { text: win.info.memory ? win.gb(win.info.memory) : "" } }

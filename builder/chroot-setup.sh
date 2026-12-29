@@ -97,7 +97,9 @@ VERSION="$(cat "$SRC/VERSION")"
 # os-release è di base-files: lo deviamo così gli aggiornamenti non lo sovrascrivono.
 # ID resta "ubuntu" perché driver e strumenti Ubuntu lo usano per riconoscere il sistema.
 dpkg-divert --local --rename --add /usr/lib/os-release
-sed "s/@VERSION@/$VERSION/g" /usr/share/forkos/os-release > /usr/lib/os-release
+BUILD="$(cat "$SRC/BUILD" 2>/dev/null || echo locale)"
+sed -i "s/@VERSION@/$VERSION/g" /usr/share/calamares/branding/forkos/branding.desc
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" /usr/share/forkos/os-release > /usr/lib/os-release
 ln -sf ../usr/lib/os-release /etc/os-release
 sed -i "s/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"ForkOS $VERSION\"/" /etc/lsb-release
 printf 'ForkOS %s \\n \\l\n\n' "$VERSION" > /etc/issue
@@ -194,7 +196,7 @@ done
 # Installer: barra dei passaggi e pulsanti in QML solo se Calamares ha il
 # supporto QML (libcalamaresui collegata a Qt Quick); altrimenti "widget".
 CALUI=$(ls /usr/lib/*/libcalamaresui.so* /usr/lib/libcalamaresui.so* 2>/dev/null | head -n1 || true)
-if [ -n "$CALUI" ] && ldd "$CALUI" | grep -q 'libQt[56]Quick'; then
+if [ -n "$CALUI" ] && grep -q 'libQt[56]Quick' < <(ldd "$CALUI"); then
     echo "Calamares con QML: barra dei passaggi ForkOS"
 else
     echo "::warning::Calamares senza QML ($CALUI): installer con la barra dei passaggi classica"
@@ -249,7 +251,23 @@ dpkg-query -W -f='Dolphin ${Version}\n' dolphin || true
 
 # Impostazioni ForkOS
 test -x /usr/bin/forkos-impostazioni && test -f /usr/share/forkos/impostazioni/Main.qml
+# Le pagine di KDE aperte dalle Impostazioni devono esistere (cambiano nome tra una versione e l'altra)
+for k in $(grep -oE 'kde\("[^"]+"\)|"kcm": "[^"]+"' /usr/share/forkos/impostazioni/Main.qml /usr/bin/forkos-impostazioni | grep -oE 'kcm[A-Za-z0-9_-]+' | sort -u); do
+    [ "$k" != kcm ] || continue
+    if ! compgen -G "/usr/lib/*/qt6/plugins/plasma/kcms/*/$k.so" >/dev/null && ! compgen -G "/usr/lib/*/qt6/plugins/plasma/kcms/$k.so" >/dev/null \
+        && [ ! -f "/usr/share/applications/$k.desktop" ]; then
+        echo "::warning::Impostazioni: la pagina di KDE $k non esiste"
+    fi
+done
+# Portachiavi (KWallet) aperto da solo con la password di login
+test -x /usr/libexec/forkos/forkos-portachiavi
+grep -H kwallet /etc/pam.d/sddm /etc/pam.d/sddm-autologin 2>/dev/null || echo "::warning::PAM di SDDM senza KWallet: lo apre forkos-portachiavi"
+compgen -G '/usr/lib/*/security/pam_kwallet5.so' >/dev/null || echo "::warning::pam_kwallet5 assente: il portachiavi lo apre forkos-portachiavi"
+# Terminale ForkOS e avviso sulla modalità RAID del disco
+test -f /usr/share/konsole/ForkOS.profile && test -x /usr/libexec/forkos/forkos-avviso-raid
 # Centro software ForkOS
+python3 -c 'import gi; gi.require_version("Flatpak", "1.0"); from gi.repository import Flatpak; Flatpak.Transaction.new_for_installation' \
+    || echo "::warning::Libreria Flatpak per Python mancante: il Centro software installerà senza percentuale"
 test -x /usr/bin/forkos-software && test -f /usr/share/forkos/software/Main.qml
 python3 -c 'import gi; gi.require_version("PackageKitGlib", "1.0"); from gi.repository import PackageKitGlib' \
     || echo "::warning::Libreria di PackageKit per Python mancante: il Centro software non potrà installare pacchetti Ubuntu."
@@ -261,7 +279,7 @@ ls /usr/lib/*/qt6/qml/org/kde/layershell/qmldir >/dev/null 2>&1 \
 log "Tema Kvantum ForkOS"
 /usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12
 test -f /usr/share/Kvantum/ForkOS/ForkOS.svg && test -f /usr/share/Kvantum/ForkOSDark/ForkOSDark.kvconfig
-if ! ls /usr/lib/*/qt6/plugins/styles/ 2>/dev/null | grep -qi kvantum; then
+if ! compgen -G '/usr/lib/*/qt6/plugins/styles/*kvantum*' >/dev/null; then
     echo "::warning::Stile Kvantum assente: le app restano con lo stile Breeze"
     sed -i 's/^widgetStyle=kvantum/widgetStyle=Breeze/' /usr/share/forkos/xdg/kdeglobals \
         /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/defaults
@@ -272,7 +290,7 @@ fi
 for f in /usr/lib/sddm/sddm.conf.d/*.conf /etc/sddm.conf /etc/sddm.conf.d/*.conf; do
     [ -f "$f" ] && { echo "--- $f"; cat "$f"; }
 done
-if ! command -v kwin_wayland >/dev/null || ! ls /usr/lib/*/qt6/plugins/wayland-shell-integration/ 2>/dev/null | grep -qi layer; then
+if ! command -v kwin_wayland >/dev/null || ! compgen -G '/usr/lib/*/qt6/plugins/wayland-shell-integration/*layer*' >/dev/null; then
     echo "::warning::KWin o layer-shell-qt assenti: la schermata di accesso resta con le impostazioni di SDDM"
     sed -i -e '/^DisplayServer=/d' -e '/^GreeterEnvironment=/d' -e '/^CompositorCommand=/d' /etc/sddm.conf.d/zz-forkos.conf
 fi

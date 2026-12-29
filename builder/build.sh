@@ -86,9 +86,9 @@ fetch_pinned https://github.com/vinceliuice/WhiteSur-icon-theme.git \
 fetch_pinned https://github.com/vinceliuice/WhiteSur-cursors.git \
     e190baf618ed95ee217d2fd45589bd309b37672b 283038576426ac9149bdad3b49da9e8068f4ab04 "$TP/cursors"
 # -p sostituisce il logo Apple con quello di KDE (marchio di terzi: non lo usiamo).
-(cd "$TP/icons" && DESKTOP_SESSION= bash ./install.sh -d "$CHROOT/usr/share/icons" -p)
+(cd "$TP/icons" && DESKTOP_SESSION='' bash ./install.sh -d "$CHROOT/usr/share/icons" -p)
 rm -rf "$CHROOT/usr/share/icons/WhiteSur-cursors"
-cp -r "$TP/cursors/dist" "$CHROOT/usr/share/icons/WhiteSur-cursors"
+cp -R "$TP/cursors/dist" "$CHROOT/usr/share/icons/WhiteSur-cursors"
 for c in icons cursors; do
     mkdir -p "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c"
     cp "$TP/$c"/{COPYING,LICENSE} "$CHROOT/usr/share/doc/forkos-third-party/WhiteSur-$c/" 2>/dev/null || true

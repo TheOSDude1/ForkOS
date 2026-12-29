@@ -11,3 +11,7 @@ out/
 *.iso.sha256
 *.squashfs
 work/
+
+# Python
+__pycache__/
+*.pyc

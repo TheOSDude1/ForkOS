@@ -15,10 +15,10 @@ navigation: qml
 strings:
     productName:         ForkOS
     shortProductName:    ForkOS
-    version:             1.0.0
-    shortVersion:        1.0.0
-    versionedName:       ForkOS 1.0.0
-    shortVersionedName:  ForkOS 1.0.0
+    version:             @VERSION@
+    shortVersion:        @VERSION@
+    versionedName:       ForkOS @VERSION@
+    shortVersionedName:  ForkOS @VERSION@
     bootloaderEntryName: ForkOS
     productUrl:          https://github.com/TheOSDude1/ForkOS
     supportUrl:          https://github.com/TheOSDude1/ForkOS/blob/main/docs/testing.md

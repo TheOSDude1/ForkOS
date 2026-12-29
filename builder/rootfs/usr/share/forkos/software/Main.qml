@@ -47,8 +47,21 @@ Window {
 
     function ask(tag, args) { sys.ask(tag, JSON.stringify(args)); }
     function act(tag, args) { var b = Object.assign({}, busy); b[tag] = { pct: -1, text: "" }; busy = b; sys.act(tag, JSON.stringify(args)); }
-    function say(t) { message = t; msgTimer.restart(); }
-    Timer { id: msgTimer; interval: 4000; onTriggered: win.message = "" }
+    function say(t, bad) { message = t; msgTimer.interval = bad ? 15000 : 5000; msgTimer.restart(); }
+    // fine di un'installazione: messaggio nella finestra, notifica se non la stai guardando
+    function report(t, ok, why) {
+        say(ok ? t : t + (why ? ": " + why : ""), !ok);
+        if (!win.active || !win.visible) sys.notify(t, ok ? "" : (why || ""));
+    }
+    readonly property bool working: Object.keys(busy).some(k => k !== "refresh")
+    onClosing: (close) => {
+        if (!working) { Qt.quit(); return; }
+        close.accepted = false;
+        win.hide();
+        sys.notify("Continuo in background", "L'installazione va avanti. Ti avviso quando ha finito.");
+    }
+    onWorkingChanged: if (!working && !win.visible) Qt.quit()
+    Timer { id: msgTimer; interval: 5000; onTriggered: win.message = "" }
 
     Connections {
         target: sys
@@ -94,13 +107,13 @@ Window {
                 if (!ok) win.say("Catalogo non aggiornato: serve la connessione a Internet");
                 return;
             }
-            if (tag === "update-all") { win.say(ok ? "Aggiornamenti installati" : "Aggiornamento non riuscito: " + msg); win.ask("updates", ["updates"]); }
+            if (tag === "update-all") { win.report(ok ? "Aggiornamenti installati" : "Aggiornamento non riuscito", ok, msg); win.ask("updates", ["updates"]); }
             else if (tag.indexOf("upd:") === 0) { win.ask("updates", ["updates"]); }
             else {
                 var parts = tag.split(":"), a = win.byId[parts[1]];
                 var name = a ? a.name : parts[1];
-                if (parts[0] === "install") win.say(ok ? name + " è installata" : "Installazione non riuscita: " + msg);
-                else if (parts[0] === "remove") win.say(ok ? name + " è stata rimossa" : "Rimozione non riuscita: " + msg);
+                if (parts[0] === "install") win.report(ok ? name + " è installata" : "Installazione di " + name + " non riuscita", ok, msg);
+                else if (parts[0] === "remove") win.report(ok ? name + " è stata rimossa" : "Rimozione di " + name + " non riuscita", ok, msg);
             }
             win.ask("installed", ["installed"]);
         }
@@ -145,10 +158,14 @@ Window {
         if (chosen[a.id]) return chosen[a.id];
         return a.flathub ? "flathub" : "ubuntu";
     }
+    function busyText(b) {
+        if (!b) return "";
+        return (b.text || "Preparo") + (b.pct >= 0 ? " · " + b.pct + "%" : "…");
+    }
     function busyFor(a) { return a ? (busy["install:" + a.id] || busy["remove:" + a.id] || null) : null; }
     function install(a) {
         var src = sourceOf(a);
-        if (src === "flathub" && a.flathub) act("install:" + a.id, ["flatpak", "install", "--system", "-y", "--noninteractive", "flathub", a.flathub.id]);
+        if (src === "flathub" && a.flathub) act("install:" + a.id, [selfBin, "--fp", "install", a.flathub.ref || a.flathub.id]);
         else if (a.ubuntu) act("install:" + a.id, [selfBin, "--pk", "install", a.ubuntu.pkg]);
     }
     function remove(a) {
@@ -158,7 +175,7 @@ Window {
     }
     function reallyRemove(a) {
         var src = installedFrom(a);
-        if (src === "flathub") act("remove:" + a.id, ["flatpak", "uninstall", "--system", "-y", "--noninteractive", a.flathub.id]);
+        if (src === "flathub") act("remove:" + a.id, [selfBin, "--fp", "remove", a.flathub.id]);
         else if (src === "ubuntu") act("remove:" + a.id, [selfBin, "--pk", "remove", a.ubuntu.pkg]);
     }
     function openApp(a) {
@@ -491,7 +508,7 @@ Window {
             RowLayout {
                 Layout.bottomMargin: 16; spacing: 10
                 Button2 { text: "Aggiorna tutto"; primary: true; visible: win.updCount() > 0 && !updPage.working
-                    onClicked: win.act("update-all", ["sh", "-c", "\"$0\" --pk update; r=$?; flatpak update --system -y --noninteractive || r=1; exit $r", selfBin]) }
+                    onClicked: win.act("update-all", ["sh", "-c", "\"$0\" --pk update; r=$?; \"$0\" --fp update || r=1; exit $r", selfBin]) }
                 Button2 { text: "Cerca di nuovo"; visible: !updPage.working; onClicked: { win.refreshing = "updates"; win.act("refresh", ["sh", "-c", "\"$0\" --pk refresh; flatpak update --appstream --system -y --noninteractive flathub; exit 0", selfBin]); } }
                 Bar { visible: updPage.working; Layout.preferredWidth: 220
                       value: win.busy["update-all"] ? win.busy["update-all"].pct : -1 }
@@ -507,7 +524,7 @@ Window {
                         title: modelData.name || modelData.id
                         sub: "Nuova versione · Flathub"
                         Button2 { text: "Aggiorna"; visible: !win.busy["upd:" + modelData.id]
-                            onClicked: win.act("upd:" + modelData.id, ["flatpak", "update", "--system", "-y", "--noninteractive", modelData.id]) }
+                            onClicked: win.act("upd:" + modelData.id, [selfBin, "--fp", "update", modelData.id]) }
                         Bar { visible: !!win.busy["upd:" + modelData.id]; value: win.busy["upd:" + modelData.id] ? win.busy["upd:" + modelData.id].pct : -1 }
                     }
                 }
@@ -570,7 +587,11 @@ Window {
                         Text { text: "Verificata su Flathub: pubblicata dagli autori"; color: win.ink2; font.pixelSize: 12 }
                     }
                 }
-                Bar { visible: !!appPage.b; Layout.preferredWidth: 160; value: appPage.b ? appPage.b.pct : -1 }
+                ColumnLayout {
+                    visible: !!appPage.b; spacing: 6
+                    Bar { Layout.preferredWidth: 180; value: appPage.b ? appPage.b.pct : -1 }
+                    Text { text: win.busyText(appPage.b); color: win.ink2; font.pixelSize: 12 }
+                }
                 Button2 { visible: !appPage.b && appPage.inst; text: "Rimuovi"; onClicked: win.remove(appPage.a) }
                 Button2 { visible: !appPage.b && appPage.inst; text: "Apri"; primary: true; onClicked: win.openApp(appPage.a) }
                 Button2 { visible: !appPage.b && !appPage.inst; text: "Installa"; primary: true; wide: true; onClicked: win.install(appPage.a) }
@@ -737,7 +758,11 @@ Window {
                 Text { text: ac.app ? ac.app.name : ""; color: win.ink; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { text: ac.app ? ac.app.summary : ""; color: win.ink2; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
             }
-            Bar { visible: !!ac.b; Layout.preferredWidth: 60; value: ac.b ? ac.b.pct : -1 }
+            ColumnLayout {
+                visible: !!ac.b; spacing: 5
+                Text { text: ac.b && ac.b.pct >= 0 ? ac.b.pct + "%" : "In corso"; color: win.ink2; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
+                Bar { Layout.preferredWidth: 60; value: ac.b ? ac.b.pct : -1 }
+            }
             Rectangle {
                 visible: !ac.b
                 Layout.preferredWidth: getT.implicitWidth + 26; Layout.preferredHeight: 28; radius: 14
@@ -904,7 +929,10 @@ Window {
             id: slide
             visible: parent.value < 0
             height: parent.height; radius: 3; color: win.accent; width: parent.width * 0.35
-            NumberAnimation on x { running: slide.visible; loops: Animation.Infinite; from: -slide.width; to: slide.parent.width; duration: 1100; easing.type: Easing.InOutQuad }
+            // a piccoli passi: a ogni fotogramma la CPU lavorava per tutta l'installazione
+            property real step: 0
+            x: -width + (parent.width + width) * step
+            Timer { interval: 80; repeat: true; running: slide.visible && win.visible; onTriggered: slide.step = slide.step >= 1 ? 0 : slide.step + 0.05 }
         }
     }
     component Spinner: Item {
@@ -917,7 +945,7 @@ Window {
             anchors.fill: parent
             onPaint: { var c = getContext("2d"); c.reset(); c.strokeStyle = win.accent; c.lineWidth = 3; c.lineCap = "round";
                 c.beginPath(); c.arc(width / 2, height / 2, width / 2 - 1.5, 0, Math.PI * 0.6); c.stroke(); }
-            RotationAnimation on rotation { from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+            Timer { interval: 60; repeat: true; running: parent.visible && win.visible; onTriggered: parent.rotation = (parent.rotation + 24) % 360 }
         }
     }
     component Glyph: Canvas {
