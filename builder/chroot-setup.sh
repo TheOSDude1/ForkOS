@@ -73,8 +73,7 @@ done
 find /etc/calamares /usr/share/calamares -name 'welcome*.conf' 2>/dev/null | while read -r f; do
     sed -i -E '/^[[:space:]]*showDonateUrl[[:space:]]*:/d' "$f"
     printf '\nshowDonateUrl: false\n' >> "$f"
-    python3 -c 'import sys, yaml; assert yaml.safe_load(open(sys.argv[1]))["showDonateUrl"] is False' "$f" \
-        || echo "::warning::$f: tasto Dona da controllare"
+    if [ "$(grep -c 'showDonateUrl' <(grep -v '^[[:space:]]*#' "$f"))" != 1 ]; then echo "::warning::$f: tasto Dona da controllare"; fi
 done
 if ! grep -rqs '^showDonateUrl: false' /etc/calamares /usr/share/calamares; then echo "::warning::welcome.conf di Calamares non trovato: il tasto Dona può restare"; fi
 
@@ -376,7 +375,7 @@ fi
 
 # Cambio chiaro/scuro: con un vero desktop (KWin senza schermo, plasmashell e
 # Dolphin) tanti cambi di fila non devono chiudere né riavviare niente
-bash "$SRC/builder/tools/prova-aspetto.sh" || echo "::warning::La prova del cambio chiaro/scuro non è riuscita"
+bash "$SRC/tools/prova-aspetto.sh" || echo "::warning::La prova del cambio chiaro/scuro non è riuscita"
 
 # Schermata di accesso ForkOS: anche se un altro file di SDDM sceglie un tema, vince ForkOS
 # (nel registro della build: configurazione di SDDM e driver di input di Xorg)
