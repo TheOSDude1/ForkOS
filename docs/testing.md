@@ -76,7 +76,7 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 | 5 | Dolphin → Questo computer | Un'icona per ogni disco aperto, con barra e spazio libero; un clic apre il disco |
 | 6 | Collega e apri una chiavetta | Compare in Questo computer in pochi secondi e sparisce quando la espelli |
 
-## ForkOS 1.2.8 — accesso identico alla schermata di blocco
+## ForkOS 1.2.8 — accesso, chiaro/scuro, timer
 
 | # | Cosa | Risultato atteso |
 |---|---|---|
@@ -84,6 +84,9 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 | 2 | Premi un tasto o clicca | Lo sfondo si sfoca, l'orologio si rimpicciolisce e compare la password |
 | 3 | Cambia sfondo, aspetta 10 secondi ed esci dalla sessione | L'accesso mostra il nuovo sfondo |
 | 4 | Cambia layout e orologio in Impostazioni → Sfondo e stili → Lock screen, poi riavvia | L'accesso usa lo stesso layout e lo stesso orologio |
+| 5 | Con qualche app aperta passa da scuro a chiaro | Barra, menu e finestre cambiano subito; niente schermo nero, le app restano aperte |
+| 6 | Cambia chiaro/scuro 6-7 volte molto in fretta | Il desktop resta al suo posto e alla fine vale l'ultima scelta |
+| 7 | Fork Island → 1 min, poi pausa, +1 min, annulla | Il conto alla rovescia parte e i pulsanti rispondono; alla fine notifica e suono |
 
 Se l'accesso non segue le scelte: `ls -l /var/lib/forkos/accesso /var/lib/forkos/schermata; systemctl status forkos-accesso.service forkos-accesso.path --no-pager`
 

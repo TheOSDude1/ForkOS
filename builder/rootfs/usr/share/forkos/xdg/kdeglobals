@@ -11,7 +11,7 @@ Theme=WhiteSur-dark
 
 [KDE]
 LookAndFeelPackage=org.forkos.desktop
-widgetStyle=kvantum
+widgetStyle=kvantum-dark
 # icone accanto alle voci dei menu (come su Windows)
 ShowIconsInMenuItems=true
 

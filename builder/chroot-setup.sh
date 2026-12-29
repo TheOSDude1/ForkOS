@@ -361,9 +361,13 @@ test -f /usr/share/forkos/impostazioni/BatteryIcon.qml
 test -f /usr/share/Kvantum/ForkOS/ForkOS.svg && test -f /usr/share/Kvantum/ForkOSDark/ForkOSDark.kvconfig
 if ! compgen -G '/usr/lib/*/qt6/plugins/styles/*kvantum*' >/dev/null; then
     echo "::warning::Stile Kvantum assente: le app restano con lo stile Breeze"
-    sed -i 's/^widgetStyle=kvantum/widgetStyle=Breeze/' /usr/share/forkos/xdg/kdeglobals \
+    sed -i 's/^widgetStyle=kvantum.*/widgetStyle=Breeze/' /usr/share/forkos/xdg/kdeglobals \
         /usr/share/plasma/look-and-feel/org.forkos.desktop/contents/defaults
 fi
+
+# Cambio chiaro/scuro: con un vero desktop (KWin senza schermo, plasmashell e
+# Dolphin) tanti cambi di fila non devono chiudere né riavviare niente
+bash "$SRC/builder/tools/prova-aspetto.sh" || echo "::warning::La prova del cambio chiaro/scuro non è riuscita"
 
 # Schermata di accesso ForkOS: anche se un altro file di SDDM sceglie un tema, vince ForkOS
 # (nel registro della build: configurazione di SDDM e driver di input di Xorg)

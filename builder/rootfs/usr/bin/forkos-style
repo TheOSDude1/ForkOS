@@ -56,28 +56,48 @@ apply_deco() {
     done
 }
 
+# Un cambio alla volta: con tanti clic di fila conta solo l'ultimo.
 apply_appearance() {
-    case "$1" in
-        light) scheme=ForkOSLight; deco=ForkOS;      icons=WhiteSur ;;
-        dark)  scheme=ForkOSDark;  deco=ForkOS-Dark; icons=WhiteSur-dark ;;
-    esac
     set_ Appearance "$1"      # subito: il Centro di controllo legge da qui
-    plasma-apply-colorscheme "$scheme" >/dev/null 2>&1 || true
-    for changeicons in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
-        if [ -x "$changeicons" ]; then "$changeicons" "$icons" >/dev/null 2>&1 || true; break; fi
-    done
-    apply_deco "$deco"
-    kvantum_theme "$1"
-    # Kvantum legge il tema solo all'avvio delle app: la barra e il desktop
-    # (plasmashell) ripartono subito, così anche il menu del tasto destro del
-    # desktop diventa chiaro/scuro. Le altre app lo prendono alla prossima apertura.
-    if grep -qs '^widgetStyle=kvantum' "$HOME/.config/kdeglobals" /usr/share/forkos/xdg/kdeglobals; then
-        ( sleep 1; systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 ) &
-    fi
+    run="${XDG_RUNTIME_DIR:-/tmp}"
+    exec 9>"$run/forkos-aspetto.lock"
+    flock -w 60 9 || return 0
+    # quelli rimasti in coda trovano il lavoro già fatto
+    want=$(get Appearance "$1")
+    if [ "$want" = "$(cat "$run/forkos-aspetto" 2>/dev/null)" ]; then return 0; fi
+    switch_appearance "$want"
+    printf '%s\n' "$want" > "$run/forkos-aspetto"
 }
 
-# Stile delle app (Kvantum): tema chiaro o scuro. Le app già aperte lo prendono
-# alla prossima apertura.
+switch_appearance() {
+    case "$1" in
+        light) scheme=ForkOSLight; deco=ForkOS;      icons=WhiteSur;      style=kvantum ;;
+        dark)  scheme=ForkOSDark;  deco=ForkOS-Dark; icons=WhiteSur-dark; style=kvantum-dark ;;
+        *) return 0 ;;
+    esac
+    # Stile delle finestre e dei menu. Kvantum ha due stili, chiaro e scuro: passando
+    # dall'uno all'altro KDE aggiorna da solo desktop e app aperte. Non si riavvia
+    # plasmashell: chiuderebbe i programmi avviati da lui e, dopo 3 riavvii in un
+    # minuto, systemd non lo farebbe più ripartire (schermo nero).
+    kvantum_theme "$1"
+    restyle=
+    if grep -qs '^widgetStyle=kvantum' "$HOME/.config/kdeglobals" /usr/share/forkos/xdg/kdeglobals; then
+        kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "$style"
+        restyle=1
+    fi
+    plasma-apply-colorscheme "$scheme" >/dev/null 2>&1 9>&- || true
+    for changeicons in /usr/lib/*/libexec/plasma-changeicons /usr/libexec/plasma-changeicons; do
+        if [ -x "$changeicons" ]; then "$changeicons" "$icons" >/dev/null 2>&1 9>&- || true; break; fi
+    done
+    apply_deco "$deco"
+    # 2 = StyleChanged: lo stesso avviso che manda Impostazioni di sistema
+    if [ -n "$restyle" ]; then
+        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:2 int32:0 || true
+    fi
+    sleep 0.4     # il tempo di ridisegnare prima di un eventuale altro cambio
+}
+
+# Stile delle app (Kvantum): tema chiaro o scuro.
 kvantum_theme() {
     mkdir -p "$HOME/.config/Kvantum"
     if [ "$1" = dark ]; then t=ForkOSDark; else t=ForkOS; fi
