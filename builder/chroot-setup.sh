@@ -284,14 +284,16 @@ test -x /usr/libexec/forkos/forkos-questo-computer
 systemctl --global enable forkos-questo-computer.service
 # KDE deve riconoscere i collegamenti ai dischi dal contenuto (non hanno estensione)
 QC=$(mktemp -d)
-HOME=$QC XDG_DATA_HOME=$QC XDG_CONFIG_HOME=$QC /usr/libexec/forkos/forkos-questo-computer
-HOME=$QC python3 - "$QC/forkos/Questo computer" <<'PY' || echo "::warning::Questo computer: i collegamenti ai dischi non sono riconosciuti da KDE"
+echo "/dev/sda2 / ext4 rw 0 0" > "$QC/mounts"    # nel chroot il disco principale non è nell'elenco
+HOME=$QC XDG_DATA_HOME=$QC XDG_CONFIG_HOME=$QC FORKOS_MOUNTS=$QC/mounts /usr/libexec/forkos/forkos-questo-computer
+HOME=$QC python3 - "$QC/forkos/Questo computer" <<'PY'
 import os, sys
 from PySide6.QtCore import QMimeDatabase
 names = [n for n in os.listdir(sys.argv[1]) if n != ".directory"]
 kinds = [QMimeDatabase().mimeTypeForFile(os.path.join(sys.argv[1], n)).name() for n in names]
 print("Questo computer:", list(zip(names, kinds)))
-sys.exit(not kinds or any(k != "application/x-desktop" for k in kinds))
+if not kinds or any(k != "application/x-desktop" for k in kinds):
+    print("::warning::Questo computer: collegamenti ai dischi non riconosciuti:", kinds)
 PY
 rm -rf "$QC"
 
