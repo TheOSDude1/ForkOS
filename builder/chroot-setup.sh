@@ -68,6 +68,15 @@ find /etc/calamares /usr/share/calamares -name 'unpackfs*.conf' 2>/dev/null | wh
     echo "--- $f (originale)"; cat "$f"
     install -m 0644 "$SRC/rootfs/etc/calamares/modules/unpackfs.conf" "$f"
 done
+# Prima pagina dell'installer: niente tasto "Dona" (l'indirizzo è nella
+# configurazione di Kubuntu e vince su donateUrl del nostro branding)
+find /etc/calamares /usr/share/calamares -name 'welcome*.conf' 2>/dev/null | while read -r f; do
+    sed -i -E '/^[[:space:]]*showDonateUrl[[:space:]]*:/d' "$f"
+    printf '\nshowDonateUrl: false\n' >> "$f"
+    python3 -c 'import sys, yaml; assert yaml.safe_load(open(sys.argv[1]))["showDonateUrl"] is False' "$f" \
+        || echo "::warning::$f: tasto Dona da controllare"
+done
+if ! grep -rqs '^showDonateUrl: false' /etc/calamares /usr/share/calamares; then echo "::warning::welcome.conf di Calamares non trovato: il tasto Dona può restare"; fi
 
 log "Aspetto ForkOS (Fase 4)"
 # Cursore WhiteSur anche per login e applicazioni X11

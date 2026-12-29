@@ -161,7 +161,7 @@ PlasmoidItem {
             + "for i in 1 2 3 4 5 6 7 8 9 10; do "
             + "dbus-send --session --print-reply --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptShutDown >/dev/null 2>&1 && exit 0; sleep 0.3; done; exit 1'");
     }
-    onExpandedChanged: { openFolder = ""; picking = ""; if (expanded) { query = ""; refresh(); refreshPins(); } }
+    onExpandedChanged: { if (compactRepresentationItem && compactRepresentationItem.placeAnchor) compactRepresentationItem.placeAnchor(); openFolder = ""; picking = ""; if (expanded) { query = ""; refresh(); refreshPins(); } }
     Component.onCompleted: { refresh(); if (runner.item) runner.item.run(helper + " menu"); }
 
     compactRepresentation: MouseArea {
@@ -176,6 +176,17 @@ PlasmoidItem {
         hoverEnabled: true
         cursorShape: Qt.ArrowCursor
         onClicked: root.expanded = !root.expanded
+        // Barra di Windows: il menu si apre al centro dello schermo, come nello stile
+        // macOS, e non sopra il pulsante. È il punto a cui si aggancia la finestra;
+        // con Start allineato a sinistra resta sopra il pulsante.
+        readonly property Item popupAnchor: anchor
+        function placeAnchor() {
+            var w = btn.Window.window;
+            if (!w) return;
+            var left = btn.mapToItem(null, 0, 0).x;
+            anchor.x = left < btn.width * 2 ? 0 : btn.mapFromItem(null, w.width / 2, 0).x - btn.width / 2;
+        }
+        Item { id: anchor; width: btn.width; height: btn.height }
         // nella dock: tessera come le altre app; nella taskbar: logo ForkOS
         Rectangle {
             visible: Plasmoid.configuration.icon !== "forkos-symbolic"
@@ -212,6 +223,12 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         id: panel
+        // Con la barra di Windows Plasma attacca il menu alla barra e gli toglie gli
+        // angoli: staccato di poco li tiene tutti e quattro, come sopra la dock.
+        readonly property var popupWindow: panel.Window.window
+        readonly property bool adjust: root.windowsBar && !!popupWindow && popupWindow.visualParent !== undefined
+        Binding { target: panel.popupWindow; property: "margin"; value: Kirigami.Units.largeSpacing; when: panel.adjust }
+        Binding { target: panel.popupWindow; property: "visualParent"; value: root.compactRepresentationItem ? root.compactRepresentationItem.popupAnchor : null; when: panel.adjust && !!root.compactRepresentationItem }
         Layout.preferredWidth: 600
         Layout.minimumWidth: 600
         Layout.maximumWidth: 600

@@ -87,6 +87,8 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 | 5 | Con qualche app aperta passa da scuro a chiaro | Barra, menu e finestre cambiano subito; niente schermo nero, le app restano aperte |
 | 6 | Cambia chiaro/scuro 6-7 volte molto in fretta | Il desktop resta al suo posto e alla fine vale l'ultima scelta |
 | 7 | Fork Island → 1 min, poi pausa, +1 min, annulla | Il conto alla rovescia parte e i pulsanti rispondono; alla fine notifica e suono |
+| 8 | Stile Windows → Start | Il menu si apre al centro dello schermo, staccato dalla barra e con tutti gli angoli arrotondati |
+| 9 | Installer, prima pagina | Non c'è più il tasto Dona |
 
 Se l'accesso non segue le scelte: `ls -l /var/lib/forkos/accesso /var/lib/forkos/schermata; systemctl status forkos-accesso.service forkos-accesso.path --no-pager`
 

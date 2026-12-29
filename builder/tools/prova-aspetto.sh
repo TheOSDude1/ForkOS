@@ -9,9 +9,9 @@ if [ "${1:-}" != dentro ]; then
     install -m 0755 "$0" "$W/prova.sh"
     mkdir -m 0700 "$W/run"; mkdir -p "$W/.config"
     chown -R nobody "$W"
-    timeout -k 5 150 runuser -u nobody -- env -i PATH="$PATH" LC_ALL=C.UTF-8 HOME="$W" XDG_RUNTIME_DIR="$W/run" \
+    timeout -k 5 200 runuser -u nobody -- env -i PATH="$PATH" LC_ALL=C.UTF-8 HOME="$W" XDG_RUNTIME_DIR="$W/run" \
         XDG_CONFIG_DIRS=/usr/share/forkos/xdg:/etc/xdg XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 \
-        XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 KWIN_COMPOSE=Q \
+        XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true" KWIN_COMPOSE=Q \
         dbus-run-session -- bash "$W/prova.sh" dentro
     rc=$?
     if [ "$rc" != 0 ]; then
@@ -54,3 +54,26 @@ alive "cambi veloci" || exit 1
 got="$(kreadconfig6 --file kdeglobals --group KDE --key widgetStyle) $(kreadconfig6 --file kdeglobals --group General --key ColorScheme)"
 [ "$got" = "kvantum ForkOSLight" ] || { echo "::warning::prova aspetto: alla fine risulta '$got'"; exit 1; }
 echo "Cambio chiaro/scuro: 11 cambi di fila, KWin, plasmashell e Dolphin sempre aperti"
+
+# Menu applicazioni con la barra di Windows: al centro dello schermo e staccato dalla barra
+forkos-style windows
+sleep 8
+dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu >/dev/null 2>&1
+sleep 4
+cat > finestre.js <<'JS'
+for (const w of workspace.windowList()) {
+    const g = w.frameGeometry, o = w.output.geometry;
+    if (w.resourceClass.indexOf("plasmashell") >= 0) print("PROVA " + [g.width, g.height, g.x + g.width / 2 - o.width / 2, o.height - g.y - g.height].map(Math.round).join(" "));
+}
+JS
+dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "string:$HOME/finestre.js" string:prova >/dev/null 2>&1
+dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1
+sleep 2
+grep -hoE 'PROVA [-0-9 ]+' kwin.log | sort -u > finestre.txt
+# larghezza, altezza, distanza dal centro, distanza dal basso
+if ! awk '$2 >= 600 && $2 < 800 && $3 >= 500 && $4 >= -3 && $4 <= 3 { ok = 1 } END { exit !ok }' finestre.txt; then
+    echo "::warning::prova menu Windows: finestre trovate: $(tr '\n' ';' < finestre.txt) $(grep -h 'org.forkos.launcher' plasmashell.log | tail -n 2 | cut -c1-200)"
+else
+    echo "Menu applicazioni con la barra di Windows: centrato ($(tr '\n' ';' < finestre.txt))"
+fi
+exit 0
