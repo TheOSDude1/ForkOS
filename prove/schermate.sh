@@ -11,9 +11,9 @@ if [ "${1:-}" != dentro ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y -qq --no-install-recommends plasma-desktop plasma-workspace kwin-wayland dolphin kde-spectacle \
-        qt6-style-kvantum kwin-common calamares calamares-settings-kubuntu fonts-inter dbus-x11 python3-pyside6.qtquick python3-pyside6.qtqml python3-pyside6.qtgui qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-org-kde-layershell python3-pyside6.qtwidgets \
+        qt6-style-kvantum kwin-style-aurorae calamares calamares-settings-kubuntu fonts-inter dbus-x11 python3-pyside6.qtquick python3-pyside6.qtqml python3-pyside6.qtgui qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-org-kde-layershell python3-pyside6.qtwidgets \
         qml6-module-qtquick-effects librsvg2-bin imagemagick libgl1-mesa-dri mesa-utils fastfetch layer-shell-qt \
-        breeze-icon-theme fontconfig git kde-cli-tools kde-config-gtk-style > /tmp/apt.log 2>&1 \
+        breeze-icon-theme plasma-workspace-wallpapers qml6-module-org-kde-plasma-plasma5support qml6-module-org-kde-notifications qml6-module-org-kde-ksysguard fontconfig git kde-cli-tools kde-config-gtk-style > /tmp/apt.log 2>&1 \
         || { grep '^E:' /tmp/apt.log | sed 's/^/::error::apt: /'; exit 1; }
     cp -a --no-preserve=ownership "$REPO/builder/rootfs/." /
     python3 "$REPO/builder/tools/render-assets.py" "$REPO" / > /dev/null
@@ -89,13 +89,13 @@ for x in (QPushButton("Pulsante"), QLineEdit("Casella"), c, li): l.addWidget(x)
 w.show(); m = QMenu(w)
 for t, i in (("Apri", "document-open"), ("Taglia", "edit-cut"), ("Copia", "edit-copy"), ("Rinomina…", "edit-rename"), ("Sposta nel cestino", "user-trash"), ("Proprietà", "document-properties")):
     m.addAction(QIcon.fromTheme(i), t)
-QTimer.singleShot(1500, lambda: m.popup(w.mapToGlobal(QPoint(120, 90))))
+QTimer.singleShot(9000, lambda: m.popup(w.mapToGlobal(QPoint(120, 90))))
 sys.exit(a.exec())
 PY
 python3 menu.py > menu.log 2>&1 &
 sleep 6
 kjs 'for (const w of workspace.windowList()) { if (w.resourceClass.indexOf("dolphin") >= 0) w.frameGeometry = {x: 40, y: 60, width: 640, height: 460}; else if (w.caption.indexOf("Prova menu") >= 0 && w.normalWindow) w.frameGeometry = {x: 760, y: 60, width: 420, height: 380}; }'
-shot 1-scuro
+sleep 5; shot 1-scuro
 t0=$(date +%s%3N); forkos-style transparency 50; echo "::warning::cambio trasparenza: $(( $(date +%s%3N) - t0 )) ms, lavoro $(cat .cache/forkos/durata-aspetto) ms"
 sleep 1; shot 2-scuro-50
 t0=$(date +%s%3N); forkos-style light & sleep 0.9; shot 2b-durante; wait $!; echo "::warning::cambio chiaro: lavoro $(cat .cache/forkos/durata-aspetto) ms"
