@@ -77,6 +77,27 @@ find /etc/calamares /usr/share/calamares -name 'welcome*.conf' 2>/dev/null | whi
 done
 if ! grep -rqs '^showDonateUrl: false' /etc/calamares /usr/share/calamares; then echo "::warning::welcome.conf di Calamares non trovato: il tasto Dona può restare"; fi
 
+# Partizione creata con "Cancella disco": si chiama fork_os, non kubuntu_2604
+PCONF=/etc/calamares/modules/partition.conf
+if [ -f "$PCONF" ]; then
+    sed -i -E 's/^([[:space:]]*-[[:space:]]*name:[[:space:]]*)"?kubuntu_boot"?/\1"fork_boot"/; s/^([[:space:]]*-[[:space:]]*name:[[:space:]]*)"?kubuntu_[0-9]+"?/\1"fork_os"/' "$PCONF"
+    grep -n 'name:' "$PCONF" || true
+fi
+if ! grep -qs '"fork_os"' "$PCONF" || grep -rqsi 'name:.*kubuntu' "$PCONF"; then echo "::warning::partition.conf: nome della partizione da controllare"; fi
+# Installer scuro: Calamares parte con sudo, senza le impostazioni dell'utente
+CLAUNCH=/usr/bin/calamares-launch-normal
+if grep -qsE '^calamares ' "$CLAUNCH"; then
+    sed -i 's|^calamares |XDG_CONFIG_DIRS=/usr/share/forkos/installer:/etc/xdg XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 calamares |' "$CLAUNCH"
+    tail -n 2 "$CLAUNCH"
+else
+    echo "::warning::$CLAUNCH diverso dal previsto: l'installer può restare chiaro"
+fi
+# "Installa il sistema" (calamares-data) è un doppione di "Installa ForkOS": resta solo la seconda
+mkdir -p /usr/local/share/applications
+printf '[Desktop Entry]\nType=Application\nName=Calamares\nNoDisplay=true\nHidden=true\n' > /usr/local/share/applications/calamares.desktop
+echo "Voci dell'installer e pacchetti che le contengono:"
+dpkg -S '*calamares*.desktop' || true
+
 log "Aspetto ForkOS (Fase 4)"
 # Cursore WhiteSur anche per login e applicazioni X11
 update-alternatives --install /usr/share/icons/default/index.theme x-cursor-theme \
@@ -394,7 +415,7 @@ done
 mapfile -t KUBUNTU_FILES < <(grep -rl 'Kubuntu' /usr/share/applications /etc/skel 2>/dev/null || true)
 for f in "${KUBUNTU_FILES[@]}"; do
     echo "Rinomino Kubuntu -> ForkOS in $f"
-    sed -i 's/Kubuntu/ForkOS/g' "$f"
+    sed -i -e 's/Kubuntu 26\.04/ForkOS/g' -e 's/Kubuntu/ForkOS/g' "$f"
 done
 
 log "Rimozione dei temi non usati da ForkOS"

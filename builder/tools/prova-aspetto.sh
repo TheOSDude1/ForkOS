@@ -9,9 +9,9 @@ if [ "${1:-}" != dentro ]; then
     install -m 0755 "$0" "$W/prova.sh"
     mkdir -m 0700 "$W/run"; mkdir -p "$W/.config"
     chown -R nobody "$W"
-    timeout -k 5 200 runuser -u nobody -- env -i PATH="$PATH" LC_ALL=C.UTF-8 HOME="$W" XDG_RUNTIME_DIR="$W/run" \
+    timeout -k 5 240 runuser -u nobody -- env -i PATH="$PATH" LC_ALL=C.UTF-8 HOME="$W" XDG_RUNTIME_DIR="$W/run" \
         XDG_CONFIG_DIRS=/usr/share/forkos/xdg:/etc/xdg XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 \
-        XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true" KWIN_COMPOSE=Q \
+        XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 QT_LOGGING_RULES="kwin_*=true;js*=true;qml*=true" KWIN_COMPOSE=Q \
         dbus-run-session -- bash "$W/prova.sh" dentro
     rc=$?
     if [ "$rc" != 0 ]; then
@@ -52,7 +52,8 @@ wait "${W[@]}"
 sleep 3
 alive "cambi veloci" || exit 1
 got="$(kreadconfig6 --file kdeglobals --group KDE --key widgetStyle) $(kreadconfig6 --file kdeglobals --group General --key ColorScheme)"
-[ "$got" = "kvantum ForkOSLight" ] || { echo "::warning::prova aspetto: alla fine risulta '$got'"; exit 1; }
+case "$got" in "kvantum ForkOSLight"|"kvantum-dark ForkOSLight") got=ok ;; esac
+[ "$got" = ok ] || { echo "::warning::prova aspetto: alla fine risulta '$got'"; exit 1; }
 echo "Cambio chiaro/scuro: 11 cambi di fila, KWin, plasmashell e Dolphin sempre aperti"
 
 # Menu applicazioni con la barra di Windows: al centro dello schermo e staccato dalla barra

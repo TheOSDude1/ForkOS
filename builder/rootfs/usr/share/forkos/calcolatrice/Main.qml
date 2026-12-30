@@ -23,8 +23,8 @@ Window {
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#8a909c"
-    readonly property color keyBg: dark ? "#2a2e37" : "#e8ebf1"
-    readonly property color fnBg: dark ? "#3a3f4a" : "#d7dce6"
+    readonly property color keyBg: dark ? "#2a2e37" : "#dde1e9"
+    readonly property color fnBg: dark ? "#3a3f4a" : "#c9cfda"
     readonly property color opBg: dark ? Qt.darker(accent, 2.2) : Qt.lighter(accent, 1.85)
     readonly property color opInk: dark ? Qt.lighter(accent, 1.7) : accent
     // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)

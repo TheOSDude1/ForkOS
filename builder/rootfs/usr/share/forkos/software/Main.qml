@@ -21,11 +21,11 @@ Window {
     readonly property color accent: pal.highlight
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color side: dark ? "#1d2027" : "#f1f3f7"
-    readonly property color group: glassK < 1 ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : dark ? "#1f2229" : "#f3f4f7"
-    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : "#e6e9ef"
+    readonly property color group: glassK < 1 ? (dark ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : Qt.rgba(0.42, 0.46, 0.56, 0.15)) : dark ? "#1f2229" : "#eef0f4"
+    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.06, 0.08, 0.12, 0.10)
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
-    readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
+    readonly property color chip: dark ? "#2a2e37" : Qt.rgba(0.28, 0.33, 0.45, 0.19)    // velo grigio: più scuro di qualunque sfondo
     readonly property color card: dark ? "#262a33" : "#ffffff"
     readonly property color tint: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.26 : 0.16)
     // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)
@@ -377,7 +377,7 @@ Window {
     // riquadro segnaposto con un riflesso che scorre (come YouTube mentre carica)
     // riquadri grigi fermi al posto delle app (senza la luce che scorre)
     component Skel: Rectangle {
-        color: win.dark ? "#262a33" : "#e6e9ef"
+        color: win.dark ? "#262a33" : "#d9dde5"
     }
     Component {
         id: pLoading

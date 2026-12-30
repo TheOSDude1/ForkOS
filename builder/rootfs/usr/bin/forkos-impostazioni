@@ -567,10 +567,6 @@ def main(hook=None):
         def apply(self, what, value):
             return json.dumps(apply(what, value))
 
-        @Slot(int)
-        def glass(self, t):
-            forkos_vetro.blur(eng, t > 0)
-
     qa = QGuiApplication(sys.argv)
     infoMode = "--info" in sys.argv
     qa.setApplicationName("Informazioni sul sistema" if infoMode else "Impostazioni")

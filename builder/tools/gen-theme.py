@@ -21,12 +21,12 @@ LAYERS = 10
 
 MODES = {
     "light": dict(
-        theme="ForkOS", label="ForkOS", side="#f1f3f6", win="#ffffff",
+        theme="ForkOS", label="ForkOS", side="#e6e9ef", win="#e6e9ef",
         line="#0f141e", line_op=0.10, shadow_op=0.020, ink=(21, 23, 28),
         ink_inactive=(140, 146, 158), grey="#d5d8de",
     ),
     "dark": dict(
-        theme="ForkOS-Dark", label="ForkOS scuro", side="#171a20", win="#1d2027",
+        theme="ForkOS-Dark", label="ForkOS scuro", side="#171a20", win="#171a20",
         line="#ffffff", line_op=0.09, shadow_op=0.045, ink=(236, 238, 243),
         ink_inactive=(120, 127, 140), grey="#4a4f5a",
     ),
@@ -103,11 +103,10 @@ def frame_pieces(m, prefix, shadow_op, maximized=False):
     side, win, line, lop = m["side"], m["win"], m["line"], m["line_op"]
     pieces = []
     if maximized:
-        sep = f'<rect x="0" y="{T-1}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>'
-        for name in ("topleft", "top", "topright"):
-            pieces.append((name, 1, T, [f'<rect x="0" y="0" width="1" height="{T}" fill="{side}" fill-opacity="1"/>', sep]))
-        for name in ("left", "center", "right", "bottomleft", "bottom", "bottomright"):
-            pieces.append((name, 1, 1, [f'<rect x="0" y="0" width="1" height="1" fill="{win}" fill-opacity="1"/>']))
+        # A schermo intero KWin disegna SOLO il pezzo "center", alto quanto la barra
+        # del titolo: la linea che la separa dalla finestra deve stare qui dentro.
+        pieces.append(("center", 1, T, [f'<rect x="0" y="0" width="1" height="{T}" fill="{side}" fill-opacity="1"/>',
+                                        f'<rect x="0" y="{T-1}" width="1" height="1" fill="{line}" fill-opacity="{lop}"/>']))
         return [(f"{prefix}-{n}", w, h, c) for n, w, h, c in pieces]
 
     W, H = P + R, P + T          # colonne laterali e riga superiore
@@ -265,9 +264,9 @@ X-KDE-PluginInfo-Category=
 # ---------------------------------------------------------------- schemi colore
 SCHEMES = {
     "ForkOSLight": dict(
-        name="ForkOS chiaro", window=(241, 243, 246), window_alt=(232, 235, 241),
-        view=(255, 255, 255), view_alt=(247, 248, 250), button=(232, 235, 241),
-        button_alt=(220, 224, 232), ink=(21, 23, 28), ink2=(93, 100, 114),
+        name="ForkOS chiaro", window=(230, 233, 239), window_alt=(220, 224, 232),
+        view=(255, 255, 255), view_alt=(243, 245, 248), button=(211, 216, 225),
+        button_alt=(200, 206, 217), ink=(21, 23, 28), ink2=(93, 100, 114),
         accent=(37, 99, 235), accent2=(29, 78, 216), tooltip=(252, 252, 254),
         comp=(29, 32, 39), comp_ink=(236, 238, 243), visited=(124, 58, 237),
         neg=(220, 38, 38), neu=(217, 119, 6), pos=(22, 163, 74),
@@ -275,8 +274,8 @@ SCHEMES = {
     ),
     "ForkOSDark": dict(
         name="ForkOS scuro", window=(23, 26, 32), window_alt=(29, 32, 39),
-        view=(29, 32, 39), view_alt=(34, 38, 46), button=(42, 46, 55),
-        button_alt=(52, 57, 68), ink=(236, 238, 243), ink2=(153, 160, 173),
+        view=(38, 43, 53), view_alt=(44, 50, 61), button=(52, 58, 70),
+        button_alt=(62, 69, 83), ink=(236, 238, 243), ink2=(153, 160, 173),
         accent=(59, 130, 246), accent2=(37, 99, 235), tooltip=(32, 35, 43),
         comp=(15, 17, 21), comp_ink=(236, 238, 243), visited=(167, 139, 250),
         neg=(248, 113, 113), neu=(251, 191, 36), pos=(74, 222, 128),

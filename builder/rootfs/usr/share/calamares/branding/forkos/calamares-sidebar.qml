@@ -9,12 +9,12 @@ import QtQuick.Layouts 1.3
 
 Rectangle {
     id: sideBar
-    color: "#f1f3f7"
+    color: "#1d2027"
     anchors.fill: parent
 
-    readonly property color accent: "#2563EB"
-    readonly property color ink: "#15171c"
-    readonly property color ink2: "#6b7280"
+    readonly property color accent: "#3b82f6"
+    readonly property color ink: "#eceef3"
+    readonly property color ink2: "#8a909c"
     // nomi ForkOS dei passaggi (welcome, locale, keyboard, partition, users,
     // summary, installazione, finished); se la sequenza cambia restano quelli di Calamares
     readonly property var names: ["Benvenuto", "Lingua e zona", "Tastiera", "Disco", "Utente", "Riepilogo", "Installazione", "Fine"]
@@ -56,7 +56,7 @@ Rectangle {
                 Layout.fillWidth: true
                 height: 38
                 radius: 10
-                color: current ? Qt.rgba(sideBar.accent.r, sideBar.accent.g, sideBar.accent.b, 0.14) : "transparent"
+                color: current ? Qt.rgba(sideBar.accent.r, sideBar.accent.g, sideBar.accent.b, 0.22) : "transparent"
                 Behavior on color { ColorAnimation { duration: 180 } }
 
                 Rectangle {

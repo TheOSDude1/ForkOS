@@ -1,5 +1,6 @@
 #!/bin/sh
-# ForkOS: copia il log di Calamares nel sistema appena installato.
+# ForkOS: copia il log di Calamares nel sistema appena installato e toglie dal suo
+# menu le voci dell'installer.
 # Uso: save-installer-log <radice del sistema installato>
 # Gira nella sessione live (fuori dal chroot) e non fa mai fallire l'installazione.
 target="$1"
@@ -10,4 +11,8 @@ for f in /root/.cache/calamares/session.log /home/*/.cache/calamares/session.log
         cp "$f" "$target/var/log/installer/calamares-session.log"
     fi
 done
+# Il programma di installazione non serve più: via le sue voci dal menu, anche
+# se la rimozione dei pacchetti non fosse riuscita.
+rm -f "$target"/usr/share/applications/*calamares*.desktop "$target"/usr/local/share/applications/*calamares*.desktop
+rm -f "$target"/home/*/Desktop/*calamares*.desktop "$target"/home/*/Scrivania/*calamares*.desktop
 exit 0

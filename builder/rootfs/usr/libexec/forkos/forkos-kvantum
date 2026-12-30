@@ -5,7 +5,8 @@
 #
 #   forkos-kvantum CARTELLA [--accent "#2563EB"] [--radius 12] [--transparency 20]
 #
-# Crea CARTELLA/ForkOS e CARTELLA/ForkOSDark. Gli elementi che questo tema non
+# Crea CARTELLA/ForkOS, ForkOSLight (uguale a ForkOS) e ForkOSDark. ForkOSLight
+# serve a forkos-style: "kvantum-dark" cerca NOME+"Dark", e per lei non c'è. Gli elementi che questo tema non
 # disegna li prende Kvantum dal suo tema predefinito.
 import argparse
 import os
@@ -29,12 +30,12 @@ def mix(a, b, t):
 
 
 PALETTES = {
-    "light": dict(window="#f1f3f6", base="#ffffff", alt="#f7f8fa", btn="#e8ebf1", field="#e7eaf0",
-                  text="#15171c", text2="#5d6472", border="#d5dae2", menu="#ffffff",
-                  tip="#2a2d35", tiptext="#f3f4f7", track="#dde1e8", scroll="#b9bfca"),
-    "dark": dict(window="#171a20", base="#1d2027", alt="#22262e", btn="#2a2e37", field="#262a33",
-                 text="#eceef3", text2="#99a0ad", border="#3a3f4b", menu="#23262e",
-                 tip="#eceef3", tiptext="#15171c", track="#343944", scroll="#555c6b"),
+    "light": dict(window="#e6e9ef", base="#ffffff", alt="#f3f5f8", btn="#d3d8e1", field="#dadfe7",
+                  text="#15171c", text2="#5d6472", border="#c5cbd6", menu="#f7f8fa",
+                  tip="#2a2d35", tiptext="#f3f4f7", track="#cbd1db", scroll="#aab1be"),
+    "dark": dict(window="#171a20", base="#262b35", alt="#2c323d", btn="#343a46", field="#2f3541",
+                 text="#eceef3", text2="#99a0ad", border="#454c5a", menu="#23262e",
+                 tip="#eceef3", tiptext="#15171c", track="#3c4250", scroll="#5f6777"),
 }
 
 
@@ -267,8 +268,10 @@ def build_config(c, acc, radius, dark, transp=0):
     big = 2 * r                 # pulsanti e caselle: angolo = r
     small = max(8, r)           # righe e voci dei menu: angolo = r/2
     panel = min(2 * r, 24)      # menu, suggerimenti, cornici
-    menu = min(3 * r, 40)       # menu del tasto destro: angolo = 1,5 r (di serie 18)
-    item = max(8, menu - 12)    # voci: angolo concentrico (bordo del menu largo 6)
+    # Menu (tasto destro compreso): qui Kvantum ignora frame.expansion, l'angolo è
+    # largo esattamente quanto la cornice (con 6 px sembrava quasi quadrato).
+    menu = 9 + r // 2           # di serie 15
+    item = 20                   # voci: angolo da 10
     text = c["text"]
     lines = """[%%General]
 author=ForkOS
@@ -298,8 +301,10 @@ textless_progressbar=false
 progressbar_thickness=6
 menubar_mouse_tracking=true
 toolbutton_style=0
-translucent_windows=%(glass)s
-blurring=%(glass)s
+# sempre attive, anche con trasparenza 0: così il cursore delle Impostazioni vale
+# subito per le finestre già aperte (il canale alfa si decide quando nascono)
+translucent_windows=true
+blurring=true
 reduce_window_opacity=%(transp)d
 opaque=kaffeine,kmplayer,kdenlive,vlc,smplayer,avidemux,kamoso,dragon,digikam,krita,gwenview,VirtualBox,VirtualBoxVM
 splitter_width=9
@@ -347,7 +352,8 @@ progress.indicator.text.color=%(text)s
 
 [Hacks]
 transparent_ktitle_label=true
-transparent_dolphin_view=%(glass)s
+# la parte con i file ha il suo colore, diverso dalle barre
+transparent_dolphin_view=false
 respect_darkness=false
 force_size_grip=false
 iconless_pushbutton=false
@@ -622,11 +628,11 @@ interior=false
 inherits=PanelButtonCommand
 frame.element=menu
 interior.element=menu
-frame.top=6
-frame.bottom=6
-frame.left=6
-frame.right=6
-frame.expansion=%(menu)d
+frame.top=%(menu)d
+frame.bottom=%(menu)d
+frame.left=%(menu)d
+frame.right=%(menu)d
+frame.expansion=0
 text.normal.color=%(text)s
 
 [MenuItem]
@@ -707,7 +713,7 @@ interior=false
 
 [Window]
 interior=false
-""" % dict(menu=menu, item=item, glass=str(transp > 0).lower(), transp=transp, ba="8c" if transp else "", menur=max(8, min(14, r)), dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
+""" % dict(menu=menu, item=item, transp=transp, ba="a6" if transp else "", dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
            light=mix("#ffffff", c["btn"], 0.5), midlight=mix("#ffffff", c["btn"], 0.2),
            darkc=c["border"], mid=c["border"], acc=acc, text=text,
            disabled=mix(text, c["window"], 0.45), tiptext=c["tiptext"],
@@ -724,7 +730,7 @@ def main():
     a = ap.parse_args()
     acc = hexc(rgb(a.accent))
     transp = max(0, min(50, a.transparency))
-    for name, mode in (("ForkOS", "light"), ("ForkOSDark", "dark")):
+    for name, mode in (("ForkOS", "light"), ("ForkOSLight", "light"), ("ForkOSDark", "dark")):
         c = PALETTES[mode]
         # nello scuro il colore è un po' più chiaro, come nello schema ForkOSDark
         ac = acc if mode == "light" else mix("#ffffff", acc, 0.12)

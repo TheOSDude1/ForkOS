@@ -16,7 +16,8 @@
   "modules": [
     "title",
     { "type": "separator", "string": "─" },
-    { "type": "os", "key": "Sistema", "format": "{name} {version-id}" },
+    // con KDE fastfetch riscrive il nome in "Kubuntu": si legge quello vero
+    { "type": "command", "key": "Sistema", "text": ". /usr/lib/os-release; echo \"$PRETTY_NAME\"" },
     { "type": "os", "key": "Build", "format": "{build-id}" },
     { "type": "host", "key": "Computer", "format": "{name}" },
     { "type": "cpu", "key": "Processore", "format": "{name}" },

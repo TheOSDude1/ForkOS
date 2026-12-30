@@ -23,18 +23,19 @@ Window {
     property color accent: pal.highlight
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color side: dark ? "#1d2027" : "#f1f3f7"
-    readonly property color group: glassK < 1 ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : dark ? "#1f2229" : "#f3f4f7"
-    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : "#e6e9ef"
+    readonly property color group: glassK < 1 ? (dark ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : Qt.rgba(0.42, 0.46, 0.56, 0.15)) : dark ? "#1f2229" : "#eef0f4"
+    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.06, 0.08, 0.12, 0.10)
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
-    readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
+    readonly property color chip: dark ? "#2a2e37" : Qt.rgba(0.28, 0.33, 0.45, 0.19)    // velo grigio: più scuro di qualunque sfondo
     readonly property color card: dark ? "#262a33" : "#ffffff"
+    readonly property color pop: dark ? "#262a33" : "#eceff4"     // menu e riquadri a comparsa
     readonly property color tint: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.26 : 0.16)
-    // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py);
-    // segue subito il cursore "Trasparenza delle finestre"
+    // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py):
+    // cambia insieme a tutte le altre, quando si lascia il cursore
     readonly property bool canGlass: typeof glassAvailable !== "undefined" && glassAvailable
     readonly property int transparency: prefs.transparency === undefined ? 20 : prefs.transparency
-    readonly property real glassK: canGlass ? 1 - transparency / 100 : 1
+    readonly property real glassK: canGlass ? glass : 1
     color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
     readonly property var accents: ["#2563EB", "#7C3AED", "#DB2777", "#DC2626", "#EA580C", "#CA8A04", "#16A34A", "#0891B2", "#475569"]
 
@@ -605,8 +606,7 @@ Window {
                     Slider2 { from: 0; to: 50
                         Component.onCompleted: value = win.transparency
                         onMoved: (v) => { var p = JSON.parse(JSON.stringify(win.prefs)); p.transparency = Math.round(v); win.prefs = p; }
-                        onReleased: (v) => { sys.glass(Math.round(v)); win.cmd("style", ["forkos-style", "transparency", String(Math.round(v))]);
-                            win.say("Le altre app la prendono alla prossima apertura"); }
+                        onReleased: (v) => win.cmd("style", ["forkos-style", "transparency", String(Math.round(v))])
                     } }
                 Row2 { title: "Icone e puntatore"; sub: "WhiteSur"; nav: true; onClicked: win.kde("kcm_icons") }
                 Row2 { title: "Caratteri"; sub: "Inter"; nav: true; onClicked: win.kde("kcm_fonts") }
@@ -633,7 +633,7 @@ Window {
                             scale: swArea.pressed ? 0.88 : (swArea.containsMouse ? 1.08 : 1)
                             Behavior on scale { SpringAnimation { spring: 4; damping: 0.3; epsilon: 0.003 } }
                             MouseArea { id: swArea; anchors.fill: parent; hoverEnabled: true
-                                onClicked: { win.accent = modelData; win.cmd("style", ["forkos-style", "accent", modelData]); win.say("Colore applicato: le app lo prendono alla prossima apertura"); } }
+                                onClicked: { win.accent = modelData; win.cmd("style", ["forkos-style", "accent", modelData]); } }
                         }
                     }
                 }
@@ -645,7 +645,7 @@ Window {
                         readonly property var ids: ["8", "12", "18"]
                         options: ["Leggero", "Medio", "Ampio"]
                         current: Math.max(0, ids.indexOf(String(win.prefs.radius || "12")))
-                        onPicked: (i) => { win.cmd("style", ["forkos-style", "radius", ids[i]]); win.say("Le app lo prendono alla prossima apertura"); }
+                        onPicked: (i) => { win.cmd("style", ["forkos-style", "radius", ids[i]]); }
                     } }
             }
             // anteprima
@@ -1351,7 +1351,7 @@ Window {
         Rectangle {
             anchors.centerIn: parent
             width: 360; height: pwCol.implicitHeight + 40; radius: 22
-            color: win.card
+            color: win.pop
             scale: pwSheet.ssid ? 1 : 0.92
             Behavior on scale { SpringAnimation { spring: 4; damping: 0.3; epsilon: 0.003 } }
             MouseArea { anchors.fill: parent }
@@ -1627,7 +1627,7 @@ Window {
             id: menuBox
             width: Math.max(menu.combo ? menu.combo.width : 180, 180)
             height: mcol.implicitHeight + 12
-            radius: 14; color: win.card
+            radius: 14; color: win.pop
             border.width: 1; border.color: win.line
             opacity: menu.open ? 1 : 0
             scale: menu.open ? 1 : 0.94

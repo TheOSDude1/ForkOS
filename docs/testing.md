@@ -2,7 +2,7 @@
 
 ## Preparare la VM in VMware Workstation Pro (ISO amd64)
 
-1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.8-amd64.iso`.
+1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.9-amd64.iso`.
 2. Sistema guest: **Linux → Ubuntu 64-bit**.
 3. Disco: **40 GB** o più. Memoria: **8 GB** (minimo 4). Processori: **4 core**.
 4. *Customize Hardware* → **Display** → spunta **Accelerate 3D graphics** e imposta 2 GB di memoria grafica.
@@ -17,7 +17,7 @@ L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fa
 
 | # | Cosa provare | Risultato atteso |
 |---|---|---|
-| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.8" |
+| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.9" |
 | 2 | Prima voce del menu | Arriva al desktop Plasma senza chiedere password (utente `forkos`) |
 | 3 | Sessione | *Impostazioni → Informazioni* mostra **Wayland** come piattaforma grafica |
 | 4 | Lingua e tastiera | Menu in italiano; digitando `òàùè` in un editor escono le lettere giuste |
@@ -75,6 +75,25 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 | 4 | Spegni, poi riaccendi e riavvia | "Spegnimento in corso" e "Riavvio in corso" con la barra che scorre, senza logo |
 | 5 | Dolphin → Questo computer | Un'icona per ogni disco aperto, con barra e spazio libero; un clic apre il disco |
 | 6 | Collega e apri una chiavetta | Compare in Questo computer in pochi secondi e sparisce quando la espelli |
+
+## ForkOS 1.2.9 — installer, modalità chiara, trasparenza
+
+Va provata con una **nuova installazione**: i punti 1-4 e 7 riguardano l'installer.
+
+| # | Cosa | Risultato atteso |
+|---|---|---|
+| 1 | Installer → **Cancella disco** | La nuova partizione si chiama `fork_os` |
+| 2 | Installer, aspetto | Tutto scuro, testi leggibili in ogni pagina |
+| 3 | Installer, barra finale | La percentuale è sopra la barra, a sinistra, e si legge intera |
+| 4 | Menu applicazioni dopo l'installazione | "Installa il sistema" e "Installa ForkOS" non ci sono più |
+| 5 | Terminale → `fastfetch` | "Sistema" mostra ForkOS 1.2.9 |
+| 6 | Schermata di accesso | Uguale a quella che appare al risveglio dalla sospensione; dopo la password lo sfondo sfocato non cambia fino al desktop |
+| 7 | Centro di controllo → chiaro/scuro | Un'unica dissolvenza: barra, finestre e app cambiano insieme |
+| 8 | Impostazioni → Aspetto → **Trasparenza delle finestre** | Mentre si trascina cambia solo il numero; al rilascio tutte le finestre aperte, Dolphin compreso, passano insieme al nuovo valore |
+| 9 | Dolphin | Barra in alto e colonna a sinistra hanno un colore diverso dalla parte con le cartelle |
+| 10 | Finestra a schermo intero | Resta la linea tra la barra con i pulsanti e l'app |
+| 11 | Impostazioni in modalità chiara → Schermo → Risoluzione e Disposizione | Riquadri e caselle grigi, ben visibili |
+| 12 | Tasto destro in Dolphin e sul desktop | Angoli del menu più rotondi |
 
 ## ForkOS 1.2.8 — accesso, chiaro/scuro, timer
 

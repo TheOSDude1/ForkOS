@@ -8,10 +8,10 @@ import QtQuick.Layouts 1.3
 
 Rectangle {
     id: navigationBar
-    color: "#fcfcfe"
+    color: "#16181e"
     height: 62
 
-    Rectangle { width: parent.width; height: 1; color: "#e6e9ef" }
+    Rectangle { width: parent.width; height: 1; color: "#2a2e37" }
 
     component Pill: Rectangle {
         id: pill
@@ -22,7 +22,7 @@ Rectangle {
         implicitHeight: 34
         radius: 17
         opacity: enabled ? 1 : 0.4
-        color: primary ? (ma.containsMouse ? "#1d4ed8" : "#2563EB") : (ma.containsMouse ? "#d5dae3" : "#e8ebf1")
+        color: primary ? (ma.containsMouse ? "#1d4ed8" : "#2563EB") : (ma.containsMouse ? "#3a404c" : "#2a2e37")
         Behavior on color { ColorAnimation { duration: 120 } }
         scale: ma.pressed ? 0.96 : 1
         Behavior on scale { NumberAnimation { duration: 90 } }
@@ -30,7 +30,7 @@ Rectangle {
             id: t
             anchors.centerIn: parent
             text: String(pill.label).replace("&", "")
-            color: pill.primary ? "white" : "#15171c"
+            color: pill.primary ? "white" : "#eceef3"
             font.pixelSize: 14; font.weight: Font.DemiBold
         }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pill.clicked() }

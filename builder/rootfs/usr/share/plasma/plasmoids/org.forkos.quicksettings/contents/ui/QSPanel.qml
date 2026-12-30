@@ -11,7 +11,7 @@ Rectangle {
     readonly property color accent: Kirigami.Theme.highlightColor
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#99a0ad" : "#5d6472"
-    readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
+    readonly property color chip: dark ? "#2a2e37" : "#dce0e8"
     readonly property color panel: dark ? "#20232b" : "#fcfcfe"
     readonly property color field: dark ? "#16181e" : "#ffffff"
     readonly property var st: ctl ? ctl.st : ({})

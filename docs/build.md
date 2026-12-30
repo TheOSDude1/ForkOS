@@ -46,13 +46,13 @@ Il workflow **Controlli** parte da solo a ogni push e verifica gli script in men
    - `ForkOS-amd64` → per VMware Workstation e PC reali
    - (`ForkOS-arm64` compare solo se hai scelto `arm64` o `all`)
 3. Scarichi uno **ZIP** (circa 4–5 GB): fai doppio clic per estrarlo. Dentro trovi:
-   - `ForkOS-1.2.8-<arch>.iso` — l'immagine
-   - `ForkOS-1.2.8-<arch>.iso.sha256` — l'impronta per verificarla
-   - `ForkOS-1.2.8-<arch>.manifest` — l'elenco dei pacchetti
+   - `ForkOS-1.2.9-<arch>.iso` — l'immagine
+   - `ForkOS-1.2.9-<arch>.iso.sha256` — l'impronta per verificarla
+   - `ForkOS-1.2.9-<arch>.manifest` — l'elenco dei pacchetti
 4. Verifica che il file non sia corrotto (nella cartella estratta):
 
    ```bash
-   shasum -a 256 -c ForkOS-1.2.8-amd64.iso.sha256
+   shasum -a 256 -c ForkOS-1.2.9-amd64.iso.sha256
    ```
 
    Deve stampare `OK`.
@@ -60,14 +60,14 @@ Il workflow **Controlli** parte da solo a ogni push e verifica gli script in men
    Su **Windows** (PowerShell, nella cartella estratta) confronta questo valore con quello nel file `.sha256`:
 
    ```powershell
-   Get-FileHash .\ForkOS-1.2.8-amd64.iso -Algorithm SHA256
+   Get-FileHash .\ForkOS-1.2.9-amd64.iso -Algorithm SHA256
    ```
 
 Gli artifact restano disponibili **14 giorni**.
 
 ## 4. Pubblicare una Release (più avanti)
 
-Creare un tag `v1.2.8` avvia la build e pubblica una Release con la ISO divisa in parti
+Creare un tag `v1.2.9` avvia la build e pubblica una Release con la ISO divisa in parti
 da 1,9 GB (limite GitHub di 2 GiB per file). Le istruzioni per ricomporla sono nella Release.
 
 ## Sicurezza della build

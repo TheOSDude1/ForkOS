@@ -36,11 +36,11 @@ slideshowAPI: 2
 
 # Colori della barra laterale (nomi delle chiavi in entrambe le forme usate da Calamares 3.x)
 style:
-    SidebarBackground:        "#f1f3f7"
-    SidebarText:              "#6b7280"
-    SidebarTextCurrent:       "#15171c"
-    SidebarBackgroundCurrent: "#dbe5fb"
-    sidebarBackground:        "#f1f3f7"
-    sidebarText:              "#6b7280"
-    sidebarTextCurrent:       "#15171c"
-    sidebarBackgroundCurrent: "#dbe5fb"
+    SidebarBackground:        "#1d2027"
+    SidebarText:              "#8a909c"
+    SidebarTextCurrent:       "#eceef3"
+    SidebarBackgroundCurrent: "#263556"
+    sidebarBackground:        "#1d2027"
+    sidebarText:              "#8a909c"
+    sidebarTextCurrent:       "#eceef3"
+    sidebarBackgroundCurrent: "#263556"

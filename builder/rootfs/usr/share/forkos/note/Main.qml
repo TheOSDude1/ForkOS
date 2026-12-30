@@ -20,10 +20,10 @@ Window {
     readonly property color accent: pal.highlight
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color side: dark ? "#1d2027" : "#f1f3f7"
-    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : "#e6e9ef"
+    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.06, 0.08, 0.12, 0.10)
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
-    readonly property color chip: dark ? "#2a2e37" : "#e8ebf1"
+    readonly property color chip: dark ? "#2a2e37" : Qt.rgba(0.28, 0.33, 0.45, 0.19)    // velo grigio: più scuro di qualunque sfondo
     readonly property color card: dark ? "#262a33" : "#ffffff"
     readonly property color red: "#ef4444"
     // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)

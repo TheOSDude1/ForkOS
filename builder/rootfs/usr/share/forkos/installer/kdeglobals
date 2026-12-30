@@ -1,0 +1,11 @@
+# ForkOS: aspetto dell'installer (Calamares parte come amministratore, senza le
+# impostazioni dell'utente). Lo legge forkos-installer con XDG_CONFIG_DIRS.
+[General]
+ColorScheme=ForkOSDark
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[Icons]
+Theme=WhiteSur-dark
+
+[KDE]
+widgetStyle=Fusion
