@@ -55,7 +55,7 @@ EOF
     # Calamares gira come amministratore: serve lo stesso schermo dell'utente
     timeout -k 5 420 runuser -u prova -- env -i PATH="$PATH" LC_ALL=C.UTF-8 LANG=it_IT.UTF-8 HOME="$W" XDG_RUNTIME_DIR="$W/run" \
         XDG_CONFIG_DIRS=/usr/share/forkos/xdg:/etc/xdg XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 \
-        XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
+        XDG_SESSION_TYPE=wayland LIBGL_ALWAYS_SOFTWARE=1 KWIN_EFFECTS_FORCE_ANIMATIONS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 \
         dbus-run-session -- bash "$W/prova.sh" dentro
     cp "$W"/*.png "$W"/*.log "$OUT/" 2>/dev/null
     for f in kwin calamares; do [ -f "$W/$f.log" ] && grep -iE 'opengl|error|fail|warn' "$W/$f.log" | head -4 | cut -c1-200 | sed "s/^/::warning::$f: /"; done

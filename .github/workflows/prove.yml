@@ -35,7 +35,9 @@ jobs:
           mkdir -p risultati
           DEV=""; if [ -e /dev/dri ]; then DEV="--device /dev/dri"; fi
           sudo docker run --rm --privileged $DEV -v "$GITHUB_WORKSPACE:/work" -w /work \
-            ubuntu:26.04 bash prove/schermate.sh /work/risultati
+            ubuntu:26.04 bash prove/schermate.sh /work/risultati | tee /tmp/uscita | grep -v '^::'
+          # un solo avviso con tutto dentro: GitHub ne mostra pochi per passaggio
+          echo "::warning::$(grep '^::' /tmp/uscita | sed -E 's/^::[a-z]+:://' | cut -c1-230 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }' | cut -c1-3900)"
           sudo chown -R "$USER" risultati
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
