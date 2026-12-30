@@ -26,7 +26,7 @@ if [ "${1:-}" != dentro ]; then
     bash -e /tmp/installer.sh
     # installer: una sequenza finta che resta ferma sulla barra di avanzamento
     C=/tmp/calprova; mkdir -p "$C/modules"; cp -a /etc/calamares/. "$C/"
-    mkdir -p "$C/branding"; cp -a /usr/share/calamares/branding/forkos "$C/branding/"
+    mkdir -p "$C/branding" "$C/qml"; cp -a /usr/share/calamares/qml/. "$C/qml/" 2>/dev/null; cp -a /usr/share/calamares/branding/forkos "$C/branding/"
     printf 'dontChroot: true\ntimeout: 200\nscript:\n  - "sleep 1"\n' > "$C/modules/breve.conf"
     printf 'dontChroot: true\ntimeout: 200\nscript:\n  - "sleep 150"\n' > "$C/modules/lungo.conf"
     cat > "$C/settings.conf" <<'EOF'
