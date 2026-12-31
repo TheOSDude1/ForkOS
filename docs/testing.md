@@ -2,7 +2,7 @@
 
 ## Preparare la VM in VMware Workstation Pro (ISO amd64)
 
-1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.2.9-amd64.iso`.
+1. **Crea una nuova macchina virtuale** → *Typical* → *Installer disc image file (iso)* → scegli `ForkOS-1.3.0-amd64.iso`.
 2. Sistema guest: **Linux → Ubuntu 64-bit**.
 3. Disco: **40 GB** o più. Memoria: **8 GB** (minimo 4). Processori: **4 core**.
 4. *Customize Hardware* → **Display** → spunta **Accelerate 3D graphics** e imposta 2 GB di memoria grafica.
@@ -17,7 +17,7 @@ L'aspetto è ancora quello standard di KDE: la personalizzazione arriva nelle Fa
 
 | # | Cosa provare | Risultato atteso |
 |---|---|---|
-| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.2.9" |
+| 1 | Avvio con **Secure Boot attivo** | Compare il menu "Prova o installa ForkOS 1.3.0" |
 | 2 | Prima voce del menu | Arriva al desktop Plasma senza chiedere password (utente `forkos`) |
 | 3 | Sessione | *Impostazioni → Informazioni* mostra **Wayland** come piattaforma grafica |
 | 4 | Lingua e tastiera | Menu in italiano; digitando `òàùè` in un editor escono le lettere giuste |
@@ -75,6 +75,19 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 | 4 | Spegni, poi riaccendi e riavvia | "Spegnimento in corso" e "Riavvio in corso" con la barra che scorre, senza logo |
 | 5 | Dolphin → Questo computer | Un'icona per ogni disco aperto, con barra e spazio libero; un clic apre il disco |
 | 6 | Collega e apri una chiavetta | Compare in Questo computer in pochi secondi e sparisce quando la espelli |
+
+## ForkOS 1.3.0 — aggiornamenti
+
+Preparazione e pubblicazione: [aggiornamenti.md](aggiornamenti.md).
+
+| # | Cosa | Risultato atteso |
+|---|---|---|
+| 1 | Impostazioni → Generali → **Aggiornamenti** | Mostra ForkOS 1.3.0 e l'ultimo controllo |
+| 2 | PC con la 1.2.9 → installare il file `forkos_1.3.0_all.deb` e riavviare | `fastfetch` dice 1.3.0; documenti, app, sfondo e colori sono quelli di prima |
+| 3 | Dopo la pubblicazione di una versione più nuova | Arriva la notifica; accanto a "Generali" c'è il numero 1; la pagina mostra le novità |
+| 4 | **Aggiorna** | Chiede la password, mostra la barra, poi "Riavvia ora" |
+| 5 | **Ripristina…** → Conferma | Torna la versione di prima, anche senza Internet |
+| 6 | Senza Internet → Cerca aggiornamenti | Messaggio chiaro e pulsante Riprova |
 
 ## ForkOS 1.2.9 — installer, modalità chiara, trasparenza
 

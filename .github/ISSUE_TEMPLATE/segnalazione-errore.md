@@ -4,7 +4,7 @@ about: Qualcosa non funziona in una build di ForkOS
 labels: bug
 ---
 
-**Build / ISO**: (es. ForkOS-1.2.9-amd64, build del GG/MM)
+**Build / ISO**: (es. ForkOS-1.3.0-amd64, build del GG/MM)
 **Dove**: (VMware Workstation / VMware Fusion / PC reale — modello)
 **Test della checklist n°**:
 
