@@ -147,6 +147,9 @@ mkdir -p "$CHROOT/tmp/forkos"
 cp -a "$REPO/builder/packages" "$REPO/builder/rootfs" "$REPO/builder/tools" "$REPO/VERSION" "$CHROOT/tmp/forkos/"
 echo "$BUILD_ID" > "$CHROOT/tmp/forkos/BUILD"
 cp "$REPO/builder/chroot-setup.sh" "$CHROOT/tmp/forkos/"
+# Le parti di ForkOS arrivano come pacchetto: lo stesso degli aggiornamenti
+"$REPO/builder/tools/pacchetto.sh" "$REPO" "$WORK/pacchetto" "$VERSION" "$BUILD_ID"
+cp "$WORK/pacchetto/forkos_${VERSION}_all.deb" "$CHROOT/tmp/forkos/forkos.deb"
 chroot "$CHROOT" /bin/bash /tmp/forkos/chroot-setup.sh "$ARCH"
 rm -f "$CHROOT/etc/resolv.conf"; ln -s ../run/systemd/resolve/stub-resolv.conf "$CHROOT/etc/resolv.conf"
 umount_chroot

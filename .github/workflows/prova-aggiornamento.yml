@@ -1,0 +1,29 @@
+# Prova degli aggiornamenti di ForkOS: installazione, firma falsa, file alterato,
+# annulla, ripristino e versione difettosa. Usa una chiave finta creata sul momento.
+name: Prova aggiornamento
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prova-aggiornamento.yml"
+      - "prove/aggiornamento.sh"
+      - "builder/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prova-aggiornamento-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm -v "$GITHUB_WORKSPACE:/work:ro" ubuntu:26.04 bash /work/prove/aggiornamento.sh

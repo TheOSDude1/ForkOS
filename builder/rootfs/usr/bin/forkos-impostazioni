@@ -448,6 +448,7 @@ def prefs():
         "wallpaper": kread("plasma-org.kde.plasma.desktop-appletsrc", "Containments/1/Wallpaper/org.kde.image/General", "Image", ""),
         "lockWallpaper": kread("kscreenlockerrc", "Greeter/Wallpaper/org.kde.image/General", "Image", ""),
         "sameWallpaper": kread("forkosrc", "Style", "SameWallpaper", "true") == "true",
+        "autoUpdate": kread("forkosrc", "Updates", "Auto", "true") == "true",
         "city": kread("forkosrc", "Widgets", "City", "Roma"),
         # Fork Island (letto anche dall'isola, vedi IslandPrefs.qml)
         "island": {k: kread("forkosrc", "Island", k, d) for k, d in ISLAND_DEFAULTS.items()},
@@ -474,6 +475,8 @@ def apply(what, value):
         kwrite("kwinrc", "NightColor", "NightTemperature", str(int(value)))
     elif what == "batteryPercent" and value in ("no", "in", "out"):
         kwrite("forkosrc", "Style", "BatteryPercent", value)
+    elif what == "autoUpdate":
+        kwrite("forkosrc", "Updates", "Auto", "true" if value == "on" else "false")
     elif what == "city":
         kwrite("forkosrc", "Widgets", "City", value.strip().replace("'", "") or "Roma")
     elif what == "autolock":
@@ -520,10 +523,13 @@ def main(hook=None):
 
     class Sys(QObject):
         result = Signal(str, str)          # etichetta, JSON
+        line = Signal(str, str)            # etichetta, una riga di JSON (comandi lunghi)
+        ended = Signal(str, int)           # etichetta, codice di uscita
 
         def __init__(self):
             super().__init__()
             self.procs = []
+            self.streams = {}
 
         # comandi lenti: in un processo a parte, risposta con result(tag, json)
         @Slot(str, str)
@@ -540,6 +546,35 @@ def main(hook=None):
             p.finished.connect(done)
             p.errorOccurred.connect(lambda _e: done() if p in self.procs and p.state() == QProcess.NotRunning else None)
             p.start(args[0], args[1:])
+
+        # comando lungo che scrive una riga di JSON a ogni passo
+        @Slot(str, str)
+        def stream(self, tag, argsJson):
+            args = json.loads(argsJson)
+            p = QProcess(self)
+            self.procs.append(p)
+            self.streams[tag] = p
+
+            def read():
+                while p.canReadLine():
+                    self.line.emit(tag, bytes(p.readLine()).decode("utf-8", "replace").strip())
+
+            def done(code):
+                if self.streams.pop(tag, None) is None:
+                    return
+                read()
+                self.procs.remove(p)
+                self.ended.emit(tag, code)
+                p.deleteLater()
+            p.readyReadStandardOutput.connect(read)
+            p.finished.connect(lambda code, _s: done(code))
+            p.errorOccurred.connect(lambda _e: done(-1) if p.state() == QProcess.NotRunning else None)
+            p.start(args[0], args[1:])
+
+        @Slot(str, str)
+        def send(self, tag, text):
+            if tag in self.streams:
+                self.streams[tag].write((text + "\n").encode())
 
         # comandi interni (stesso script, in un processo a parte)
         @Slot(str, str)

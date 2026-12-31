@@ -89,3 +89,5 @@ kscreen
 kdeconnect
 kdialog
 libnotify-bin
+# aggiornamenti di ForkOS: password di amministratore
+pkexec

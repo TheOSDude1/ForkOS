@@ -1,0 +1,2 @@
+Aggiornamenti di ForkOS dalle Impostazioni, senza reinstallare
+Ripristino della versione precedente con un clic

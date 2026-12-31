@@ -1,0 +1,7 @@
+[Unit]
+Description=ForkOS: cerca una nuova versione e avvisa
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/forkos/forkos-aggiorna avvisa
+Nice=15

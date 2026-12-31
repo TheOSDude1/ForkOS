@@ -1,0 +1,8 @@
+#!/bin/sh
+# ForkOS: se il pacchetto viene tolto tornano i file originali di KDE.
+set -e
+[ "$1" = remove ] || exit 0
+dpkg-divert --list | sed -n 's/^diversion of \(.*\) to .* by forkos$/\1/p' | while IFS= read -r f; do
+    [ -e "$f" ] || dpkg-divert --package forkos --rename --remove "$f"
+done
+exit 0

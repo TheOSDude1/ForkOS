@@ -56,7 +56,20 @@ if ! flatpak update --appstream --system flathub; then
 fi
 
 log "File di configurazione ForkOS"
-cp -a --no-preserve=ownership "$SRC/rootfs/." /
+# Solo per la ISO: installer e sessione live
+for f in etc/calamares etc/casper.conf usr/share/calamares usr/share/forkos/installer usr/libexec/forkos/save-installer-log; do
+    mkdir -p "/$(dirname "$f")"
+    cp -a --no-preserve=ownership "$SRC/rootfs/$f" "/$(dirname "$f")/"
+done
+# Tutto il resto è nel pacchetto "forkos", che poi si aggiorna da solo
+export FORKOS_ISO=1
+if ! apt-get install -y -o Dpkg::Options::=--force-confold "$SRC/forkos.deb" > /tmp/forkos-deb.log 2>&1; then
+    tail -n 12 /tmp/forkos-deb.log | sed 's/^/::error::pacchetto forkos: /'; exit 1
+fi
+cat /tmp/forkos-deb.log
+test -x /usr/libexec/forkos/forkos-aggiorna
+/usr/libexec/forkos/forkos-aggiorna stato
+command -v pkexec >/dev/null || echo "::warning::pkexec mancante: gli aggiornamenti di ForkOS non partiranno"
 
 log "Calamares: configurazione usata dall'installer"
 for f in /etc/calamares/settings.conf /etc/calamares/modules/{bootloader,packages,initramfscfg,grubcfg,users,displaymanager}.conf; do
@@ -123,16 +136,8 @@ ls /etc/xdg/plasma-workspace/env/ 2>/dev/null || true
 
 log "Nome ForkOS al posto di Kubuntu/Ubuntu"
 VERSION="$(cat "$SRC/VERSION")"
-# os-release è di base-files: lo deviamo così gli aggiornamenti non lo sovrascrivono.
-# ID resta "ubuntu" perché driver e strumenti Ubuntu lo usano per riconoscere il sistema.
-dpkg-divert --local --rename --add /usr/lib/os-release
-BUILD="$(cat "$SRC/BUILD" 2>/dev/null || echo locale)"
 sed -i "s/@VERSION@/$VERSION/g" /usr/share/calamares/branding/forkos/branding.desc
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" /usr/share/forkos/os-release > /usr/lib/os-release
-ln -sf ../usr/lib/os-release /etc/os-release
-sed -i "s/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"ForkOS $VERSION\"/" /etc/lsb-release
-printf 'ForkOS %s \\n \\l\n\n' "$VERSION" > /etc/issue
-printf 'ForkOS %s\n' "$VERSION" > /etc/issue.net
+grep -q "ForkOS $VERSION" /usr/lib/os-release
 cat /usr/lib/os-release
 
 log "Rimozione degli sfondi Kubuntu"
@@ -286,13 +291,8 @@ echo "App trovate per il menu Applicazioni: $(LANG=it_IT.UTF-8 HOME=/root /usr/l
 # Schermata di blocco ForkOS al posto di quella di Plasma (dopo lo standby,
 # Meta+L). dpkg-divert: gli aggiornamenti di Plasma non la sovrascrivono.
 LOCKQML=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreen.qml
-if [ -f "$LOCKQML" ] && [ -f /usr/share/forkos/lockscreen/LockScreen.qml ]; then
-    dpkg-divert --package forkos --rename --divert "$LOCKQML.plasma" --add "$LOCKQML"
-    install -m 0644 /usr/share/forkos/lockscreen/LockScreen.qml "$LOCKQML"
-    grep -q "Schermata di blocco ForkOS" "$LOCKQML"
-else
-    echo "::warning::Schermata di blocco di Plasma non trovata in $LOCKQML: resta quella di KDE"
-fi
+grep -q "Schermata di blocco ForkOS" "$LOCKQML"
+if [ "$(dpkg-divert --listpackage "$LOCKQML")" != forkos ]; then echo "::warning::LockScreen.qml di Plasma non deviato: un aggiornamento può rimetterlo"; fi
 # opzioni della schermata di blocco preparate all'accesso e a ogni modifica
 systemctl --global enable forkos-lockscreen-sync.service forkos-lockscreen-sync.path
 # le stesse scelte per la schermata di accesso (SDDM), controllate dal sistema
@@ -522,12 +522,7 @@ echo "forkos" > /etc/hostname
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tforkos\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
 
 log "Identificativo ForkOS"
-cat > /etc/forkos-release <<EOF
-FORKOS_VERSION="$(cat "$SRC/VERSION")"
-FORKOS_ARCH="$ARCH"
-FORKOS_BUILD="$(cat "$SRC/BUILD" 2>/dev/null || echo locale)"
-FORKOS_BUILD_DATE="$(date -u +%Y-%m-%d)"
-EOF
+cat /etc/forkos-release
 
 log "Ripristino grub-install/update-grub per il sistema installato"
 for f in /usr/sbin/grub-install /usr/sbin/update-grub; do

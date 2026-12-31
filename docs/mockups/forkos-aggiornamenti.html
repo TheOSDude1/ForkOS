@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForkOS: Aggiornamenti (anteprima)</title>
+<style>
+:root{--wall:linear-gradient(135deg,#1b2a4a,#3a2c5c 45%,#16343f);--bg:rgba(22,24,30,.84);--side:rgba(29,32,39,.5);--group:rgba(128,135,156,.13);--line:rgba(255,255,255,.07);--ink:#eceef3;--ink2:#9aa1ae;--chip:#3a404d;--card:#262a33;--accent:#3b82f6;--tint:rgba(37,99,235,.28);--bar:rgba(23,26,32,.8);--ok:#22c55e;--warn:#f59e0b}
+.light{--wall:linear-gradient(135deg,#cfdcf5,#dccff0 45%,#c9ecec);--bg:rgba(252,252,254,.82);--side:rgba(241,243,247,.5);--group:rgba(107,117,143,.15);--line:rgba(15,20,30,.1);--ink:#15171c;--ink2:#5d6472;--chip:rgba(71,84,115,.19);--card:#eceff4;--accent:#2563eb;--tint:rgba(37,99,235,.16);--bar:rgba(230,233,239,.85);--ok:#15803d;--warn:#b45309}
+*{box-sizing:border-box;margin:0}
+body{font:14px Inter,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--wall);min-height:100vh;padding:18px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{max-width:980px;margin:0 auto 16px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.top span{color:var(--ink2);font-size:12px;margin-right:4px}
+.top button{padding:7px 12px;border-radius:10px;background:var(--bar);font-size:13px}
+.top button.on{background:var(--accent);color:#fff}
+.top .th{margin-left:auto}
+.win{max-width:980px;margin:auto;border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.tb{height:38px;background:var(--bar);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;position:relative;font-weight:600;font-size:13px}
+.tb i{position:absolute;top:13px;width:12px;height:12px;border-radius:6px}
+.body{display:flex;min-height:600px}
+.side{width:232px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:12px}
+.srch{background:var(--chip);border-radius:10px;padding:9px 12px;color:var(--ink2);font-size:13px;margin-bottom:10px}
+.nav{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:9px}
+.nav.on{background:var(--tint)}
+.nav b{width:22px;height:22px;border-radius:6px;flex:none}
+.nav em{margin-left:auto;font:600 11px Inter,sans-serif;background:#dc2626;color:#fff;border-radius:9px;padding:2px 7px}
+.sep{height:1px;background:var(--line);margin:8px}
+main{flex:1;padding:22px 28px;min-width:0}
+.back{color:var(--accent);font-size:13px}h1{font-size:25px;letter-spacing:-.4px;margin:4px 0 16px}
+.g{background:var(--group);border-radius:16px;margin-bottom:16px;overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:50px}.r+.r{border-top:1px solid var(--line)}
+.r>div:first-child{flex:1;min-width:0}.s{color:var(--ink2);font-size:12px;margin-top:2px;line-height:1.45}
+.hero{display:flex;gap:18px;align-items:center;padding:20px}
+.logo{width:64px;height:64px;border-radius:16px;flex:none;background:linear-gradient(135deg,#2563eb,#7c3aed);display:grid;place-items:center}
+.hero h2{font-size:18px}.hero>div:nth-child(2){flex:1;min-width:0}
+.btn{padding:9px 16px;border-radius:12px;background:var(--chip);white-space:nowrap}.btn.p{background:#2563eb;color:#fff;font-weight:600}
+.pb{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:10px}.pb i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+ul{margin:0;padding:4px 16px 16px 34px;line-height:1.7}
+.lab{font-size:12px;font-weight:600;color:var(--ink2);margin:0 0 6px 6px}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--chip);position:relative;flex:none}.sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:9px;background:#fff;transition:left .15s}.sw[aria-checked=true]{background:#2563eb}.sw[aria-checked=true] i{left:19px}
+.toast{position:fixed;bottom:16px;right:16px;width:330px;max-width:calc(100vw - 32px);background:var(--card);border-radius:18px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.4);display:flex;gap:12px}
+.toast .logo{width:38px;height:38px;border-radius:10px}.toast .a{display:flex;gap:8px;margin-top:10px}.toast .btn{padding:6px 12px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:760px){.side{display:none}.hero{flex-wrap:wrap}main{padding:18px}}
+</style></head><body>
+<div class="top" id="top"><span>Prova gli stati:</span></div>
+<div class="win"><div class="tb">Impostazioni<i style="right:54px;background:#f5bd4f"></i><i style="right:34px;background:#61c454"></i><i style="right:14px;background:#ec6a5e"></i></div>
+<div class="body"><div class="side" id="side"></div>
+<main><div class="back">‹ Generali</div><h1>Aggiornamenti</h1>
+<div class="g"><div class="hero"><div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5"/></svg></div>
+<div aria-live="polite"><h2 id="t"></h2><div class="s" id="d"></div><div class="pb" id="pb"><i id="pi"></i></div></div><div id="acts" style="display:flex;gap:8px"></div></div></div>
+<div id="news"><div class="lab">Novità di ForkOS 1.3.0 (testo di esempio)</div><div class="g"><ul style="padding-top:12px"><li>Aggiornamenti del sistema da questa pagina</li><li>Correzioni segnalate sulla versione 1.2.9</li></ul></div></div>
+<div class="g"><div class="r"><div>App e componenti di sistema<div class="s">3 aggiornamenti da Ubuntu e Flathub</div></div><button class="btn">Mostra</button></div></div>
+<div class="g"><div class="r"><div>Cerca da solo ogni giorno<div class="s">Ti avvisa e basta: si installa solo quando premi Aggiorna</div></div><button class="sw" role="switch" aria-checked="true" aria-label="Cerca da solo ogni giorno"><i></i></button></div>
+<div class="r" id="prev"><div>Versione precedente<div class="s">ForkOS 1.2.9 è salvata su questo PC</div></div><button class="btn">Ripristina…</button></div></div>
+</main></div></div>
+<div class="toast" id="toast"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg></div><div style="flex:1"><b>ForkOS 1.3.0 è disponibile</b><div class="s">18 MB da scaricare</div><div class="a"><button class="btn p" data-go="2">Aggiorna</button><button class="btn" id="later">Più tardi</button></div></div></div>
+<script>
+const $=i=>document.getElementById(i),S=[
+["Aggiornato","ForkOS 1.2.9 è aggiornato","Ultimo controllo: oggi alle 10:24",[["Cerca aggiornamenti",1]]],
+["Disponibile","ForkOS 1.3.0 è disponibile","Hai la 1.2.9 · 18 MB da scaricare · circa 2 minuti",[["Aggiorna",2,1]]],
+["In corso","","",[["Annulla",1]]],
+["Riavvio","ForkOS 1.3.0 è installato","Riavvia per completare. Puoi anche continuare a lavorare e farlo dopo.",[["Più tardi",3],["Riavvia ora",4,1]]],
+["Fatto","ForkOS 1.3.0 è aggiornato","Aggiornato poco fa",[["Cerca aggiornamenti",4]]],
+["Errore","Aggiornamento non riuscito","La firma del file non corrisponde: non è stato installato nulla. Il PC resta alla 1.2.9.",[["Riprova",2,1]]]];
+let cur=1,tm;
+function go(n){clearInterval(tm);cur=n;const s=S[n];$("t").textContent=s[1];$("t").style.color=n==5?"var(--warn)":"";$("d").textContent=s[2];
+$("acts").replaceChildren(...s[3].map(([l,g,p])=>{const b=document.createElement("button");b.className="btn"+(p?" p":"");b.textContent=l;b.onclick=()=>go(g);return b}));
+$("pb").hidden=n!=2;$("news").hidden=![1,2,3].includes(n);$("prev").hidden=n!=4;$("toast").hidden=n!=1;$("bd").hidden=![1].includes(n);
+[...document.querySelectorAll("[data-s]")].forEach(b=>b.classList.toggle("on",b.dataset.s==n));
+if(n==2){let p=0;const f=()=>{const q=Math.min(100,p);$("pi").style.width=q+"%";$("t").textContent=q<50?"Scarico ForkOS 1.3.0…":q<60?"Controllo la firma…":q<70?"Salvo la versione attuale…":"Installo ForkOS 1.3.0…";$("d").textContent=q+"% · non spegnere il computer";$("acts").style.display=q>=60?"none":"flex";if(p>=100)return go(3);p+=2};f();tm=setInterval(f,120)}else $("acts").style.display="flex"}
+$("side").innerHTML='<div class="srch">Cerca impostazioni</div>'+[["Wi-Fi","#2563eb"],["Bluetooth","#2563eb"],["Rete","#0891b2"],0,["Schermo","#7c3aed"],["Suono","#db2777"],["Notifiche","#dc2626"],0,["Aspetto","#475569"],["Sfondo e stili","#0891b2"],["Barra e Dock","#475569"],["Widget","#16a34a"],["Fork Island","#111827"],0,["Utenti","#16a34a"],["Privacy e sicurezza","#475569"],["Generali","#6b7280"]].map(x=>x?`<div class="nav${x[0]=="Generali"?" on":""}"><b style="background:${x[1]}"></b>${x[0]}${x[0]=="Generali"?'<em id="bd" aria-label="1 aggiornamento">1</em>':""}</div>`:'<div class="sep"></div>').join("");
+S.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s[0];b.dataset.s=i;b.onclick=()=>go(i);$("top").append(b)});
+const th=document.createElement("button");th.className="th";th.textContent="Chiaro / Scuro";th.onclick=()=>document.body.classList.toggle("light");$("top").append(th);
+document.querySelector("[data-go]").onclick=()=>go(2);$("later").onclick=()=>$("toast").hidden=true;
+document.querySelector(".sw").onclick=e=>{const w=e.currentTarget;w.setAttribute("aria-checked",w.getAttribute("aria-checked")!="true")};
+go(1);
+</script></body></html>

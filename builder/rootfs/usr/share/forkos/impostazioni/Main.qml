@@ -27,7 +27,7 @@ Window {
     readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.06, 0.08, 0.12, 0.10)
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
-    readonly property color chip: dark ? "#2a2e37" : Qt.rgba(0.28, 0.33, 0.45, 0.19)    // velo grigio: più scuro di qualunque sfondo
+    readonly property color chip: dark ? "#3a404d" : Qt.rgba(0.28, 0.33, 0.45, 0.19)    // velo grigio: più scuro di qualunque sfondo
     readonly property color card: dark ? "#262a33" : "#ffffff"
     readonly property color pop: dark ? "#262a33" : "#eceff4"     // menu e riquadri a comparsa
     readonly property color tint: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.26 : 0.16)
@@ -81,6 +81,8 @@ Window {
             else if (tag === "refreshSinks") win.ask("sinks", ["sinks"]);
             else if (tag === "style") { win.refreshPrefs(); win.loadDesk(); }
             else if (tag === "sysinfo") win.sysData = r;
+            else if (tag === "upd") { if (win.updPhase === "cerco") win.updPhase = ""; if (r.versione !== undefined) win.upd = r; }
+            else if (tag === "updApps") win.updApps = r.debs === undefined ? -1 : r.debs.length + (r.flatpaks || []).length;
             else if (tag === "desk") { if (r.bar) { win.desk = r; win.deskReady = true; } }
             else if (tag === "deskDone") {
                 win.deskBusy = false;
@@ -89,6 +91,46 @@ Window {
             }
         }
     }
+
+    // ---------- aggiornamenti di ForkOS (forkos-aggiorna) ----------
+    readonly property string updHelper: "/usr/libexec/forkos/forkos-aggiorna"
+    property var upd: ({})              // versione, nuova, novita, byte, quando, precedente, riavvio, errore
+    property string updPhase: ""        // "", cerco, password, preparo, scarico, controllo, salvo, installo
+    property int updPct: 0
+    property string updError: ""
+    property string updDone: ""         // versione appena messa
+    property bool updBack: false        // ripristino invece di aggiornamento
+    property int updApps: -1
+    property bool updAsk: false         // "Ripristina…" chiede conferma
+    onPageChanged: updAsk = false
+    readonly property bool updBusy: updPhase !== "" && updPhase !== "cerco"
+    function updCheck() { if (updPhase !== "") return; updPhase = "cerco"; updError = ""; cmd("upd", [updHelper, "controlla"]); }
+    function updRun(back) {
+        if (updPhase !== "") return;
+        updBack = back; updError = ""; updDone = ""; updPct = 0; updPhase = "password";
+        sys.stream("updRun", JSON.stringify(["pkexec", updHelper, back ? "ripristina" : "installa"]));
+    }
+    Connections {
+        target: sys
+        function onLine(tag, text) {
+            if (tag !== "updRun") return;
+            var r = {};
+            try { r = JSON.parse(text); } catch (e) { return; }
+            if (r.fase) { win.updPhase = r.fase; win.updPct = Math.max(win.updPct, r.pct); }
+            else if (r.ok) win.updDone = r.versione;
+            else if (r.errore) win.updError = r.errore;
+        }
+        function onEnded(tag, code) {
+            if (tag !== "updRun") return;
+            // 126 = finestra della password chiusa: non è un errore
+            if (code !== 0 && code !== 126 && win.updError === "")
+                win.updError = code === 127 ? "Password non accettata, oppure questo utente non è amministratore." : "L'aggiornamento si è interrotto. Riprova.";
+            win.updPhase = "";
+            win.cmd("upd", [win.updHelper, "stato"]);
+        }
+    }
+    // non si chiude la finestra a metà del lavoro
+    onClosing: (e) => { if (updBusy && updPhase !== "password") { e.accepted = false; say("Aggiornamento in corso: aspetta che finisca"); } }
 
     Component.onCompleted: {
         info = JSON.parse(sys.info());
@@ -101,6 +143,8 @@ Window {
             for (var j = 0; j < cats.length; j++) if (cats[j] && cats[j].id === p) { go(p); return; }
             go("sys_info"); return;
         }
+        cmd("upd", [updHelper, "stato"]);
+        if (p === "aggiornamenti") { stack = ["generali", p]; load(p); return; }
         for (var i = 0; i < cats.length; i++) if (cats[i] && cats[i].id === p) { go(p); return; }
         go("wifi");
     }
@@ -154,7 +198,7 @@ Window {
         null,
         { id: "utenti", name: "Utenti", color: "#16A34A", glyph: "user", keys: "account password foto" },
         { id: "privacy", name: "Privacy e sicurezza", color: "#475569", glyph: "lock", keys: "blocco schermo password" },
-        { id: "generali", name: "Generali", color: "#6b7280", glyph: "gear", keys: "info lingua data ora energia aggiornamenti" }
+        { id: "generali", name: "Generali", color: "#6b7280", glyph: "gear", keys: "info lingua data ora energia aggiornamenti versione update" }
     ]
     function catName(id) { for (var i = 0; i < cats.length; i++) if (cats[i] && cats[i].id === id) return cats[i].name; return ""; }
 
@@ -173,6 +217,7 @@ Window {
         if (id === "schermo" || id === "risoluzione" || id === "disposizione") ask("screens", ["screens"]);
         if (id === "barra" || id === "widget" || id === "island") loadDesk();
         if (id === "widget") refreshPrefs();
+        if (id === "aggiornamenti") { refreshPrefs(); cmd("updApps", ["forkos-software", "--json", "updates"]); if (!updDone && !upd.riavvio) updCheck(); }
         if (id === "suono") { ask("sinks", ["sinks"]); cmd("status", ["/usr/libexec/forkos/forkos-qs", "status"]); }
         if ((id === "sfondo" || id === "sfondi") && walls.length === 0) walls = JSON.parse(sys.wallpapers());
         if (id === "sfondo" || id === "sfondi" || id === "lockscreen" || id === "island") refreshPrefs();
@@ -234,6 +279,11 @@ Window {
                                     Glyph { anchors.centerIn: parent; kind: modelData ? modelData.glyph : ""; color: "white"; size: 14 }
                                 }
                                 Text { Layout.fillWidth: true; text: modelData ? modelData.name : ""; color: win.ink; font.pixelSize: 14; elide: Text.ElideRight }
+                                Rectangle {
+                                    visible: !!modelData && modelData.id === "generali" && !!win.upd.nuova && !win.upd.riavvio
+                                    Layout.preferredWidth: 20; Layout.preferredHeight: 18; radius: 9; color: "#DC2626"
+                                    Text { anchors.centerIn: parent; text: "1"; color: "white"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                }
                             }
                             MouseArea { id: sideArea; anchors.fill: parent; hoverEnabled: true; onClicked: win.go(modelData.id) }
                         }
@@ -303,7 +353,7 @@ Window {
 
     function titleOf(id) {
         var t = { risoluzione: "Risoluzione", disposizione: "Disposizione", luce: "Luce notturna", colore: "Colore e forma",
-                  uscita: "Uscita audio", info: "Informazioni", bloccoschermo: "Blocco dello schermo",
+                  uscita: "Uscita audio", info: "Informazioni", aggiornamenti: "Aggiornamenti", bloccoschermo: "Blocco dello schermo",
                   lockscreen: "Lock screen", sfondi: "Sfondo", batteria: "Stile icona batteria" }[id];
         return t || catName(id);
     }
@@ -321,7 +371,7 @@ Window {
         return ({ wifi: pWifi, bluetooth: pBt, rete: pRete, schermo: pSchermo, risoluzione: pRisoluzione,
                   disposizione: pDisposizione, luce: pLuce, suono: pSuono, uscita: pUscita, notifiche: pNotifiche,
                   aspetto: pAspetto, colore: pColore, sfondo: pSfondo, sfondi: pSfondi, lockscreen: pLock, batteria: pBatteria, island: pIsland, barra: pBarra, widget: pWidget, utenti: pUtenti,
-                  privacy: pPrivacy, bloccoschermo: pBlocco, generali: pGenerali, info: pInfo })[id] || null;
+                  privacy: pPrivacy, bloccoschermo: pBlocco, generali: pGenerali, info: pInfo, aggiornamenti: pAggiornamenti })[id] || null;
     }
 
     // ================================================================ pagine
@@ -1204,7 +1254,7 @@ Window {
             spacing: 0
             Group {
                 Row2 { title: "Informazioni"; sub: (win.info.pretty || "ForkOS"); nav: true; onClicked: win.push("info") }
-                Row2 { title: "Aggiornamenti"; sub: "Sistema e app"; nav: true; onClicked: sys.open("forkos-software --updates") }
+                Row2 { title: "Aggiornamenti"; sub: win.upd.nuova && !win.upd.riavvio ? "ForkOS " + win.upd.nuova + " è disponibile" : "ForkOS, sistema e app"; nav: true; onClicked: win.push("aggiornamenti") }
             }
             Group {
                 Row2 { title: "Lingua e zona"; nav: true; onClicked: win.kde("kcm_regionandlang") }
@@ -1219,6 +1269,126 @@ Window {
             }
             Group {
                 Row2 { title: "Tutte le impostazioni di KDE"; sub: "Le opzioni avanzate"; nav: true; onClicked: sys.open("systemsettings") }
+            }
+        }
+    }
+    // Anteprima approvata: docs/mockups/forkos-aggiornamenti.html
+    Component {
+        id: pAggiornamenti
+        ColumnLayout {
+            id: ua
+            spacing: 0
+            readonly property var u: win.upd
+            readonly property bool fresh: !!u.nuova && !u.riavvio
+            readonly property string mode: win.updBusy ? "corso" : win.updError !== "" ? "errore" : u.riavvio ? "riavvio"
+                : win.updPhase === "cerco" ? "cerco" : u.errore ? "rete" : fresh ? "nuova" : "ok"
+            function when(t) {
+                if (!t) return "Mai controllato";
+                var d = new Date(t * 1000), h = Qt.formatTime(d, "HH:mm");
+                return "Ultimo controllo: " + (d.toDateString() === new Date().toDateString() ? "oggi alle " + h : Qt.formatDate(d, "d MMMM") + " alle " + h);
+            }
+            Group {
+                Item {
+                    Layout.fillWidth: true; implicitHeight: Math.max(104, hero.implicitHeight + 40)
+                    RowLayout {
+                        id: hero
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 20; anchors.rightMargin: 18
+                        spacing: 18
+                        Rectangle {
+                            Layout.preferredWidth: 64; Layout.preferredHeight: 64; radius: 16
+                            gradient: Gradient { GradientStop { position: 0; color: "#2563eb" } GradientStop { position: 1; color: "#7c3aed" } }
+                            Canvas {     // la forcella di ForkOS
+                                anchors.centerIn: parent; width: 36; height: 36
+                                onPaint: {
+                                    var c = getContext("2d"), k = 1.5; c.reset(); c.strokeStyle = "white"; c.lineWidth = 3.3; c.lineCap = "round"; c.scale(1, 1);
+                                    [[6, 5], [18, 5], [12, 19]].forEach(function(p) { c.beginPath(); c.arc(p[0] * k, p[1] * k, 3, 0, 7); c.stroke(); });
+                                    c.beginPath(); c.moveTo(6 * k, 7 * k); c.lineTo(6 * k, 9 * k); c.quadraticCurveTo(6 * k, 12 * k, 9 * k, 12 * k); c.lineTo(15 * k, 12 * k);
+                                    c.quadraticCurveTo(18 * k, 12 * k, 18 * k, 9 * k); c.lineTo(18 * k, 7 * k); c.moveTo(12 * k, 12 * k); c.lineTo(12 * k, 17 * k); c.stroke();
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 4
+                            Text {
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 18; font.weight: Font.DemiBold
+                                color: ua.mode === "errore" ? (win.dark ? "#f59e0b" : "#b45309") : win.ink
+                                text: {
+                                    var n = win.updBack ? "ForkOS " + (ua.u.precedente || "") : "ForkOS " + (ua.u.nuova || "");
+                                    switch (ua.mode) {
+                                    case "corso": return ({ password: "In attesa della password…", preparo: "Preparo l'aggiornamento…", scarico: "Scarico " + n + "…",
+                                        controllo: "Controllo la firma…", salvo: "Salvo la versione attuale…" })[win.updPhase] || (win.updBack ? "Rimetto " + n + "…" : "Installo " + n + "…");
+                                    case "errore": return win.updBack ? "Ripristino non riuscito" : "Aggiornamento non riuscito";
+                                    case "riavvio": return "ForkOS " + ua.u.riavvio + " è installato";
+                                    case "nuova": return n + " è disponibile";
+                                    case "cerco": return "Cerco aggiornamenti…";
+                                    }
+                                    return "ForkOS " + (ua.u.versione || "") + (ua.mode === "ok" ? " è aggiornato" : "");
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: win.ink2
+                                text: {
+                                    switch (ua.mode) {
+                                    case "corso": return win.updPhase === "password" ? "Serve l'autorizzazione di un amministratore" : win.updPct + "% · non spegnere il computer";
+                                    case "errore": return win.updError;
+                                    case "rete": return ua.u.errore;
+                                    case "riavvio": return "Riavvia per completare. Puoi anche continuare a lavorare e farlo dopo.";
+                                    case "nuova": return "Hai la " + ua.u.versione + " · " + Math.max(1, Math.round((ua.u.byte || 0) / 1e6)) + " MB da scaricare";
+                                    }
+                                    return ua.when(ua.u.quando);
+                                }
+                            }
+                            Rectangle {
+                                visible: ua.mode === "corso" && win.updPhase !== "password"
+                                Layout.fillWidth: true; Layout.preferredHeight: 6; Layout.topMargin: 6; radius: 3; color: win.chip
+                                Rectangle { height: 6; radius: 3; color: win.accent; width: parent.width * win.updPct / 100; Behavior on width { NumberAnimation { duration: 300 } } }
+                            }
+                        }
+                        Row {
+                            spacing: 8
+                            Button2 { visible: ua.mode === "corso" && (win.updPhase === "preparo" || win.updPhase === "scarico"); text: "Annulla"; onClicked: sys.send("updRun", "annulla") }
+                            Button2 { visible: ua.mode === "nuova"; text: "Aggiorna"; primary: true; onClicked: win.updRun(false) }
+                            Button2 { visible: ua.mode === "ok" || ua.mode === "rete"; text: ua.mode === "rete" ? "Riprova" : "Cerca aggiornamenti"; onClicked: win.updCheck() }
+                            Button2 { visible: ua.mode === "errore"; text: "Riprova"; primary: true; onClicked: win.updRun(win.updBack) }
+                            Button2 { visible: ua.mode === "riavvio"; text: "Riavvia ora"; primary: true
+                                onClicked: win.cmd("x", ["sh", "-c", "dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.StartServiceByName string:org.kde.LogoutPrompt uint32:0 >/dev/null 2>&1; "
+                                    + "for i in 1 2 3 4 5 6 7 8 9 10; do dbus-send --session --print-reply --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptReboot >/dev/null 2>&1 && exit 0; sleep 0.3; done"]) }
+                        }
+                    }
+                }
+            }
+            Label2 { visible: news.visible; text: "Novità di ForkOS " + (ua.u.nuova || "") }
+            Group {
+                id: news
+                visible: (ua.u.novita || []).length > 0 && ua.fresh
+                Item {
+                    Layout.fillWidth: true; implicitHeight: newsCol.implicitHeight + 24
+                    Column {
+                        id: newsCol; x: 16; y: 12; width: parent.width - 32; spacing: 6
+                        Repeater {
+                            model: ua.u.novita || []
+                            Row {
+                                spacing: 10
+                                Text { text: "•"; color: win.ink2; font.pixelSize: 14 }
+                                Text { width: newsCol.width - 20; text: modelData; textFormat: Text.PlainText; color: win.ink; font.pixelSize: 14; wrapMode: Text.Wrap }
+                            }
+                        }
+                    }
+                }
+            }
+            Group {
+                Row2 { title: "App e componenti di sistema"
+                    sub: win.updApps > 0 ? (win.updApps === 1 ? "1 aggiornamento" : win.updApps + " aggiornamenti") + " da Ubuntu e Flathub" : win.updApps === 0 ? "Tutto aggiornato" : "Da Ubuntu e Flathub"
+                    Button2 { text: "Mostra"; onClicked: sys.open("forkos-software --updates") } }
+            }
+            Group {
+                Row2 { title: "Cerca da solo ogni giorno"; sub: "Ti avvisa e basta: si installa solo quando premi Aggiorna"
+                    Switch2 { on: win.prefs.autoUpdate !== false; onToggled: (v) => { sys.apply("autoUpdate", v ? "on" : "off"); win.refreshPrefs(); } } }
+                Row2 { title: "Versione precedente"; visible: !!ua.u.precedente && !win.updBusy
+                    sub: "ForkOS " + (ua.u.precedente || "") + " è salvata su questo PC"
+                    Button2 { text: win.updAsk ? "Conferma" : "Ripristina…"; primary: win.updAsk
+                        onClicked: { if (win.updAsk) { win.updAsk = false; win.updRun(true); } else { win.updAsk = true; win.say("Rimetto le parti di ForkOS di prima: premi Conferma"); } } } }
             }
         }
     }

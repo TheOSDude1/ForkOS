@@ -1,0 +1,24 @@
+#!/bin/sh
+# ForkOS: se un file di ForkOS sostituisce quello di un altro pacchetto,
+# l'originale viene messo da parte (dpkg-divert): gli aggiornamenti di Ubuntu
+# non lo riportano e dpkg non segnala conflitti.
+set -e
+case "$1" in install|upgrade) ;; *) exit 0 ;; esac
+divert_file() {
+    [ "$(dpkg-divert --listpackage "$1")" != forkos ] || return 0
+    case "$1" in */lockscreen/LockScreen.qml) to="$1.plasma" ;; *) to="$1.forkos-orig" ;; esac
+    echo "ForkOS sostituisce $1"
+    # il file già presente può essere quello di una vecchia ForkOS copiato a mano
+    dpkg-divert --package forkos --rename --divert "$to" --add "$1"
+}
+LIST=$(mktemp); trap 'rm -f "$LIST"' EXIT
+cat > "$LIST" <<'FORKOS_FILE'
+@FILE@
+FORKOS_FILE
+# una sola lettura dell'archivio di dpkg per tutti i file
+xargs -d '\n' dpkg-query -S < "$LIST" 2>/dev/null | grep -v '^diversion ' | while IFS= read -r line; do
+    owners=${line%%: /*}; path=/${line#*: /}
+    case ", $owners, " in *", forkos, "*) continue ;; esac
+    if grep -qxF "$path" "$LIST"; then divert_file "$path"; fi
+done
+exit 0

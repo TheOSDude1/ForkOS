@@ -1,0 +1,366 @@
+#!/usr/bin/python3 -I
+# ForkOS (GPL-3.0-or-later): aggiornamenti di ForkOS.
+#
+#   forkos-aggiorna stato         ultimo risultato, senza rete (JSON)
+#   forkos-aggiorna controlla     cerca una versione nuova (JSON)
+#   forkos-aggiorna avvisa        controllo giornaliero con notifica
+#   pkexec forkos-aggiorna installa | ripristina      (amministratore)
+#
+# Download e firme li controlla APT, con un elenco a parte (forkos.sources) che
+# accetta solo la chiave di ForkOS. La parte da amministratore non si fida di
+# nulla che arrivi dall'utente: rifà il controllo da sé e non accetta opzioni.
+import glob
+import json
+import os
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+SHARE = "/usr/share/forkos/aggiornamenti"
+SOURCES = SHARE + "/forkos.sources"
+SAVED = "/var/lib/forkos/pacchetti"             # versione precedente (solo root)
+WORK = "/var/lib/forkos/aggiornamenti"
+REBOOT = "/run/forkos-riavvio"                  # sparisce da solo al riavvio
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "DEBIAN_FRONTEND": "noninteractive",
+       "HOME": "/root" if os.geteuid() == 0 else os.path.expanduser("~")}
+VER = re.compile(r"^[0-9]+(\.[0-9]+)*$")
+
+
+class Problema(Exception):
+    pass
+
+
+def say(**kw):
+    try:
+        print(json.dumps(kw, ensure_ascii=False), flush=True)
+    except (BrokenPipeError, OSError):          # finestra chiusa: si va avanti lo stesso
+        sys.stdout = open(os.devnull, "w")
+
+
+def run(args, **kw):
+    kw.setdefault("env", ENV)
+    return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", **kw)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def current():
+    p = run(["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "forkos"])
+    st, _, v = p.stdout.partition(" ")
+    if p.returncode == 0 and v and st != "not-installed":
+        return v
+    m = re.search(r'FORKOS_VERSION="([^"]+)"', read("/etc/forkos-release"))
+    return m.group(1) if m else ""
+
+
+def newer(a, b):
+    return run(["dpkg", "--compare-versions", a, "gt", b]).returncode == 0
+
+
+def live():
+    return "boot=casper" in read("/proc/cmdline")
+
+
+def previous():
+    """(versione, file) da ripristinare"""
+    cur = current()
+    for f in glob.glob(SAVED + "/forkos_*_all.deb"):
+        v = os.path.basename(f)[7:-8]
+        if v != cur:
+            return v, f
+    return "", ""
+
+
+# ------------------------------------------------------------ elenco firmato
+def apt_opts(base):
+    for d in ("lists/partial", "cache/archives/partial"):
+        os.makedirs(os.path.join(base, d), exist_ok=True)
+    return ["-o", "Dir::Etc::SourceList=" + SOURCES, "-o", "Dir::Etc::SourceParts=/dev/null",
+            "-o", "Dir::State::Lists=" + base + "/lists", "-o", "Dir::Cache=" + base + "/cache",
+            "-o", "Dir::State::status=/var/lib/dpkg/status", "-o", "Acquire::Languages=none",
+            "-o", "APT::Update::Error-Mode=any", "-o", "Acquire::Retries=2",
+            "-o", "Acquire::AllowInsecureRepositories=false", "-o", "Acquire::AllowDowngradeToInsecureRepositories=false",
+            "-o", "APT::Get::AllowUnauthenticated=false"]
+
+
+def explain(text):
+    if re.search(r"NO_PUBKEY|BADSIG|EXPKEYSIG|REVKEYSIG|not signed|is invalid|signature|Hash Sum mismatch|unexpected size", text, re.I):
+        return "La firma del file non corrisponde: non è stato installato nulla."
+    if re.search(r"Release file .*expired|Valid-Until", text, re.I):
+        return "L'elenco degli aggiornamenti è scaduto. Controlla data e ora del computer, poi riprova."
+    if re.search(r"404 +Not Found", text):
+        return "Non c'è ancora nessun aggiornamento pubblicato."
+    return "Impossibile raggiungere gli aggiornamenti. Controlla la connessione e riprova."
+
+
+def look(base):
+    """aggiorna l'elenco e dice qual è l'ultima versione firmata"""
+    if not os.path.exists(SOURCES):
+        raise Problema("Gli aggiornamenti di ForkOS non sono ancora attivi in questa versione.")
+    opts = apt_opts(base)
+    p = run(["apt-get"] + opts + ["update"], timeout=180)
+    if p.returncode != 0:
+        print(p.stdout + p.stderr, file=sys.stderr)
+        raise Problema(explain(p.stdout + p.stderr))
+    best = {}
+    for block in run(["apt-cache"] + opts + ["show", "forkos"]).stdout.split("\n\n"):
+        f = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line and not line.startswith(" "))
+        # il pacchetto installato compare anche qui, ma senza "Filename"
+        if f.get("Filename") and VER.match(f.get("Version", "")) and (not best or newer(f["Version"], best["Version"])):
+            best = f
+    return best, opts
+
+
+# ------------------------------------------------------------ parte utente
+def cache_dir():
+    d = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "forkos", "aggiornamenti")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def state():
+    try:
+        st = json.loads(read(cache_dir() + "/stato.json") or "{}")
+    except ValueError:
+        st = {}
+    cur = current()
+    if st.get("nuova") and not newer(st["nuova"], cur):
+        st.update(nuova="", novita=[])
+    st.update(versione=cur, precedente=previous()[0], riavvio=read(REBOOT), live=live(), attivo=os.path.exists(SOURCES))
+    return st
+
+
+def check():
+    st = {"quando": int(time.time()), "nuova": "", "novita": [], "byte": 0, "errore": ""}
+    try:
+        best, _ = look(cache_dir())
+        if best and newer(best["Version"], current()):
+            st.update(nuova=best["Version"], byte=int(best.get("Size", 0)),
+                      novita=[n.strip() for n in best.get("Forkos-Novita", "").split("|") if n.strip()][:12])
+    except Problema as e:
+        st["errore"] = str(e)
+    except subprocess.TimeoutExpired:
+        st["errore"] = explain("")
+    if st["errore"]:                        # si tiene il risultato buono di prima
+        return dict(state(), errore=st["errore"])
+    tmp = cache_dir() + "/stato.json.new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(st, f, ensure_ascii=False)
+    os.replace(tmp, cache_dir() + "/stato.json")
+    return state()
+
+
+def auto():
+    group = ""
+    conf = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    for line in read(conf + "/forkosrc").splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            group = line
+        elif group == "[Updates]" and line.startswith("Auto="):
+            return line != "Auto=false"
+    return True
+
+
+def notify():
+    if live() or not auto() or not os.path.exists(SOURCES):
+        return
+    st = check()
+    mark = cache_dir() + "/avvisato"
+    old = read(mark).split()
+    if not st.get("nuova") or st.get("errore"):
+        return
+    if len(old) == 2 and old[0] == st["nuova"] and time.time() - float(old[1]) < 7 * 86400:
+        return                              # la stessa versione: un avviso a settimana
+    with open(mark, "w") as f:
+        f.write("%s %d" % (st["nuova"], time.time()))
+    p = subprocess.run(["notify-send", "-a", "ForkOS", "-i", "forkos", "-t", "20000", "-A", "apri=Aggiorna", "-A", "dopo=Più tardi",
+                        "ForkOS %s è disponibile" % st["nuova"], "%d MB da scaricare" % max(1, round(st.get("byte", 0) / 1e6))],
+                       capture_output=True, text=True)
+    if p.stdout.strip() == "apri":
+        subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "forkos-impostazioni", "aggiornamenti"])
+
+
+# ------------------------------------------------------------ amministratore
+def cancelled():
+    """la finestra delle Impostazioni scrive "annulla" (o si chiude) durante il download"""
+    try:
+        r, _, _ = select.select([0], [], [], 0)
+        return bool(r) and os.read(0, 100).strip() in (b"annulla", b"")
+    except OSError:
+        return False
+
+
+def save_current(ver):
+    """rifà il pacchetto della versione installata, per poterci tornare"""
+    os.makedirs(SAVED, mode=0o755, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=WORK) as d:
+        os.chmod(d, 0o755)
+        for path in run(["dpkg-query", "-L", "forkos"]).stdout.splitlines():
+            if not path.startswith("/") or path == "/.":
+                continue
+            dst = d + path
+            if os.path.islink(path) or os.path.isfile(path):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(path, dst, follow_symlinks=False)
+            elif os.path.isdir(path):
+                os.makedirs(dst, exist_ok=True)
+        os.makedirs(d + "/DEBIAN")
+        ctl = run(["dpkg-query", "-s", "forkos"]).stdout
+        with open(d + "/DEBIAN/control", "w", encoding="utf-8") as f:
+            f.write("".join(x + "\n" for x in ctl.splitlines() if x and not x.startswith("Status:")))
+        for s in ("preinst", "postinst", "postrm", "md5sums"):
+            src = "/var/lib/dpkg/info/forkos." + s
+            if os.path.exists(src):
+                shutil.copy2(src, d + "/DEBIAN/" + s)
+        name = "%s/forkos_%s_all.deb" % (SAVED, ver)
+        p = run(["dpkg-deb", "--root-owner-group", "-Zgzip", "-z1", "--build", d, name + ".new"])
+        if p.returncode != 0:
+            print(p.stderr, file=sys.stderr)
+            raise Problema("Non riesco a salvare la versione attuale (spazio su disco?): non è stato installato nulla.")
+    for old in glob.glob(SAVED + "/forkos_*_all.deb"):
+        os.unlink(old)
+    os.replace(name + ".new", name)
+    return name
+
+
+def apt_install(deb, extra=()):
+    """installa un file già controllato; percentuale da APT"""
+    rfd, wfd = os.pipe()
+    log = open(WORK + "/ultimo.log", "a", encoding="utf-8")
+    p = subprocess.Popen(["apt-get", "-o", "APT::Status-Fd=%d" % wfd, "-o", "DPkg::Lock::Timeout=300",
+                          "-o", "Dpkg::Options::=--force-confold", "-o", "Dpkg::Use-Pty=0", "-y", "--no-install-recommends", *extra,
+                          "install", deb], pass_fds=[wfd], env=ENV, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    os.close(wfd)
+    with os.fdopen(rfd, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            part = line.split(":")
+            if part[0] == "pmstatus" and len(part) > 2:
+                try:
+                    say(fase="installo", pct=70 + int(float(part[2]) * 0.29))
+                except ValueError:
+                    pass
+    ok = p.wait() == 0
+    log.close()
+    return ok
+
+
+def install():
+    if live():
+        raise Problema("Nella sessione di prova non si può aggiornare: installa prima ForkOS sul disco.")
+    os.makedirs(WORK, mode=0o755, exist_ok=True)
+    open(WORK + "/ultimo.log", "w").close()
+    say(fase="preparo", pct=0)
+    cur = current()
+    best, opts = look(WORK)
+    if not best or not newer(best["Version"], cur):
+        raise Problema("ForkOS è già aggiornato.")
+    ver, size = best["Version"], max(1, int(best.get("Size", 1)))
+    down = WORK + "/scaricati"
+    shutil.rmtree(down, ignore_errors=True)
+    os.makedirs(down)
+    with open(WORK + "/ultimo.log", "a") as log:
+        p = subprocess.Popen(["apt-get"] + opts + ["download", "forkos=" + ver], cwd=down, env=ENV,
+                             stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        while p.poll() is None:
+            if cancelled():
+                p.kill()
+                p.wait()
+                shutil.rmtree(down, ignore_errors=True)
+                say(ok=False, annullato=True, errore="")
+                return 0
+            got = 0
+            for f in glob.glob(down + "/*") + glob.glob(WORK + "/cache/archives/partial/*") + glob.glob(WORK + "/lists/partial/*.deb"):
+                try:
+                    got = max(got, os.path.getsize(f))
+                except OSError:
+                    pass
+            say(fase="scarico", pct=min(50, int(got * 50 / size)))
+            time.sleep(0.4)
+    debs = glob.glob(down + "/*.deb")
+    if p.returncode != 0 or len(debs) != 1:
+        raise Problema(explain(read(WORK + "/ultimo.log")))
+    say(fase="controllo", pct=52)
+    f = run(["dpkg-deb", "-f", debs[0], "Package", "Version"]).stdout
+    if f.split() != ["Package:", "forkos", "Version:", ver]:
+        raise Problema(explain("signature"))
+    if cancelled():
+        say(ok=False, annullato=True, errore="")
+        return 0
+    say(fase="salvo", pct=60)
+    owned = run(["dpkg-query", "-W", "-f=${db:Status-Status}", "forkos"]).stdout == "installed"
+    saved = save_current(cur) if owned else ""
+    say(fase="installo", pct=70)
+    # Da qui in poi non ci si ferma: né annulla, né chiusura della finestra o uscita
+    for s in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, signal.SIG_IGN)
+    ok = apt_install(debs[0])
+    if not ok and current() == cur and run(["dpkg-query", "-W", "-f=${db:Status-Status}", "forkos"]).stdout == "installed":
+        # può servire un pacchetto nuovo di Ubuntu: si aggiorna l'elenco e si riprova
+        run(["apt-get", "-o", "DPkg::Lock::Timeout=300", "update"])
+        ok = apt_install(debs[0])
+    if not ok:
+        if saved and apt_install(saved, ("--allow-downgrades", "--reinstall")):
+            raise Problema("L'installazione non è riuscita: ho rimesso ForkOS %s." % cur)
+        raise Problema("L'installazione non è riuscita. Dettagli in %s/ultimo.log" % WORK)
+    shutil.rmtree(down, ignore_errors=True)
+    with open(REBOOT, "w") as fh:
+        fh.write(ver)
+    say(ok=True, versione=ver, pct=100)
+    return 0
+
+
+def restore():
+    ver, deb = previous()
+    if not deb:
+        raise Problema("Non c'è una versione precedente salvata.")
+    os.makedirs(WORK, mode=0o755, exist_ok=True)
+    open(WORK + "/ultimo.log", "w").close()
+    say(fase="installo", pct=70)
+    for s in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, signal.SIG_IGN)
+    if not apt_install(deb, ("--allow-downgrades",)):
+        raise Problema("Il ripristino non è riuscito. Dettagli in %s/ultimo.log" % WORK)
+    with open(REBOOT, "w") as fh:
+        fh.write(ver)
+    say(ok=True, versione=ver, pct=100)
+    return 0
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) == 2 else ""
+    if cmd in ("installa", "ripristina"):
+        if os.geteuid() != 0:
+            sys.exit("serve l'amministratore: pkexec forkos-aggiorna " + cmd)
+        os.umask(0o022)
+        try:
+            return install() if cmd == "installa" else restore()
+        except Problema as e:
+            say(ok=False, errore=str(e))
+        except (OSError, subprocess.SubprocessError) as e:
+            say(ok=False, errore="Errore imprevisto: %s" % e)
+        return 1
+    if cmd == "stato":
+        say(**state())
+    elif cmd == "controlla":
+        say(**check())
+    elif cmd == "avvisa":
+        notify()
+    else:
+        sys.exit("uso: forkos-aggiorna stato|controlla|avvisa|installa|ripristina")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

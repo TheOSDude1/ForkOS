@@ -1,0 +1,59 @@
+#!/bin/sh
+# ForkOS: dopo l'installazione o l'aggiornamento del pacchetto.
+# Durante la build della ISO: FORKOS_ISO=1 (niente initramfs: lo fa dopo la build).
+set -e
+[ "$1" = configure ] || exit 0
+VERSION=$(dpkg-query -W -f='${Version}' forkos)
+BUILD=@BUILD@
+
+# Nome e versione. os-release è di base-files: deviato, così Ubuntu non lo riscrive.
+if [ "$(dpkg-divert --truename /usr/lib/os-release)" = /usr/lib/os-release ]; then
+    dpkg-divert --local --rename --add /usr/lib/os-release
+fi
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" /usr/share/forkos/os-release > /usr/lib/os-release.new
+mv /usr/lib/os-release.new /usr/lib/os-release
+ln -sf ../usr/lib/os-release /etc/os-release
+[ ! -f /etc/lsb-release ] || sed -i "s/^DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"ForkOS $VERSION\"/" /etc/lsb-release
+printf 'ForkOS %s \\n \\l\n\n' "$VERSION" > /etc/issue
+printf 'ForkOS %s\n' "$VERSION" > /etc/issue.net
+printf 'FORKOS_VERSION="%s"\nFORKOS_ARCH="%s"\nFORKOS_BUILD="%s"\nFORKOS_BUILD_DATE="%s"\n' \
+    "$VERSION" "$(dpkg --print-architecture)" "$BUILD" "$(date -u +%Y-%m-%d)" > /etc/forkos-release
+
+# Temi preparati per tutti gli utenti
+/usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12 --transparency 20
+/usr/libexec/forkos/forkos-vetro /usr/share/aurorae/themes 20
+
+# Schermata di accesso e servizi
+ln -sfn /var/lib/forkos/schermata/theme.conf.user /usr/share/sddm/themes/forkos/theme.conf.user
+if command -v systemctl >/dev/null; then
+    systemd-tmpfiles --create forkos-accesso.conf || true
+    systemctl --global enable forkos-lockscreen-sync.service forkos-lockscreen-sync.path \
+        forkos-questo-computer.service forkos-aggiornamenti.timer || true
+    systemctl enable forkos-accesso.path forkos-accesso.service || true
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+fi
+gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+update-desktop-database /usr/local/share/applications >/dev/null 2>&1 || true
+
+# Animazione di avvio: sta anche nell'initramfs, che si rifà solo se è cambiata
+for f in entry bullet lock capslock keyboard keymap-render; do
+    if [ -f "/usr/share/plymouth/themes/spinner/$f.png" ]; then
+        cp "/usr/share/plymouth/themes/spinner/$f.png" /usr/share/plymouth/themes/forkos/
+    fi
+done
+if command -v plymouth >/dev/null || [ -d /usr/share/plymouth/themes/text ]; then
+    update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+        /usr/share/plymouth/themes/forkos/forkos.plymouth 300
+    update-alternatives --set default.plymouth /usr/share/plymouth/themes/forkos/forkos.plymouth
+fi
+mkdir -p /var/lib/forkos
+SUM=$(cat /usr/share/plymouth/themes/forkos*/* /etc/default/grub.d/90-forkos.cfg | sha256sum | cut -d' ' -f1)
+if [ "$SUM" != "$(cat /var/lib/forkos/avvio.sum 2>/dev/null)" ]; then
+    if [ "${FORKOS_ISO:-}" != 1 ]; then
+        if command -v update-initramfs >/dev/null; then update-initramfs -u -k all; fi
+        if command -v update-grub >/dev/null; then update-grub; fi
+    fi
+    echo "$SUM" > /var/lib/forkos/avvio.sum
+fi
+exit 0

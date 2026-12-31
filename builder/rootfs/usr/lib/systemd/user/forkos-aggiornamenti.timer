@@ -1,0 +1,11 @@
+[Unit]
+Description=ForkOS: cerca una nuova versione ogni giorno
+PartOf=graphical-session.target
+
+[Timer]
+OnStartupSec=5min
+OnUnitInactiveSec=1d
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=graphical-session.target
