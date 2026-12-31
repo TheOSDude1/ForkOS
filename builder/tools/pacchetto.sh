@@ -36,7 +36,9 @@ for f in postinst postrm; do sed "s/@BUILD@/$BUILD/g" "$REPO/builder/pacchetto/$
 chmod 755 "$S"/DEBIAN/*
 (cd "$S" && find . -path ./DEBIAN -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum | sed 's|  \./|  |') > "$S/DEBIAN/md5sums"
 chmod 644 "$S/DEBIAN/md5sums"
-NEWS=$(grep -v '^[[:space:]]*\(#\|$\)' "$REPO/novita.txt" | tr '\n' '|' | sed 's/|$//')
+# le novità stanno nel README, nel commento "novita:" (una per riga)
+NEWS=$(sed -n '/^<!-- novita:/,/^-->/p' "$REPO/README.md" | sed -e '1d' -e '$d' -e '/^[[:space:]]*$/d' | tr '\n' '|' | sed 's/|$//')
+[ -n "$NEWS" ] || { echo "README.md: manca il commento con le novità" >&2; exit 1; }
 cat > "$S/DEBIAN/control" <<EOF
 Package: forkos
 Version: $VERSION

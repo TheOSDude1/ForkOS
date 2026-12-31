@@ -6,7 +6,17 @@ with round buttons, **Fork Island**, desktop widgets, genie effect, and a
 design system that blends Material You and macOS.
 
 > Status: **in development** — version 1.3.0 is being tested. The ISO will be published here when ForkOS is ready.
-> What to test and how to report a problem: [`docs/testing.md`](docs/testing.md) (in Italian)
+> What to test and how to report a problem: [`docs/testing.md`](docs/testing.md)
+
+## What's new in 1.3.0
+
+- Update ForkOS from Settings, without reinstalling
+- Go back to the previous version with one click
+
+<!-- novita: testo mostrato in Impostazioni > Aggiornamenti
+Aggiornamenti di ForkOS dalle Impostazioni, senza reinstallare
+Ripristino della versione precedente con un clic
+-->
 
 ## Goals
 
@@ -21,7 +31,7 @@ design system that blends Material You and macOS.
 | `builder/` | ISO build scripts, package lists, system configuration files |
 | `.github/workflows/` | Cloud builds (GitHub Actions) |
 | `branding/` | Original ForkOS logos and wallpapers (**not** GPL, see `TRADEMARKS.md`) |
-| `docs/` | Project decisions, design previews and test checklist (in Italian) |
+| `docs/` | Design previews and test checklist |
 | `third-party/` | Third-party graphic components with their licences |
 
 ## Licence
