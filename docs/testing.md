@@ -78,8 +78,6 @@ Per provarla anche nell'utente già esistente: Konsole → `forkos-style mac` e 
 
 ## ForkOS 1.3.0 — aggiornamenti
 
-Preparazione e pubblicazione: [aggiornamenti.md](aggiornamenti.md).
-
 | # | Cosa | Risultato atteso |
 |---|---|---|
 | 1 | Impostazioni → Generali → **Aggiornamenti** | Mostra ForkOS 1.3.0 e l'ultimo controllo |
@@ -127,17 +125,19 @@ Se l'accesso non segue le scelte: `ls -l /var/lib/forkos/accesso /var/lib/forkos
 ## Come riportarmi un errore
 
 1. **Numero del test** e cosa vedi (meglio una **foto o screenshot**).
-2. Se la build su GitHub fallisce: apri la build rossa → clicca lo step con la ✗ →
-   copia le **ultime 50 righe** del log (o l'URL della pagina, il repository è pubblico).
-3. Se il sistema non si avvia: nel menu di avvio scegli **"avvio dettagliato"** e fotografa lo schermo.
-4. Se l'avvio arriva fino al desktop ma qualcosa non va: apri **Konsole** e lancia
+2. Se il sistema non si avvia: nel menu di avvio scegli **"avvio dettagliato"** e fotografa lo schermo.
+3. Se l'avvio arriva fino al desktop ma qualcosa non va: apri **Konsole** e lancia
 
    ```bash
    journalctl -b -p err --no-pager | tail -n 60
    ```
 
    poi incollami l'output.
-5. Errori dell'installer: **prima di chiudere la finestra di errore e senza riavviare**, in Konsole: `sudo cp /root/.cache/calamares/session.log ~/ 2>/dev/null || cp ~/.cache/calamares/session.log ~/` e allega `~/session.log` alla segnalazione (da Firefox nella VM). Dopo il riavvio della sessione live il log è perso
-   (nella sessione live). Incollami le ultime righe.
+4. Errori dell'installer: **prima di chiudere la finestra di errore e senza riavviare**, in Konsole:
+   `sudo cp /root/.cache/calamares/session.log ~/ 2>/dev/null || cp ~/.cache/calamares/session.log ~/`
+   e allega `~/session.log`. Dopo il riavvio della sessione live il registro è perso.
+
+> **Le segnalazioni su GitHub sono pubbliche.** I registri e le foto possono contenere il nome utente, il nome del
+> computer o della rete Wi-Fi: cancellali prima di pubblicarli. Non scrivere mai password, codici o chiavi.
 
 Puoi anche aprire una segnalazione su GitHub (*Issues → New issue → Segnalazione errore*).

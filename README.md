@@ -6,7 +6,7 @@ con pulsanti a cerchietto, **Fork Island**, widget desktop, effetto lampada,
 design system che unisce Material You e macOS.
 
 > Stato: **Fase 4** — aspetto del desktop: tema ForkOS, stile macOS/Windows con cambio istantaneo (`forkos-style`), effetto genio, icone e cursore WhiteSur.
-> Come compilare: [`docs/build.md`](docs/build.md) · Come testare: [`docs/testing.md`](docs/testing.md)
+> Cosa provare e come segnalare un errore: [`docs/testing.md`](docs/testing.md)
 
 ## Obiettivi
 
@@ -21,7 +21,7 @@ design system che unisce Material You e macOS.
 | `builder/` | Script di build della ISO, elenchi pacchetti, file di configurazione del sistema |
 | `.github/workflows/` | Build in cloud (GitHub Actions) |
 | `branding/` | Loghi e sfondi originali ForkOS (**non** GPL, vedi `TRADEMARKS.md`) |
-| `docs/` | Decisioni di progetto, guide di build, installazione e aggiornamento |
+| `docs/` | Decisioni di progetto, anteprime grafiche, lista di prove e guida agli aggiornamenti |
 | `third-party/` | Componenti grafici di terze parti con le loro licenze |
 
 ## Licenza
