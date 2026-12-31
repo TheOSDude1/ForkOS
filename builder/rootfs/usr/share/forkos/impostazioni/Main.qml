@@ -1334,7 +1334,7 @@ Window {
                                     case "errore": return win.updError;
                                     case "rete": return ua.u.errore;
                                     case "riavvio": return "Riavvia per completare. Puoi anche continuare a lavorare e farlo dopo.";
-                                    case "nuova": return "Hai la " + ua.u.versione + " · " + Math.max(1, Math.round((ua.u.byte || 0) / 1e6)) + " MB da scaricare";
+                                    case "nuova": return "Hai la " + ua.u.versione + " · " + (ua.u.byte < 1e6 ? Math.round((ua.u.byte || 0) / 1e3) + " KB" : (ua.u.byte / 1e6).toFixed(ua.u.byte < 1e7 ? 1 : 0).replace(".", ",") + " MB") + " da scaricare";
                                     }
                                     return ua.when(ua.u.quando);
                                 }

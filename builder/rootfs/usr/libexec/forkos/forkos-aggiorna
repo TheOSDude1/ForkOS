@@ -99,7 +99,7 @@ def explain(text):
         return "La firma del file non corrisponde: non è stato installato nulla."
     if re.search(r"Release file .*expired|Valid-Until", text, re.I):
         return "L'elenco degli aggiornamenti è scaduto. Controlla data e ora del computer, poi riprova."
-    if re.search(r"404 +Not Found", text):
+    if re.search(r"\b404\b.*not found", text, re.I):
         return "Non c'è ancora nessun aggiornamento pubblicato."
     return "Impossibile raggiungere gli aggiornamenti. Controlla la connessione e riprova."
 
@@ -186,7 +186,7 @@ def notify():
     with open(mark, "w") as f:
         f.write("%s %d" % (st["nuova"], time.time()))
     p = subprocess.run(["notify-send", "-a", "ForkOS", "-i", "forkos", "-t", "20000", "-A", "apri=Aggiorna", "-A", "dopo=Più tardi",
-                        "ForkOS %s è disponibile" % st["nuova"], "%d MB da scaricare" % max(1, round(st.get("byte", 0) / 1e6))],
+                        "ForkOS %s è disponibile" % st["nuova"], "Aprila in Impostazioni per vedere le novità"],
                        capture_output=True, text=True)
     if p.stdout.strip() == "apri":
         subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "forkos-impostazioni", "aggiornamenti"])

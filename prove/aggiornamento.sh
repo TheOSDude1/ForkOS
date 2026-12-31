@@ -51,7 +51,8 @@ u() { runuser -u utente -- env HOME=/home/utente "$A" "$@" 2>/tmp/u.err; }
 (cd /tmp/web && exec python3 -m http.server 8099 --bind 127.0.0.1 >/tmp/web.log 2>&1) & W=$!; sleep 1
 trap 'kill $W' EXIT
 publish() { rm -f /tmp/web/*; for v in $1; do cp "/tmp/debs/forkos_${v}_all.deb" /tmp/web/; done; "$REPO/builder/tools/archivio.sh" /tmp/web "$(key "$2")" >/dev/null; }
-root() { timeout 300 bash -c 'exec 0< <(sleep 400); exec "$0" "$@"' "$A" "$@" 2>&1; }
+mkfifo /tmp/aperto; exec 8<>/tmp/aperto           # ingresso sempre aperto, come dalle Impostazioni
+root() { timeout 120 "$A" "$@" 2>&1 <&8; }
 
 is "canale vuoto" "nessun aggiornamento pubblicato" "$(u controlla)"
 publish "9.0.0" buona; is "già aggiornato" '"nuova": ""' "$(u controlla)"
