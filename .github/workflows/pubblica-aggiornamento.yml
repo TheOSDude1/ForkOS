@@ -1,7 +1,6 @@
 # Pubblica un aggiornamento di ForkOS per i PC già installati.
 # Parte SOLO a mano (Actions -> Pubblica aggiornamento -> Run workflow) e aspetta
 # l'approvazione dell'ambiente "aggiornamenti", dove sta la chiave di firma.
-# Guida: docs/aggiornamenti.md
 name: Pubblica aggiornamento
 
 on:
@@ -26,7 +25,7 @@ jobs:
           persist-credentials: false
       - name: Pacchetto forkos (container ufficiale ubuntu:26.04)
         run: |
-          test -s builder/rootfs/usr/share/forkos/aggiornamenti/chiave.asc || { echo "::error::manca la chiave pubblica: vedi docs/aggiornamenti.md"; exit 1; }
+          test -s builder/rootfs/usr/share/forkos/aggiornamenti/chiave.asc || { echo "::error::manca la chiave pubblica"; exit 1; }
           docker run --rm -e GITHUB_SHA -v "$GITHUB_WORKSPACE:/work" -w /work ubuntu:26.04 bash -ec '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
