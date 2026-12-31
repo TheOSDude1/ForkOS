@@ -8,6 +8,55 @@ design system that blends Material You and macOS.
 > Status: **in development** — version 1.3.0 is being tested. The ISO will be published here when ForkOS is ready.
 > What to test and how to report a problem: [`docs/testing.md`](docs/testing.md)
 
+<p align="center">
+  <img src="docs/immagini/desktop.webp" width="100%" alt="ForkOS desktop: top bar, widgets on the left and floating dock">
+</p>
+
+## Screenshots
+
+### Two styles, one desktop
+
+Switch between a dock and a taskbar in a few seconds, without restarting.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/immagini/stile-windows.webp" alt="Windows style with taskbar"></td>
+    <td width="50%"><img src="docs/immagini/centro-di-controllo.webp" alt="Control centre"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Windows style</b><br>Taskbar with centred icons</td>
+    <td align="center"><b>Control centre</b><br>Wi-Fi, dark theme, brightness and volume</td>
+  </tr>
+</table>
+
+### Fork Island
+
+Live information in the corner of the screen, one click away.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/immagini/fork-island.webp" alt="Fork Island showing processor and memory"></td>
+    <td width="50%"><img src="docs/immagini/fork-island-timer.webp" alt="Fork Island with a running timer"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>At a glance</b><br>Processor, memory and temperature</td>
+    <td align="center"><b>Timer</b><br>Pause, add a minute or cancel</td>
+  </tr>
+</table>
+
+### From installation to lock screen
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/immagini/installer.webp" alt="ForkOS installer"></td>
+    <td width="50%"><img src="docs/immagini/accesso.webp" alt="ForkOS lock screen"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Installer</b><br>Guided, step by step</td>
+    <td align="center"><b>Lock screen</b><br>Same wallpaper, softly blurred</td>
+  </tr>
+</table>
+
 ## What's new in 1.3.0
 
 - Update ForkOS from Settings, without reinstalling
