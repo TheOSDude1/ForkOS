@@ -5,7 +5,7 @@ A Linux distribution based on **Ubuntu 26.04 LTS** with a heavily customised
 with round buttons, **Fork Island**, desktop widgets, genie effect, and a
 design system that blends Material You and macOS.
 
-> Status: **Phase 4** — desktop look: ForkOS theme, macOS/Windows style with instant switching (`forkos-style`), genie effect, WhiteSur icons and cursor.
+> Status: **in development** — version 1.3.0 is being tested. The ISO will be published here when ForkOS is ready.
 > What to test and how to report a problem: [`docs/testing.md`](docs/testing.md) (in Italian)
 
 ## Goals
