@@ -1,6 +1,6 @@
 # Canale degli aggiornamenti di ForkOS. Lo legge solo forkos-aggiorna: non è
 # tra i repository di sistema. Vale solo ciò che è firmato con chiave.asc.
 Types: deb
-URIs: https://github.com/TheOSDude1/ForkOS/releases/download/aggiornamenti/
+URIs: https://github.com/TheOSDude1/ForkOS-Updates/releases/download/aggiornamenti/
 Suites: ./
 Signed-By: /usr/share/forkos/aggiornamenti/chiave.asc
