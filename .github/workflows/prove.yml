@@ -46,7 +46,7 @@ jobs:
           name: schermate
           path: risultati
           retention-days: 7
-      - { name: Anteprima 1, run: bash prove/anteprima.sh risultati a-dock a2-dock-uscito a3-dock-dopo-clic }
+      - { name: Anteprima 1, run: bash prove/anteprima.sh risultati f-dock }
       - { name: Anteprima 2, run: bash prove/anteprima.sh risultati b-ricerca c-menu-forkos }
       - { name: Anteprima 3, run: bash prove/anteprima.sh risultati d-menu-desktop d2-menu-a-meta d3-menu-chiude }
       - { name: Anteprima 4, run: bash prove/anteprima.sh risultati e-cerca-attiva e2-cerca-lasciata 3-chiaro }

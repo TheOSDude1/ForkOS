@@ -51,7 +51,7 @@ disable-cancel: false
 disable-cancel-during-exec: false
 EOF
     W=/tmp/casa; mkdir -p "$W/run" "$W/.config" "$W/Documenti" "$W/Immagini" "$W/Musica"; touch "$W/appunti.txt" "$W/lista.md"
-    chmod 700 "$W/run"; install -m 0755 "$0" "$W/prova.sh"; install -m 0755 "$REPO/prove/tocco.py" "$W/tocco.py"
+    chmod 700 "$W/run"; install -m 0755 "$0" "$W/prova.sh"; install -m 0755 "$REPO/prove/tocco.py" "$W/tocco.py"; cp /usr/share/plasma/plasmoids/org.forkos.launcher/contents/ui/DockZoom.qml "$W/"; chmod a+w /usr/share/plasma/plasmoids/org.forkos.launcher/contents/ui/DockZoom.qml
     if [ -e /dev/dri ]; then ls -l /dev/dri; chmod -R a+rw /dev/dri; else echo "::warning::niente /dev/dri: KWin senza OpenGL"; fi
     useradd -d "$W" prova; chown -R prova "$W"
     fastfetch -c /etc/xdg/fastfetch/config.jsonc --pipe > "$OUT/fastfetch.txt" 2>&1; XDG_CONFIG_DIRS=/etc/xdg:/usr/share/kubuntu fastfetch -c /etc/xdg/fastfetch/config.jsonc --pipe 2>&1 | grep -i 'sistema\|build' | sed 's/^/::warning::fastfetch: /'
@@ -108,6 +108,23 @@ sleep 5; shot 1-scuro
 pkill -f menu.py
 t() { python3 tocco.py "$@" || echo "::warning::tocco: $*"; }
 tail -n 4 plasmashell.log | cut -c1-200 | sed 's/^/::warning::plasmashell: /'; pgrep -c plasmashell | sed 's/^/::warning::plasmashell attivi: /'
+# --- dock con e senza ingrandimento: il mouse entra, esce di colpo, rientra, esce piano
+Z=/usr/share/plasma/plasmoids/org.forkos.launcher/contents/ui/DockZoom.qml
+giro() {
+    t muovi 826 700 muovi 826 755; sleep 1.5; shot "f$1-1"
+    t muovi 640 560; sleep 1.5; shot "f$1-2"
+    t muovi 826 755; sleep 1.2
+    t muovi 826 748 muovi 826 740 muovi 826 733 muovi 826 726 muovi 826 718 muovi 826 705 muovi 826 680 muovi 800 620 muovi 700 560; sleep 1.5; shot "f$1-3"
+}
+giro con
+printf 'import QtQuick\nItem { property Item button }\n' > "$Z"
+kquitapp6 plasmashell >/dev/null 2>&1; sleep 2; pkill plasmashell; sleep 1
+plasmashell --no-respawn > plasmashell2.log 2>&1 &
+sleep 15; giro senza
+cp DockZoom.qml "$Z"; kquitapp6 plasmashell >/dev/null 2>&1; sleep 2; pkill plasmashell; sleep 1
+plasmashell --no-respawn > plasmashell.log 2>&1 &
+sleep 15
+convert fcon-1.png fcon-2.png fcon-3.png fsenza-1.png fsenza-2.png fsenza-3.png -crop 700x230+400+570 +repage -append f-dock.png
 # --- dock: ingrandimento, e il clic apre ancora le app
 t muovi 820 700 muovi 826 755; sleep 1.5; shot a-dock
 n0=$(pgrep -fc 'forkos-impostazioni|forkos-software|konsole|firefox|vlc')
