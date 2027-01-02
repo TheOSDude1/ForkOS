@@ -61,10 +61,18 @@ Live information in the corner of the screen, one click away.
 
 - Update ForkOS from Settings, without reinstalling
 - Go back to the previous version with one click
+- Quick search with Windows + Space: apps, files, settings, calculations
+- The dock gently magnifies the icons under the pointer
+- Menus open and close with a light bounce, and there are more animations in the ForkOS apps
+- Only the left sidebar is translucent; the rest of the window is solid
 
 <!-- novita: testo mostrato in Impostazioni > Aggiornamenti
 Aggiornamenti di ForkOS dalle Impostazioni, senza reinstallare
 Ripristino della versione precedente con un clic
+Ricerca veloce con Windows + Spazio: app, file, impostazioni e calcoli
+La dock ingrandisce un po' le icone sotto il puntatore
+Menu con un lieve rimbalzo e più animazioni nelle app di ForkOS
+Trasparente solo la colonna a sinistra, il resto della finestra è pieno
 -->
 
 ## Goals

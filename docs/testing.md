@@ -78,6 +78,19 @@ To try it with an existing user too: Konsole → `forkos-style mac` and `forkos-
 | 5 | Dolphin → Questo computer | One icon for each mounted disk, with a bar and free space; one click opens the disk |
 | 6 | Plug in and open a USB stick | It appears in Questo computer within a few seconds and disappears when ejected |
 
+## ForkOS 1.3.0 — search, dock, animations, transparency
+
+| # | What | Expected result |
+|---|---|---|
+| 1 | File, Note, Impostazioni | Only the left sidebar is translucent, with the blurred background; title bar and content are solid |
+| 2 | Move the pointer over the dock | Nearby icons grow slightly and shrink back when the pointer leaves; clicking, right-clicking and dragging icons work as before |
+| 3 | Right-click on the desktop | The menu opens and closes with a light bounce |
+| 4 | **Windows + Space** | The quick search opens, ready to type; the same keys, Esc or a click outside close it |
+| 5 | Quick search: `fire`, `schermo`, a file name, `12*7,5` | App, settings page, file, result 90 (Enter copies it) |
+| 6 | Impostazioni → click the search box, then click elsewhere or press Esc | The blue outline disappears and typing no longer goes there |
+| 7 | ForkOS logo in the top bar | The menu is detached from the bar and from the left edge |
+| 8 | Date in the top bar | In Italian, e.g. "gio 31 dic" |
+
 ## ForkOS 1.3.0 — updates
 
 | # | What | Expected result |

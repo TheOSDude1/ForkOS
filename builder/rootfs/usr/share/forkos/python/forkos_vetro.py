@@ -93,7 +93,7 @@ def _free_search(engine):
     """Un clic fuori da una casella di testo (o Esc) la lascia, come su macOS.
     Solo per le caselle a una riga: l'area delle note tiene il cursore."""
     from PySide6.QtCore import QEvent, QObject, QPointF, Qt
-    from PySide6.QtGui import QWindow
+    from PySide6.QtQuick import QQuickWindow
 
     class Filter(QObject):
         def eventFilter(self, win, ev):
@@ -117,7 +117,7 @@ def _free_search(engine):
             return False
     f = Filter(engine)
     for w in engine.rootObjects():
-        if isinstance(w, QWindow):
+        if isinstance(w, QQuickWindow):
             w.installEventFilter(f)
 
 
