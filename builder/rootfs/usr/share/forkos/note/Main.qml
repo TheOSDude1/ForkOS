@@ -28,7 +28,9 @@ Window {
     readonly property color red: "#ef4444"
     // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)
     readonly property real glassK: typeof glass !== "undefined" ? glass : 1
-    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
+    color: glassK < 1 ? "transparent" : bg
+    // trasparente è solo la colonna a sinistra, come su macOS: il resto è pieno
+    Rectangle { z: -1; x: sidebar.width; width: win.width - x; height: win.height; color: win.bg }
     readonly property var itLocale: Qt.locale("it_IT")
 
     // ---------- dati ----------
@@ -210,7 +212,7 @@ Window {
         id: sidebar
         width: 220
         anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left
-        color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, 0.45) : win.side
+        color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, win.glassK) : win.side
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.line }
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 12
@@ -338,7 +340,7 @@ Window {
         id: listPane
         width: 290
         anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: sidebar.right
-        color: win.glassK < 1 ? "transparent" : win.bg
+        color: win.bg
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: win.line }
         RowLayout {
             id: listHead

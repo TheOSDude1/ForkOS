@@ -1,5 +1,8 @@
-"""ForkOS (GPL-3.0-or-later): finestre trasparenti con lo sfondo sfocato per le
-app di ForkOS (Impostazioni, Note, Promemoria, Calcolatrice, Centro software).
+"""ForkOS (GPL-3.0-or-later): cose comuni alle app di ForkOS (Impostazioni, Note,
+Promemoria, Calcolatrice, Centro software).
+
+Colonna a sinistra trasparente con lo sfondo sfocato, come su macOS: il resto
+della finestra è pieno (lo disegna il QML di ogni app).
 
 La percentuale è "Transparency" nel gruppo [Style] di forkosrc (0 = piene).
 forkos-style la copia in "TransparencyShown" quando la applica davvero: le app
@@ -50,12 +53,17 @@ def transparency():
     return 20
 
 
+def opacity(t):
+    """dalla percentuale scelta (0-50) a quanto è piena la colonna: 20 -> 0.58"""
+    return max(0.3, 1 - t * 0.021)
+
+
 def prepare(engine):
-    """prima di caricare il QML: canale alfa e opacità ("glass", 0.5-1)"""
+    """prima di caricare il QML: canale alfa e opacità della colonna ("glass")"""
     from PySide6.QtQuick import QQuickWindow
     ok = _blur_function() is not None
     QQuickWindow.setDefaultAlphaBuffer(ok)
-    engine.rootContext().setContextProperty("glass", 1 - transparency() / 100 if ok else 1.0)
+    engine.rootContext().setContextProperty("glass", opacity(transparency()) if ok else 1.0)
     engine.rootContext().setContextProperty("glassAvailable", ok)
     if ok:
         _follow(engine)
@@ -75,14 +83,49 @@ def _follow(engine):
         t = transparency()
         if t != shown[0]:
             shown[0] = t
-            engine.rootContext().setContextProperty("glass", 1 - t / 100)
+            engine.rootContext().setContextProperty("glass", opacity(t))
             blur(engine)
     timer.timeout.connect(check)
     watcher.directoryChanged.connect(lambda _path: timer.start())
 
 
+def _free_search(engine):
+    """Un clic fuori da una casella di testo (o Esc) la lascia, come su macOS.
+    Solo per le caselle a una riga: l'area delle note tiene il cursore."""
+    from PySide6.QtCore import QEvent, QObject, QPointF, Qt
+    from PySide6.QtGui import QWindow
+
+    class Filter(QObject):
+        def eventFilter(self, win, ev):
+            kind = ev.type()
+            if kind not in (QEvent.Type.MouseButtonPress, QEvent.Type.ShortcutOverride):
+                return False
+            item = win.activeFocusItem()
+            if item is None or not item.inherits("QQuickTextInput"):
+                return False
+            # ShortcutOverride arriva prima di tutto, anche dove Esc è una scorciatoia
+            if kind == QEvent.Type.ShortcutOverride:
+                if ev.key() == Qt.Key.Key_Escape:
+                    item.setFocus(False)
+                return False
+            # la cornice della casella è il suo contenitore: lì dentro si continua a scrivere
+            box = item.parentItem() or item
+            p = box.mapFromScene(QPointF(ev.position()))
+            if not (0 <= p.x() <= box.width() and 0 <= p.y() <= box.height() and box.height() < 80) \
+                    and not item.contains(item.mapFromScene(QPointF(ev.position()))):
+                item.setFocus(False)
+            return False
+    f = Filter(engine)
+    for w in engine.rootObjects():
+        if isinstance(w, QWindow):
+            w.installEventFilter(f)
+
+
 def blur(engine, on=None):
     """dopo il caricamento: sfoca lo sfondo dietro le finestre dell'app"""
+    if on is None and not getattr(engine, "_forkos_caselle", False):
+        engine._forkos_caselle = True
+        _free_search(engine)
     fn = _blur_function()
     if fn is None:
         return

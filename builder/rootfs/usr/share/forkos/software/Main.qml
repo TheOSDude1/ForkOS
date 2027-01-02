@@ -21,7 +21,7 @@ Window {
     readonly property color accent: pal.highlight
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color side: dark ? "#1d2027" : "#f1f3f7"
-    readonly property color group: glassK < 1 ? (dark ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : Qt.rgba(0.42, 0.46, 0.56, 0.15)) : dark ? "#1f2229" : "#eef0f4"
+    readonly property color group: dark ? "#1f2229" : "#eef0f4"
     readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.06, 0.08, 0.12, 0.10)
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
@@ -30,7 +30,9 @@ Window {
     readonly property color tint: Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.26 : 0.16)
     // finestra trasparente con lo sfondo sfocato (vedi python/forkos_vetro.py)
     readonly property real glassK: typeof glass !== "undefined" ? glass : 1
-    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
+    color: glassK < 1 ? "transparent" : bg
+    // trasparente è solo la colonna a sinistra, come su macOS: il resto è pieno
+    Rectangle { z: -1; x: sideBar.width; width: win.width - x; height: win.height; color: win.bg }
 
     // ---------- dati ----------
     property var apps: []                  // catalogo (senza descrizioni)
@@ -243,14 +245,37 @@ Window {
     Shortcut { sequence: "Ctrl+F"; onActivated: search.focusField() }
     Shortcut { sequence: "Esc"; onActivated: { if (sheet.visible) sheet.close(); else back(); } }
 
+    // i riquadri della pagina salgono al loro posto uno dopo l'altro
+    Component {
+        id: riseComponent
+        Translate {
+            id: rt
+            property int delay: 0
+            y: 14
+            property var run: SequentialAnimation {
+                running: true
+                PauseAnimation { duration: rt.delay }
+                NumberAnimation { target: rt; property: "y"; to: 0; duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            }
+        }
+    }
+    function rise(page) {
+        if (!page) return;
+        for (var i = 0, n = 0; i < page.children.length; i++) {
+            var c = page.children[i];
+            if (c.visible && c.transform.length === 0) c.transform = [riseComponent.createObject(c, { delay: Math.min(n++, 8) * 28 })];
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
         // ---------------------------------------------------------- barra a sinistra
         Rectangle {
+            id: sideBar
             Layout.preferredWidth: 240; Layout.fillHeight: true
-            color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, 0.45) : win.side
+            color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, win.glassK) : win.side
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 14
                 spacing: 2
@@ -310,7 +335,7 @@ Window {
                                          : win.page === "aggiornamenti" ? pAggiornamenti
                                          : win.page.indexOf("cat:") === 0 ? pCat
                                          : win.page.indexOf("app:") === 0 ? pApp : null
-                        onLoaded: { item.opacity = 0; item.x = 14; fadeIn.restart(); }
+                        onLoaded: { item.opacity = 0; item.x = 14; win.rise(item); fadeIn.restart(); }
                         ParallelAnimation {
                             id: fadeIn
                             NumberAnimation { target: pageLoader.item; property: "opacity"; to: 1; duration: 220 }
@@ -711,7 +736,13 @@ Window {
         readonly property bool on: win.cat === pid || (pid === "scopri" && win.cat === "cerca")
         Layout.fillWidth: true; height: 34; radius: 10
         color: "transparent"
-        Rectangle { anchors.fill: parent; radius: 10; color: si.on ? win.tint : (siArea.containsMouse ? Qt.rgba(win.ink.r, win.ink.g, win.ink.b, 0.05) : "transparent") }
+        Rectangle { anchors.fill: parent; radius: 10; color: !si.on && siArea.containsMouse ? Qt.rgba(win.ink.r, win.ink.g, win.ink.b, 0.05) : "transparent"; Behavior on color { ColorAnimation { duration: 140 } } }
+        Rectangle {
+            anchors.fill: parent; radius: 10; color: win.tint
+            opacity: si.on ? 1 : 0; scale: si.on ? 1 : 0.92
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+            Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+        }
         Rectangle { visible: si.on; x: -6; y: 8; width: 3; height: parent.height - 16; radius: 2; color: win.accent }
         Rectangle {
             id: chipIc
@@ -870,8 +901,8 @@ Window {
         color: btn.danger ? (ba.containsMouse ? "#dc2626" : "#ef4444")
              : btn.primary ? (ba.containsMouse ? Qt.darker(win.accent, 1.1) : win.accent)
              : (ba.containsMouse ? Qt.darker(win.chip, 1.06) : win.chip)
-        scale: ba.pressed ? 0.96 : 1
-        Behavior on scale { NumberAnimation { duration: 90 } }
+        scale: ba.pressed ? 0.93 : 1
+        Behavior on scale { SpringAnimation { spring: 5; damping: 0.34; epsilon: 0.003 } }
         Text { id: bt2; anchors.centerIn: parent; text: btn.text; color: btn.primary || btn.danger ? "white" : win.ink; font.pixelSize: 13; font.weight: Font.DemiBold }
         MouseArea { id: ba; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
     }

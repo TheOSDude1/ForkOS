@@ -19,7 +19,7 @@ ColumnLayout {
         Layout.leftMargin: 4
         Text { text: Qt.formatTime(v.today, "HH:mm"); font.family: "Inter"; font.pixelSize: 34; font.weight: Font.Light; color: th.ink }
         Text {
-            text: { var s = Qt.formatDate(v.today, "dddd d MMMM"); return s.charAt(0).toUpperCase() + s.slice(1); }
+            text: { var s = v.today.toLocaleDateString(Qt.locale("it_IT"), "dddd d MMMM"); return s.charAt(0).toUpperCase() + s.slice(1); }
             font.pixelSize: 13; color: th.ink2
         }
     }

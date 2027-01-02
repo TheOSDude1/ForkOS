@@ -260,6 +260,11 @@ def build_svg(c, acc):
         for d, path in list(chev.items()) + [("plus", plus), ("minus", minus)]:
             s.whole("arrow-%s-%s" % (d, st),
                     '<rect width="20" height="20" fill="#000" fill-opacity="0"/><path d="%s" fill="none" stroke="%s" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' % (path, col))
+
+    # sfondo pieno delle barre, per il tema con la sola colonna trasparente
+    for st in ("normal", "focused", "pressed", "toggled", "disabled"):
+        x, y = s.slot(P, P)
+        s.add('<rect id="barra-%s" x="%g" y="%g" width="%g" height="%g" fill="%s"/>' % (st, x, y, P, P, c["window"]))
     return s.text()
 
 
@@ -534,7 +539,8 @@ indicator.element=resize-grip
 [Toolbar]
 inherits=PanelButtonCommand
 frame=false
-interior=false
+interior=%(glass)s
+interior.element=barra
 indicator.element=toolbar
 indicator.size=5
 text.margin=0
@@ -668,7 +674,8 @@ frame.right=0
 [MenuBar]
 inherits=PanelButtonCommand
 frame=false
-interior=false
+interior=%(glass)s
+interior.element=barra
 frame.expansion=0
 
 [MenuBarItem]
@@ -709,11 +716,12 @@ text.margin=0
 [StatusBar]
 inherits=GenericFrame
 frame=false
-interior=false
+interior=%(glass)s
+interior.element=barra
 
 [Window]
 interior=false
-""" % dict(menu=menu, item=item, transp=transp, ba="a6" if transp else "", dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
+""" % dict(menu=menu, item=item, transp=transp, ba="", glass=str(transp > 0).lower(), dark=str(dark).lower(), window=c["window"], base=c["base"], alt=c["alt"], btn=c["btn"],
            light=mix("#ffffff", c["btn"], 0.5), midlight=mix("#ffffff", c["btn"], 0.2),
            darkc=c["border"], mid=c["border"], acc=acc, text=text,
            disabled=mix(text, c["window"], 0.45), tiptext=c["tiptext"],
@@ -729,17 +737,22 @@ def main():
     ap.add_argument("--transparency", type=int, default=0)      # 0-50 %
     a = ap.parse_args()
     acc = hexc(rgb(a.accent))
-    transp = max(0, min(50, a.transparency))
+    # la stessa scala di python/forkos_vetro.py
+    glass = min(70, round(max(0, min(50, a.transparency)) * 2.1))
     for name, mode in (("ForkOS", "light"), ("ForkOSLight", "light"), ("ForkOSDark", "dark")):
         c = PALETTES[mode]
         # nello scuro il colore è un po' più chiaro, come nello schema ForkOSDark
         ac = acc if mode == "light" else mix("#ffffff", acc, 0.12)
-        d = os.path.join(a.out, name)
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, name + ".svg"), "w") as f:
-            f.write(build_svg(c, ac))
-        with open(os.path.join(d, name + ".kvconfig"), "w") as f:
-            f.write(build_config(c, ac, a.radius, mode == "dark", transp))
+        # Finestre piene per tutti; la versione "Vetro" (solo per Dolphin, vedi
+        # [Applications] in kvantum.kvconfig) ha trasparente la colonna a
+        # sinistra, con le barre e i file su fondo pieno, come su macOS.
+        for theme, t in ((name, 0), (name + "Vetro", glass)):
+            d = os.path.join(a.out, theme)
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, theme + ".svg"), "w") as f:
+                f.write(build_svg(c, ac))
+            with open(os.path.join(d, theme + ".kvconfig"), "w") as f:
+                f.write(build_config(c, ac, a.radius, mode == "dark", t))
 
 
 if __name__ == "__main__":

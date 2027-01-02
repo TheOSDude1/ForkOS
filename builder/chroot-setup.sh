@@ -376,9 +376,8 @@ ls /usr/lib/*/qt6/qml/org/kde/layershell/qmldir >/dev/null 2>&1 \
 # Stile ForkOS per le app (Kvantum): pulsanti e caselle arrotondati, colore blu di serie
 log "Tema Kvantum ForkOS"
 /usr/libexec/forkos/forkos-kvantum /usr/share/Kvantum --accent "#2563EB" --radius 12 --transparency 20
-# finestre trasparenti: barra del titolo al 20% (di serie) e sfocatura nelle app ForkOS
-/usr/libexec/forkos/forkos-vetro /usr/share/aurorae/themes 20
-grep -q 'id="mask-center"' /usr/share/aurorae/themes/ForkOS-Dark-T20/decoration.svg
+test -f /usr/share/Kvantum/ForkOSDarkVetro/ForkOSDarkVetro.kvconfig
+# colonna trasparente: sfocatura nelle app ForkOS
 python3 /usr/share/forkos/python/forkos_vetro.py || echo "::warning::Sfocatura non disponibile nelle app ForkOS (libKF6WindowSystem)"
 python3 - <<'PY' || echo "::warning::Configurazione di fastfetch non valida"
 import re, json

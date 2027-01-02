@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+"""ForkOS (GPL-3.0-or-later): cerca file e cartelle per nome nella cartella
+personale, per la ricerca veloce. Stampa un elenco JSON, i migliori per primi.
+Niente indice: si guarda al momento, al massimo per qualche decimo di secondo."""
+import json
+import os
+import sys
+import time
+import unicodedata
+
+LIMIT = 6
+SECONDS = 0.6
+SKIP = {"node_modules", "__pycache__", "snap"}
+
+
+def plain(t):
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if not unicodedata.combining(c))
+
+
+def search(words, home):
+    end, found, level = time.monotonic() + SECONDS, [], [home]
+    depth = 0
+    while level and time.monotonic() < end:
+        deeper = []
+        for d in level:
+            if time.monotonic() > end:
+                break
+            try:
+                entries = list(os.scandir(d))
+            except OSError:
+                continue
+            for e in entries:
+                if e.name.startswith(".") or e.name in SKIP:
+                    continue
+                try:
+                    folder = e.is_dir(follow_symlinks=False)
+                except OSError:
+                    continue
+                if folder:
+                    deeper.append(e.path)
+                name = plain(e.name)
+                if all(w in name for w in words):
+                    # prima i nomi che iniziano così, poi i più vicini alla cartella personale
+                    found.append((0 if name.startswith(words[0]) else 1, depth, len(name), e.name, e.path, folder))
+        level, depth = deeper, depth + 1
+    found.sort()
+    return [{"name": f[3], "path": f[4], "folder": f[5],
+             "where": "Cartella personale" if os.path.dirname(f[4]) == home else os.path.relpath(os.path.dirname(f[4]), home)}
+            for f in found[:LIMIT]]
+
+
+if __name__ == "__main__":
+    words = plain(" ".join(sys.argv[1:])).split()
+    print(json.dumps(search(words, os.path.expanduser("~")) if words else [], ensure_ascii=False))

@@ -1,6 +1,6 @@
 [org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__ForkOS-Dark-T20
+theme=__aurorae__svg__ForkOS-Dark
 ButtonsOnLeft=
 ButtonsOnRight=IAX
 BorderSize=Normal
@@ -13,6 +13,8 @@ magiclampEnabled=true
 squashEnabled=false
 forkos_springEnabled=true
 scaleEnabled=false
+# menu e suggerimenti li anima forkos_spring, con un lieve rimbalzo
+fadingpopupsEnabled=false
 glideEnabled=false
 # la finestra scivola nella zona quando la agganci a un bordo
 maximizeEnabled=true

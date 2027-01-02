@@ -7,7 +7,7 @@
 #   forkos-style dark      aspetto scuro
 #   forkos-style accent "#2563EB"   colore di pulsanti, selezioni e caselle
 #   forkos-style radius 12          arrotondamento dei controlli (8, 12 o 18)
-#   forkos-style transparency 20    trasparenza delle finestre (0-50 %)
+#   forkos-style transparency 20    trasparenza della colonna a sinistra (0-50 %)
 #   forkos-style status    mostra lo stile attuale
 set -eu
 
@@ -44,18 +44,10 @@ RUN="${XDG_RUNTIME_DIR:-/tmp}"
 TIMES="${XDG_CACHE_HOME:-$HOME/.cache}/forkos/durata-aspetto"
 now() { date +%s%3N; }
 
-# Barra del titolo: piena, oppure trasparente come il resto della finestra.
-# deco_prepare crea il tema se manca, deco_apply lo attiva.
+# Barra del titolo: sempre piena (è trasparente solo la colonna a sinistra).
 deco_prepare() {
     if [ "$1" = dark ]; then deco=ForkOS-Dark; else deco=ForkOS; fi
-    t=$(get Transparency 20)
     themes="${XDG_DATA_HOME:-$HOME/.local/share}/aurorae/themes"
-    if [ "$t" -gt 0 ] 2>/dev/null; then
-        if [ ! -d "/usr/share/aurorae/themes/$deco-T$t" ] && [ ! -d "$themes/$deco-T$t" ]; then
-            /usr/libexec/forkos/forkos-vetro "$themes" "$t" || t=0
-        fi
-        if [ "$t" -gt 0 ]; then deco="$deco-T$t"; fi
-    fi
 }
 deco_apply() {
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
@@ -63,9 +55,9 @@ deco_apply() {
     dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure || true
 }
 deco_clean() {
-    # via le versioni delle percentuali provate prima (solo quelle create qui sopra)
+    # via i temi trasparenti creati dalle versioni fino alla 1.2.9
     for d in "$themes"/ForkOS-T[0-9]* "$themes"/ForkOS-Dark-T[0-9]*; do
-        case "$d" in *-T"$t") ;; *) [ ! -d "$d" ] || rm -r "$d" ;; esac
+        [ ! -d "$d" ] || rm -r "$d"
     done
 }
 
@@ -77,7 +69,8 @@ kvantum_write() {
     fi
     mkdir -p "$HOME/.config/Kvantum"
     if [ "$1" = dark ]; then k=ForkOSDark; else k=ForkOSLight; fi
-    printf '[General]\ntheme=%s\n' "$k" > "$HOME/.config/Kvantum/kvantum.kvconfig"
+    # Dolphin: colonna a sinistra trasparente, il resto pieno
+    printf '[General]\ntheme=%s\n\n[Applications]\n%sVetro=dolphin\n' "$k" "$k" > "$HOME/.config/Kvantum/kvantum.kvconfig"
 }
 
 # KDE ricarica lo stile delle app aperte solo se il NOME dello stile cambia.
@@ -153,9 +146,20 @@ apply_controls() {
     printf '%s\n' "$want" > "$RUN/forkos-aspetto"
 }
 
+# Dopo un aggiornamento: una volta sola, porta l'aspetto scelto alla versione nuova
+migrate() {
+    [ "$(get Edizione 0)" != 2 ] || return 0
+    rm -f "$RUN/forkos-aspetto"
+    if [ -f "$HOME/.config/Kvantum/kvantum.kvconfig" ] || grep -qs -- '-T[0-9]' "$HOME/.config/kwinrc"; then
+        apply_appearance "$(get Appearance dark)"
+    fi
+    set_ Edizione 2
+}
+
 case "${1:-}" in
     mac|windows) apply_layout "$1" ;;
     tray)
+        migrate
         apply_tray "${2:-0}"
         /usr/libexec/forkos/forkos-desktop widgets-check >/dev/null 2>&1 || true ;;
     toggle) if [ "$(get Mode mac)" = mac ]; then apply_layout windows; else apply_layout mac; fi ;;

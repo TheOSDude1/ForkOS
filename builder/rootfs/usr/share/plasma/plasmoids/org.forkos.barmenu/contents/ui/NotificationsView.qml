@@ -84,7 +84,7 @@ ColumnLayout {
         if (s < 60) return "adesso";
         if (s < 3600) return Math.floor(s / 60) + " min fa";
         if (s < 86400) return Math.floor(s / 3600) + " h fa";
-        return Qt.formatDate(d, "d MMM");
+        return d.toLocaleDateString(Qt.locale("it_IT"), "d MMM");
     }
     Foot {
         th: v.th

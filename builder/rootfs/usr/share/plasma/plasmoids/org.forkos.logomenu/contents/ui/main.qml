@@ -69,7 +69,7 @@ PlasmoidItem {
         onLoaded: {
             item.menuRoot = root;
             item.edge = Qt.binding(() => Plasmoid.location);
-            item.visualParent = Qt.binding(() => root.compactRepresentationItem);
+            item.anchorItem = Qt.binding(() => root.compactRepresentationItem);
         }
     }
     function toggleMenu() {

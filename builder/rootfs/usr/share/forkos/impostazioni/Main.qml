@@ -23,7 +23,7 @@ Window {
     property color accent: pal.highlight
     readonly property color bg: dark ? "#16181e" : "#fcfcfe"
     readonly property color side: dark ? "#1d2027" : "#f1f3f7"
-    readonly property color group: glassK < 1 ? (dark ? Qt.rgba(0.5, 0.53, 0.61, 0.13) : Qt.rgba(0.42, 0.46, 0.56, 0.15)) : dark ? "#1f2229" : "#eef0f4"
+    readonly property color group: dark ? "#1f2229" : "#eef0f4"
     readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0.06, 0.08, 0.12, 0.10)
     readonly property color ink: dark ? "#eceef3" : "#15171c"
     readonly property color ink2: dark ? "#8a909c" : "#6b7280"
@@ -36,7 +36,9 @@ Window {
     readonly property bool canGlass: typeof glassAvailable !== "undefined" && glassAvailable
     readonly property int transparency: prefs.transparency === undefined ? 20 : prefs.transparency
     readonly property real glassK: canGlass ? glass : 1
-    color: Qt.rgba(bg.r, bg.g, bg.b, glassK)
+    color: glassK < 1 ? "transparent" : bg
+    // trasparente è solo la colonna a sinistra, come su macOS: il resto è pieno
+    Rectangle { z: -1; x: sideBar.width; width: win.width - x; height: win.height; color: win.bg }
     readonly property var accents: ["#2563EB", "#7C3AED", "#DB2777", "#DC2626", "#EA580C", "#CA8A04", "#16A34A", "#0891B2", "#475569"]
 
     // ---------- stato ----------
@@ -226,6 +228,28 @@ Window {
     function kde(kcm) { sys.open("kcmshell6 " + kcm); }
     function gb(n) { return (n / 1073741824).toFixed(n > 100 * 1073741824 ? 0 : 1) + " GB"; }
 
+    // i riquadri della pagina salgono al loro posto uno dopo l'altro
+    Component {
+        id: riseComponent
+        Translate {
+            id: rt
+            property int delay: 0
+            y: 14
+            property var run: SequentialAnimation {
+                running: true
+                PauseAnimation { duration: rt.delay }
+                NumberAnimation { target: rt; property: "y"; to: 0; duration: 300; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            }
+        }
+    }
+    function rise(page) {
+        if (!page) return;
+        for (var i = 0, n = 0; i < page.children.length; i++) {
+            var c = page.children[i];
+            if (c.visible && c.transform.length === 0) c.transform = [riseComponent.createObject(c, { delay: Math.min(n++, 8) * 28 })];
+        }
+    }
+
     // ---------- struttura ----------
     RowLayout {
         anchors.fill: parent
@@ -233,9 +257,10 @@ Window {
 
         // barra a sinistra: sempre uguale
         Rectangle {
+            id: sideBar
             Layout.fillHeight: true
             Layout.preferredWidth: 250
-            color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, 0.45) : win.side
+            color: win.glassK < 1 ? Qt.rgba(win.side.r, win.side.g, win.side.b, win.glassK) : win.side
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 14
                 spacing: 2
@@ -255,6 +280,19 @@ Window {
                         return out;
                     }
                     highlightFollowsCurrentItem: false
+                    // la voce scelta: il riquadro scorre da una all'altra
+                    readonly property real chosenY: {
+                        for (var i = 0, y = 0; i < model.length; i++) { if (model[i] && model[i].id === win.cat) return y; y += model[i] ? 36 : 17; }
+                        return -1;
+                    }
+                    Rectangle {
+                        z: -1
+                        visible: sideList.chosenY >= 0
+                        width: sideList.width; height: 34; radius: 10; color: win.tint
+                        y: Math.max(0, sideList.chosenY) + 1
+                        Behavior on y { enabled: sideList.chosenY >= 0; NumberAnimation { duration: 380; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+                        Rectangle { x: -6; y: 8; width: 3; height: 18; radius: 1.5; color: win.accent }
+                    }
                     delegate: Item {
                         width: sideList.width
                         height: modelData ? 36 : 17
@@ -263,13 +301,8 @@ Window {
                             visible: !!modelData
                             anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: 1
                             radius: 10
-                            color: modelData && win.cat === modelData.id ? win.tint : (sideArea.containsMouse ? Qt.rgba(win.ink.r, win.ink.g, win.ink.b, 0.05) : "transparent")
+                            color: modelData && win.cat !== modelData.id && sideArea.containsMouse ? Qt.rgba(win.ink.r, win.ink.g, win.ink.b, 0.05) : "transparent"
                             Behavior on color { ColorAnimation { duration: 140 } }
-                            Rectangle {
-                                width: 3; radius: 1.5; height: parent.height - 16; anchors.verticalCenter: parent.verticalCenter; x: -6
-                                color: win.accent
-                                visible: modelData && win.cat === modelData.id
-                            }
                             RowLayout {
                                 anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
                                 spacing: 10
@@ -329,12 +362,12 @@ Window {
                         id: pageLoader
                         Layout.fillWidth: true
                         sourceComponent: win.pageComponent(win.page)
-                        onLoaded: { slideIn.restart(); flick.contentY = 0; }
+                        onLoaded: { slideIn.restart(); win.rise(item); flick.contentY = 0; }
                         transform: Translate { id: pageT }
                         ParallelAnimation {
                             id: slideIn
                             NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 200 }
-                            NumberAnimation { target: pageT; property: "x"; from: win.goingBack ? -26 : 26; to: 0; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+                            NumberAnimation { target: pageT; property: "x"; from: win.goingBack ? -26 : win.stack.length > 1 ? 26 : 0; to: 0; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
                         }
                     }
                 }
@@ -651,8 +684,8 @@ Window {
             Group {
                 Row2 { title: "Colore e forma dei controlli"; sub: "Pulsanti, selezioni e caselle"; nav: true; onClicked: win.push("colore")
                     Rectangle { width: 18; height: 18; radius: 9; color: win.prefs.accent || win.accent } }
-                Row2 { title: "Trasparenza delle finestre"
-                    sub: win.transparency > 0 ? win.transparency + "% · con lo sfondo sfocato dietro" : "Spenta: finestre piene"
+                Row2 { title: "Trasparenza della colonna a sinistra"
+                    sub: win.transparency > 0 ? win.transparency + "% · lo sfondo sfocato si vede nelle app di ForkOS e in File" : "Spenta: colonna piena"
                     Slider2 { from: 0; to: 50
                         Component.onCompleted: value = win.transparency
                         onMoved: (v) => { var p = JSON.parse(JSON.stringify(win.prefs)); p.transparency = Math.round(v); win.prefs = p; }
@@ -838,7 +871,7 @@ Window {
                         anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 16
                         BatteryIcon { anchors.verticalCenter: parent.verticalCenter; size: 18; ink: win.ink; percent: win.prefs.batteryPercent || "in"
                             level: batPage.st.available ? batPage.st.value : 76; charging: !!batPage.st.charging }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(new Date(), "ddd d MMM  HH:mm"); color: win.ink; font.pixelSize: 13 }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: new Date().toLocaleString(Qt.locale("it_IT"), "ddd d MMM  HH:mm"); color: win.ink; font.pixelSize: 13 }
                     }
                 }
             }
@@ -1285,7 +1318,7 @@ Window {
             function when(t) {
                 if (!t) return "Mai controllato";
                 var d = new Date(t * 1000), h = Qt.formatTime(d, "HH:mm");
-                return "Ultimo controllo: " + (d.toDateString() === new Date().toDateString() ? "oggi alle " + h : Qt.formatDate(d, "d MMMM") + " alle " + h);
+                return "Ultimo controllo: " + (d.toDateString() === new Date().toDateString() ? "oggi alle " + h : d.toLocaleDateString(Qt.locale("it_IT"), "d MMMM") + " alle " + h);
             }
             Group {
                 Item {
@@ -1682,12 +1715,14 @@ Window {
         opacity: enabled ? 1 : 0.5
         Behavior on color { ColorAnimation { duration: 160 } }
         Rectangle {
-            width: 20; height: 20; radius: 10; y: 4
+            // tenuto premuto si allarga, come sui telefoni
+            width: swArea.pressed ? 25 : 20; height: 20; radius: 10; y: 4
+            Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             x: sw.on ? sw.width - width - 4 : 4
             color: "white"
             Behavior on x { SpringAnimation { spring: 4.5; damping: 0.32; epsilon: 0.3 } }
         }
-        MouseArea { anchors.fill: parent; onClicked: { sw.on = !sw.on; sw.toggled(sw.on); } }
+        MouseArea { id: swArea; anchors.fill: parent; onClicked: { sw.on = !sw.on; sw.toggled(sw.on); } }
     }
     component Check2: Rectangle {
         property bool on: false
@@ -1705,8 +1740,8 @@ Window {
         width: Math.max(84, bt.implicitWidth + 28); height: 32
         radius: Number(win.prefs.radius || 12)
         color: primary ? win.accent : win.chip
-        scale: ba.pressed ? 0.96 : 1
-        Behavior on scale { NumberAnimation { duration: 90 } }
+        scale: ba.pressed ? 0.93 : 1
+        Behavior on scale { SpringAnimation { spring: 5; damping: 0.34; epsilon: 0.003 } }
         Text { id: bt; anchors.centerIn: parent; text: btn.busy ? "…" : btn.text; color: btn.primary ? "white" : win.ink; font.pixelSize: 13; font.weight: Font.Medium }
         MouseArea { id: ba; anchors.fill: parent; onClicked: btn.clicked() }
     }

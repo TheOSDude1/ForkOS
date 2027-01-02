@@ -132,12 +132,52 @@ PlasmoidItem {
         onStatusChanged: if (status === Loader.Error) console.warn("forkos-launcher: menu ForkOS non caricato")
     }
 
+    // dock in stile macOS: icone che si ingrandiscono un po' sotto il puntatore
+    Loader {
+        id: zoom
+        active: !root.windowsBar && !!root.compactRepresentationItem
+        source: "DockZoom.qml"
+        onLoaded: item.button = root.compactRepresentationItem
+        onStatusChanged: if (status === Loader.Error) console.warn("forkos-launcher: ingrandimento della dock non caricato")
+    }
+
+    // ricerca veloce (Windows + Spazio): "forkos-cerca attendi" finisce quando
+    // arriva la scorciatoia, poi si torna subito in attesa
+    readonly property string waitCmd: "/usr/libexec/forkos/forkos-cerca attendi"
+    readonly property string fileCmd: "/usr/libexec/forkos/forkos-cerca-file "
+    property var fileQueries: ({})
+    Loader {
+        id: quick
+        source: "Cerca.qml"
+        onLoaded: {
+            item.apps = Qt.binding(() => root.apps);
+            item.launch.connect((f) => root.launch(f));
+            item.run.connect((c) => { if (runner.item) runner.item.run(c); });
+            item.appsWanted.connect(() => root.refresh());
+            item.filesWanted.connect((q) => { var c = root.fileCmd + root.sq(q); root.fileQueries[c] = q; if (runner.item) runner.item.run(c); });
+        }
+        onStatusChanged: if (status === Loader.Error) console.warn("forkos-launcher: ricerca veloce non caricata")
+    }
+    Timer { id: waitLater; interval: 5000; onTriggered: if (runner.item) runner.item.run(root.waitCmd) }
+
     Loader { id: runner; source: "Runner.qml" }
     Loader { id: user; source: "User.qml" }
     Connections {
         target: runner.item
         function onOutput(cmd, out) {
-            if (cmd.indexOf("forkos-apps") >= 0) {
+            if (cmd === root.waitCmd) {
+                if (out.trim() === "apri") {
+                    Qt.callLater(() => { if (runner.item) runner.item.run(root.waitCmd); });
+                    if (quick.item) {
+                        quick.item.screenOf = root.compactRepresentationItem ? root.compactRepresentationItem.Window.window : null;
+                        root.expanded = false;
+                        quick.item.toggle();
+                    } else if (runner.item) runner.item.run("setsid -f krunner >/dev/null 2>&1");
+                } else waitLater.restart();
+            } else if (cmd.indexOf(root.fileCmd) === 0) {
+                try { if (quick.item) quick.item.setFiles(root.fileQueries[cmd], JSON.parse(out)); } catch (e) {}
+                delete root.fileQueries[cmd];
+            } else if (cmd.indexOf("forkos-apps") >= 0) {
                 try { root.apps = JSON.parse(out); } catch (e) { console.warn("ForkOS: elenco app non valido", e); }
             } else if (cmd === root.helper + " menu") {
                 try { root.arrangement = JSON.parse(out); } catch (e) {}
@@ -162,7 +202,7 @@ PlasmoidItem {
             + "dbus-send --session --print-reply --dest=org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt.promptShutDown >/dev/null 2>&1 && exit 0; sleep 0.3; done; exit 1'");
     }
     onExpandedChanged: { if (compactRepresentationItem && compactRepresentationItem.placeAnchor) compactRepresentationItem.placeAnchor(); openFolder = ""; picking = ""; if (expanded) { query = ""; refresh(); refreshPins(); } }
-    Component.onCompleted: { refresh(); if (runner.item) runner.item.run(helper + " menu"); }
+    Component.onCompleted: { refresh(); if (runner.item) { runner.item.run(helper + " menu"); runner.item.run(waitCmd); } }
 
     compactRepresentation: MouseArea {
         id: btn

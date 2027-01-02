@@ -124,7 +124,7 @@ Item {
             Text {
                 visible: ["calendar", "island", "weather", "appmenu"].indexOf(key) >= 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: key === "calendar" ? Qt.formatDate(new Date(), "ddd d MMM") + "  " + Qt.formatTime(new Date(), "HH:mm")
+                text: key === "calendar" ? new Date().toLocaleDateString(Qt.locale("it_IT"), "ddd d MMM") + "  " + Qt.formatTime(new Date(), "HH:mm")
                     : key === "weather" ? (root.st.preview.weather.temp !== undefined ? root.st.preview.weather.temp + "°" : "Meteo")
                     : key === "island" ? "Fork Island" : "File  Modifica  Vista"
                 color: pill ? "white" : root.ed.ink; font.pixelSize: 13

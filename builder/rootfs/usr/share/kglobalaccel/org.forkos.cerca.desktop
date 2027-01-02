@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ricerca veloce
+Name[en]=Quick search
+Comment=Cerca app, file e impostazioni
+Exec=/usr/libexec/forkos/forkos-cerca
+Icon=search
+X-KDE-Shortcuts=Meta+Space

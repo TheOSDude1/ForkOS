@@ -26,7 +26,7 @@ PlasmoidItem {
     readonly property bool hideMe: !panelOpen && (kind === "devices" ? devs.length === 0 : kind === "battery" ? !batt.available : false)
     Plasmoid.status: hideMe ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
 
-    toolTipMainText: kind === "calendar" ? Qt.formatDate(now, "dddd d MMMM yyyy")
+    toolTipMainText: kind === "calendar" ? now.toLocaleDateString(Qt.locale("it_IT"), "dddd d MMMM yyyy")
                    : kind === "network" ? "Reti" : kind === "devices" ? "Dischi e dispositivi"
                    : kind === "stato" ? "Stato" : kind === "battery" ? "Batteria" : kind === "weather" ? "Meteo" : "Notifiche"
     toolTipSubText: kind === "network" ? netSummary : kind === "battery" ? batteryText
@@ -324,7 +324,7 @@ PlasmoidItem {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: clock.twoLines ? Qt.formatTime(root.now, "HH:mm")
-                                         : Qt.formatDate(root.now, "ddd d MMM") + "  " + Qt.formatTime(root.now, "HH:mm")
+                                         : root.now.toLocaleDateString(Qt.locale("it_IT"), "ddd d MMM") + "  " + Qt.formatTime(root.now, "HH:mm")
                     font.family: "Inter"; font.pixelSize: clock.twoLines ? 13 : 13; font.weight: Font.Medium
                     color: Kirigami.Theme.textColor
                 }

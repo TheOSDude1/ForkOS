@@ -1,0 +1,24 @@
+#!/bin/sh
+# ForkOS (GPL-3.0-or-later): ricerca veloce (Windows + Spazio).
+# La finestra è di plasmashell (org.forkos.launcher, Cerca.qml), così si apre
+# subito; i due si parlano con un "tubo" nella cartella privata della sessione.
+#   forkos-cerca            apre o chiude la ricerca (lo esegue la scorciatoia)
+#   forkos-cerca attendi    aspetta la prossima richiesta (lo esegue plasmashell)
+set -u
+dir=${XDG_RUNTIME_DIR:?}
+pipe=$dir/forkos-cerca
+[ -p "$pipe" ] || { rm -f "$pipe"; mkfifo -m 600 "$pipe"; } 2>/dev/null
+
+if [ "${1:-}" = attendi ]; then
+    # quello rimasto da un plasmashell chiuso ruberebbe la richiesta
+    old=$(cat "$pipe.pid" 2>/dev/null || true)
+    case "$old" in ''|*[!0-9]*) ;; *)
+        if tr '\0' ' ' < "/proc/$old/cmdline" 2>/dev/null | grep -q 'forkos-cerca attendi'; then kill "$old" 2>/dev/null; fi ;;
+    esac
+    echo $$ > "$pipe.pid"
+    read -r msg < "$pipe" || msg=
+    echo "$msg"
+else
+    # se nessuno ascolta (plasmashell si sta riavviando) si rinuncia dopo 2 secondi
+    exec timeout 2 sh -c 'echo apri > "$1"' sh "$pipe"
+fi
