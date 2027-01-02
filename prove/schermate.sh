@@ -15,6 +15,8 @@ if [ "${1:-}" != dentro ]; then
         qml6-module-qtquick-effects librsvg2-bin imagemagick libgl1-mesa-dri mesa-utils fastfetch layer-shell-qt \
         breeze-icon-theme plasma-workspace-wallpapers qml6-module-org-kde-plasma-plasma5support qml6-module-org-kde-notifications qml6-module-org-kde-ksysguard fontconfig git kde-cli-tools kde-config-gtk-style > /tmp/apt.log 2>&1 \
         || { grep '^E:' /tmp/apt.log | sed 's/^/::error::apt: /'; exit 1; }
+    # componenti consigliati: senza, plasmashell parte ma non mostra barra e dock
+    apt-get install -y -qq plasma-desktop plasma-workspace kactivitymanagerd libqt6sql6-sqlite breeze kio-extras plasma-nm- plasma-discover- >> /tmp/apt.log 2>&1 || echo "::warning::apt: $(grep '^E:' /tmp/apt.log | head -2 | tr '\n' ' ')"
     cp -a --no-preserve=ownership "$REPO/builder/rootfs/." /
     python3 "$REPO/builder/tools/render-assets.py" "$REPO" / > /dev/null
     sed -i 's/@VERSION@/prova/g' /usr/share/calamares/branding/forkos/branding.desc
@@ -74,8 +76,10 @@ kjs() { # esegue uno script di KWin
     dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "string:$HOME/k.js" "string:$n" >/dev/null 2>&1
     dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1; sleep 1
 }
+for a in /usr/lib/*/libexec/kactivitymanagerd /usr/libexec/kactivitymanagerd; do [ -x "$a" ] && { "$a" > attivita.log 2>&1 & break; }; done
+sleep 3; pgrep -c kactivitymanag | sed 's/^/::warning::attività attive: /'; tail -n 2 attivita.log | cut -c1-200 | sed 's/^/::warning::attività: /'
 plasmashell --no-respawn > plasmashell.log 2>&1 &
-sleep 12
+sleep 20
 dolphin "$HOME" > dolphin.log 2>&1 &
 cat > menu.py <<'PY'
 import sys
