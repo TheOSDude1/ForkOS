@@ -18,10 +18,9 @@ if [ "${1:-}" != dentro ]; then
     # componenti consigliati: senza, plasmashell parte ma non mostra barra e dock
     apt-get install -y -qq plasma-desktop plasma-workspace kactivitymanagerd libqt6sql6-sqlite breeze kio-extras plasma-nm- plasma-discover- >> /tmp/apt.log 2>&1 || echo "::warning::apt: $(grep '^E:' /tmp/apt.log | head -2 | tr '\n' ' ')"
     cp -a --no-preserve=ownership "$REPO/builder/rootfs/." /
-    # la dock racconta che cosa riceve dal mouse
-    sed -i -e 's/^    onKChanged: apply()/    onKChanged: { if (k === 0 || k === 1) console.log("forkos-dock: k", k, "hover", hover.hovered); apply(); }/' \
-        -e 's/^        onHoveredChanged: if (hovered) \(.*\)$/        onHoveredChanged: { console.log("forkos-dock: sopra", hovered, point.position.x, point.position.y); if (hovered) \1 }/' \
-        /usr/share/plasma/plasmoids/org.forkos.launcher/contents/ui/DockZoom.qml
+    # l'effetto dei menu racconta che cosa anima
+    sed -i 's/^        if (kind === "" || !effect.grab(window, Effect.WindowAddedGrabRole)) return;/        print("FORKOS nuova", kind, window.caption, window.windowClass, window.width, window.height, window.popupWindow, window.tooltip, effect.isGrabbed(window, Effect.WindowAddedGrabRole));\n&/' \
+        /usr/share/kwin/effects/forkos_spring/contents/code/main.js
     python3 "$REPO/builder/tools/render-assets.py" "$REPO" / > /dev/null
     sed -i 's/@VERSION@/prova/g' /usr/share/calamares/branding/forkos/branding.desc
     sed -e 's/@VERSION@/9.9.9/' /usr/share/forkos/os-release > /usr/lib/os-release
@@ -69,8 +68,10 @@ EOF
 fi
 
 cd "$HOME" || exit 1
+export QT_LOGGING_RULES="kwin_scripting.debug=true;js.debug=true"
 kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket fk > kwin.log 2>&1 &
 for _ in $(seq 40); do [ -S "$XDG_RUNTIME_DIR/fk" ] && break; sleep 0.5; done
+unset QT_LOGGING_RULES
 export WAYLAND_DISPLAY=fk QT_QPA_PLATFORM=wayland
 dbus-send --session --print-reply --dest=org.kde.KWin /KWin org.kde.KWin.supportInformation 2>/dev/null | grep -E 'Compositing Type|OpenGL renderer|^blur|blendchanges' | head -5 | sed 's/^/::warning::kwin: /'
 shot() { timeout 25 spectacle -b -n -f -o "$HOME/$1.png" >/dev/null 2>&1; [ -s "$HOME/$1.png" ] || echo "::warning::schermata $1 non riuscita"; }
@@ -108,7 +109,7 @@ pkill -f menu.py
 t() { python3 tocco.py "$@" || echo "::warning::tocco: $*"; }
 tail -n 4 plasmashell.log | cut -c1-200 | sed 's/^/::warning::plasmashell: /'; pgrep -c plasmashell | sed 's/^/::warning::plasmashell attivi: /'
 # --- dock: ingrandimento, e il clic apre ancora le app
-t muovi 640 700 muovi 640 762; sleep 1.5; shot a-dock
+t muovi 820 700 muovi 826 755; sleep 1.5; shot a-dock
 n0=$(pgrep -fc 'forkos-impostazioni|forkos-software|konsole|firefox|vlc')
 t muovi 640 300; sleep 1; shot a2-dock-uscito
 t clic 800 762; sleep 5
@@ -125,11 +126,11 @@ t clic 22 12; sleep 1.5; shot c-menu-forkos
 t tasti 1; t clic 1000 500; sleep 1
 # --- menu del desktop, con animazioni 8 volte più lente per vederle a metà
 t destro 1000 400; sleep 1.5; shot d-menu-desktop; t tasti 1; sleep 1
-kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 40
+kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor 40
 dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure; sleep 2
 for e in forkos_spring fadingpopups slidingpopups; do dbus-send --session --print-reply=literal --dest=org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded "string:$e" | sed "s/^/::warning::effetto $e: /"; done
 t destro 1000 400; shot d2-menu-a-meta; sleep 14; t tasti 1; shot d3-menu-chiude
-kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 1
+kwriteconfig6 --notify --file kdeglobals --group KDE --key AnimationDurationFactor 1
 dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure; sleep 5
 # --- app ForkOS: clic fuori dalla ricerca
 forkos-impostazioni aspetto > app.log 2>&1 &
@@ -139,6 +140,7 @@ t clic 330 125; sleep 1; shot e-cerca-attiva; t clic 800 640; sleep 1; shot e2-c
 pkill -f forkos-impostazioni
 forkos-style light; sleep 1; shot 3-chiaro
 grep -hE 'forkos|TypeError|ReferenceError' plasmashell.log app.log | grep -v 'isola aperta' | head -24 | cut -c1-220 | sed 's/^/::warning::registro: /'
+grep -E 'FORKOS' kwin.log | grep -v dolphin | tail -n 9 | cut -c1-200 | sed 's/^/::warning::effetto: /'
 grep -iE 'forkos_spring|TypeError|ReferenceError|script' kwin.log | sort -u | head -6 | cut -c1-220 | sed 's/^/::warning::kwin: /'
 pkill dolphin; sleep 1
 XDG_CONFIG_DIRS=/usr/share/forkos/installer:/etc/xdg calamares -D8 -c /tmp/calprova > calamares.log 2>&1 &
