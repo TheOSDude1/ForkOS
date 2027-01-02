@@ -54,8 +54,8 @@ def transparency():
 
 
 def opacity(t):
-    """dalla percentuale scelta (0-50) a quanto è piena la colonna: 20 -> 0.58"""
-    return max(0.3, 1 - t * 0.021)
+    """dalla percentuale scelta (0-50) a quanto è piena la colonna: 20 -> 0.72"""
+    return max(0.3, 1 - t * 0.014)
 
 
 def prepare(engine):

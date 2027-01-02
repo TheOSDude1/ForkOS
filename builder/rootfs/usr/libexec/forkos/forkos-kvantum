@@ -751,7 +751,7 @@ def main():
     a = ap.parse_args()
     acc = hexc(rgb(a.accent))
     # la stessa scala di python/forkos_vetro.py
-    glass = min(70, round(max(0, min(50, a.transparency)) * 2.1))
+    glass = min(70, round(max(0, min(50, a.transparency)) * 1.4))
     for name, mode in (("ForkOS", "light"), ("ForkOSLight", "light"), ("ForkOSDark", "dark")):
         c = PALETTES[mode]
         # nello scuro il colore è un po' più chiaro, come nello schema ForkOSDark

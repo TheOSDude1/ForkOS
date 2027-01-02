@@ -33,6 +33,7 @@ Window {
     property var results: []
     property var files: []
     property int sel: 0
+    property var pointer: null               // ultima posizione del mouse
     readonly property string query: input.text.trim()
     onQueryChanged: { sel = 0; if (query.length < 2) files = []; rebuild(); fileTimer.restart(); }
 
@@ -40,6 +41,7 @@ Window {
     function showNow() {
         if (open) return;
         open = true;
+        pointer = null;
         ov.appsWanted();
         input.text = ""; files = []; rebuild();
         if (!visible) {
@@ -76,7 +78,7 @@ Window {
     }
     function best(list, q, max) {
         return list.map((e, i) => ({ e: e, i: i, r: rank(e.title, e.keys || "", q) })).filter(x => x.r >= 0)
-                   .sort((a, b) => a.r - b.r || a.i - b.i).slice(0, max).map(x => x.e);
+                   .sort((a, b) => a.r - b.r || a.i - b.i).slice(0, max).map(x => Object.assign({ rank: x.r }, x.e));
     }
 
     // calcoli: + − × ÷ ^ % e parentesi, con la virgola. Mai "eval" su quello che si scrive.
@@ -109,8 +111,10 @@ Window {
         if (q !== "") {
             var c = calc(query);
             if (c !== null) out.push({ kind: "calc", title: c, group: "Invio per copiare", icon: "accessories-calculator" });
-            out = out.concat(best(apps.map(a => ({ kind: "app", title: a.name, keys: a.keys, group: "App", icon: a.icon, file: a.file })), q, 4));
-            out = out.concat(best(pages.map(p => ({ kind: "page", title: p[1], keys: p[2], group: "Impostazioni", icon: "preferences-system", id: p[0] })), q, 3));
+            var found = best(apps.map(a => ({ kind: "app", title: a.name, keys: a.keys, group: "App", icon: a.icon, file: a.file })), q, 4);
+            var inSettings = best(pages.map(p => ({ kind: "page", title: p[1], keys: p[2], group: "Impostazioni", icon: "preferences-system", id: p[0] })), q, 3);
+            // davanti il gruppo con il nome più vicino a quello scritto
+            out = out.concat(inSettings.length && found.length && inSettings[0].rank < found[0].rank ? inSettings.concat(found) : found.concat(inSettings));
             out = out.concat(files.slice(0, 4).map(f => ({ kind: "file", title: f.name, group: f.where, icon: f.folder ? "folder" : iconFor(f.name), path: f.path })));
             if (c === null) out.push({ kind: "web", title: "Cerca “" + query + "” su Internet", group: "Web", icon: "internet-web-browser" });
         }
@@ -231,7 +235,13 @@ Window {
                 }
                 MouseArea {
                     anchors.fill: parent; hoverEnabled: true
-                    onPositionChanged: ov.sel = index
+                    // solo se il mouse si muove davvero: un risultato che compare sotto
+                    // il puntatore fermo non deve essere scelto
+                    onPositionChanged: (m) => {
+                        var g = mapToItem(null, m.x, m.y), old = ov.pointer;
+                        ov.pointer = g;
+                        if (old && (Math.abs(g.x - old.x) > 2 || Math.abs(g.y - old.y) > 2)) ov.sel = index;
+                    }
                     onClicked: ov.activate(index)
                 }
             }
