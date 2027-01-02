@@ -46,7 +46,7 @@ disable-cancel: false
 disable-cancel-during-exec: false
 EOF
     W=/tmp/casa; mkdir -p "$W/run" "$W/.config" "$W/Documenti" "$W/Immagini" "$W/Musica"; touch "$W/appunti.txt" "$W/lista.md"
-    chmod 700 "$W/run"; install -m 0755 "$0" "$W/prova.sh"
+    chmod 700 "$W/run"; install -m 0755 "$0" "$W/prova.sh"; install -m 0755 "$REPO/prove/tocco.py" "$W/tocco.py"
     if [ -e /dev/dri ]; then ls -l /dev/dri; chmod -R a+rw /dev/dri; else echo "::warning::niente /dev/dri: KWin senza OpenGL"; fi
     useradd -d "$W" prova; chown -R prova "$W"
     fastfetch -c /etc/xdg/fastfetch/config.jsonc --pipe > "$OUT/fastfetch.txt" 2>&1; XDG_CONFIG_DIRS=/etc/xdg:/usr/share/kubuntu fastfetch -c /etc/xdg/fastfetch/config.jsonc --pipe 2>&1 | grep -i 'sistema\|build' | sed 's/^/::warning::fastfetch: /'
@@ -63,7 +63,7 @@ EOF
 fi
 
 cd "$HOME" || exit 1
-kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --no-global-shortcuts --socket fk > kwin.log 2>&1 &
+kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket fk > kwin.log 2>&1 &
 for _ in $(seq 40); do [ -S "$XDG_RUNTIME_DIR/fk" ] && break; sleep 0.5; done
 export WAYLAND_DISPLAY=fk QT_QPA_PLATFORM=wayland
 dbus-send --session --print-reply --dest=org.kde.KWin /KWin org.kde.KWin.supportInformation 2>/dev/null | grep -E 'Compositing Type|OpenGL renderer|^blur|blendchanges' | head -5 | sed 's/^/::warning::kwin: /'
@@ -96,14 +96,40 @@ python3 menu.py > menu.log 2>&1 &
 sleep 6
 kjs 'for (const w of workspace.windowList()) { if (w.resourceClass.indexOf("dolphin") >= 0) w.frameGeometry = {x: 40, y: 60, width: 640, height: 460}; else if (w.caption.indexOf("Prova menu") >= 0 && w.normalWindow) w.frameGeometry = {x: 760, y: 60, width: 420, height: 380}; }'
 sleep 5; shot 1-scuro
-t0=$(date +%s%3N); forkos-style transparency 50; echo "::warning::cambio trasparenza: $(( $(date +%s%3N) - t0 )) ms, lavoro $(cat .cache/forkos/durata-aspetto) ms"
-sleep 1; shot 2-scuro-50
-t0=$(date +%s%3N); forkos-style light & sleep 0.9; shot 2b-durante; wait $!; echo "::warning::cambio chiaro: lavoro $(cat .cache/forkos/durata-aspetto) ms"
-forkos-style transparency 20; sleep 1; shot 3-chiaro
-kjs 'for (const w of workspace.windowList()) if (w.resourceClass.indexOf("dolphin") >= 0) { workspace.activeWindow = w; w.setMaximize(true, true); }'
-sleep 2; shot 4-massimizzata-chiaro
-forkos-style dark; sleep 1; shot 4b-massimizzata-scuro
-pkill -f menu.py; pkill dolphin; sleep 1
+pkill -f menu.py
+t() { python3 tocco.py "$@" || echo "::warning::tocco: $*"; }
+# --- dock: ingrandimento, e il clic apre ancora le app
+t muovi 640 700 muovi 640 762; sleep 1.5; shot a-dock
+n0=$(pgrep -fc 'forkos-impostazioni|forkos-software|konsole|firefox|vlc')
+t clic 800 762; sleep 5
+echo "::warning::dock: programmi prima $n0, dopo il clic $(pgrep -fc 'forkos-impostazioni|forkos-software|konsole|firefox|vlc')"
+t muovi 640 300
+pkill -f forkos-impostazioni; pkill -f forkos-software
+# --- ricerca veloce: Meta+Spazio, "sch", poi Esc
+dbus-send --session --print-reply --dest=org.kde.kglobalaccel /component/org_forkos_cerca_desktop org.kde.kglobalaccel.Component.shortcutNames 2>&1 | tail -3 | tr '\n' ' ' | sed 's/^/::warning::scorciatoia: /'; echo
+pgrep -af 'forkos-cerca' | sed 's/^/::warning::in attesa: /'
+t tasti 125+57 pausa 1.2 tasti 31 tasti 46 tasti 35; sleep 1.5; shot b-ricerca
+t tasti 1; sleep 1; shot b2-ricerca-chiusa
+# --- menu ForkOS staccato dalla barra
+t clic 22 12; sleep 1.5; shot c-menu-forkos
+t tasti 1; t clic 1000 500; sleep 1
+# --- menu del desktop, con animazioni 8 volte più lente per vederle a metà
+t destro 1000 400; sleep 1.5; shot d-menu-desktop; t tasti 1; sleep 1
+kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 12
+dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure; sleep 2
+t destro 1000 400; sleep 0.4; shot d2-menu-a-meta; sleep 5; t tasti 1; sleep 0.3; shot d3-menu-chiude
+kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 1
+dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure; sleep 5
+# --- app ForkOS: clic fuori dalla ricerca
+forkos-impostazioni aspetto > app.log 2>&1 &
+sleep 5
+kjs 'for (const w of workspace.windowList()) if (w.caption.indexOf("Impostazioni") >= 0) { w.frameGeometry = {x: 200, y: 60, width: 980, height: 640}; workspace.activeWindow = w; }'
+t clic 330 125; sleep 1; shot e-cerca-attiva; t clic 800 640; sleep 1; shot e2-cerca-lasciata
+pkill -f forkos-impostazioni
+forkos-style light; sleep 1; shot 3-chiaro
+grep -hE 'forkos|TypeError|ReferenceError' plasmashell.log app.log | grep -v 'isola aperta' | sort | uniq -c | sort -rn | head -12 | cut -c1-220 | sed 's/^/::warning::registro: /'
+grep -iE 'forkos_spring|TypeError|ReferenceError|script' kwin.log | sort -u | head -6 | cut -c1-220 | sed 's/^/::warning::kwin: /'
+pkill dolphin; sleep 1
 XDG_CONFIG_DIRS=/usr/share/forkos/installer:/etc/xdg calamares -D8 -c /tmp/calprova > calamares.log 2>&1 &
 sleep 14; shot 5-installazione
 exit 0
