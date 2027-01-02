@@ -4,6 +4,7 @@
 // trasformazioni alle sue icone, da fuori. Se Plasma cambiasse, le icone restano ferme.
 // Il puntatore lo segnalano le icone stesse: uno strato sopra la dock, anche
 // trasparente, toglierebbe loro il passaggio del mouse (e quindi i nomi delle app).
+// L'ingrandimento dura quanto l'evidenziazione di KDE: finisce quando finisce quella.
 import QtQuick
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
