@@ -2,6 +2,8 @@
 // piccolo "rimbalzo" quando si clicca (docs/mockups/forkos-animazioni-spotlight.html).
 // La dock resta quella di KDE (org.kde.plasma.icontasks): qui si aggiungono solo
 // trasformazioni alle sue icone, da fuori. Se Plasma cambiasse, le icone restano ferme.
+// Il puntatore lo segnalano le icone stesse: uno strato sopra la dock, anche
+// trasparente, toglierebbe loro il passaggio del mouse (e quindi i nomi delle app).
 import QtQuick
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -20,29 +22,35 @@ Item {
 
     property var parts: []                   // { it, s (Scale), t (Translate), p (rimbalzo) }
     property real at: 0                      // puntatore lungo la dock
-    property real k: hover.hovered ? 1 : 0   // 0 = ferma, 1 = ingrandita
+    property bool on: false                  // puntatore sulla dock
+    property real k: on ? 1 : 0              // 0 = ferma, 1 = ingrandita
     Behavior on k { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
     onKChanged: apply()
     onAtChanged: apply()
 
-    HoverHandler {
-        id: hover
-        onHoveredChanged: if (hovered) { zoom.collect(); zoom.move(point.position); }
-        onPointChanged: if (hovered) zoom.move(point.position)
+    // La dock può comparire e riempirsi dopo di noi, e le app si aprono e si chiudono
+    Timer { interval: 700; repeat: true; running: true; triggeredOnStart: true; onTriggered: { zoom.collect(); if (zoom.k > 0) zoom.apply(); } }
+    // Il puntatore è uscito quando nessuna icona lo ha più (due controlli di
+    // seguito: tra un'icona e l'altra può esserci un pixel vuoto)
+    property int misses: 0
+    Timer {
+        interval: 60; repeat: true; running: zoom.on
+        onTriggered: {
+            if (zoom.parts.some(p => p && p.probe && p.probe.containsMouse)) zoom.misses = 0;
+            else if (++zoom.misses > 1) zoom.on = false;
+        }
     }
-    // app aperte o chiuse mentre il puntatore è sulla dock
-    Timer { interval: 500; repeat: true; running: hover.hovered; onTriggered: { zoom.collect(); zoom.apply(); } }
-    // PointHandler osserva soltanto: clic e trascinamenti arrivano alla dock
-    // (un TapHandler qui li toglierebbe alle icone)
-    PointHandler {
-        acceptedButtons: Qt.LeftButton
-        onActiveChanged: if (active) zoom.bounce(point.position)
+    function move(item, x, y) {
+        var p = item.mapToItem(zoom, x, y);
+        at = vertical ? p.y : p.x;
+        misses = 0;
+        on = true;
     }
-    function move(p) { at = vertical ? p.y : p.x; }
 
     component Part: QtObject {
         id: part
         property Item it
+        property Item probe                  // chi sa se il puntatore è sopra (di solito l'icona stessa)
         property real press: 1
         onPressChanged: zoom.apply()
         property Scale s: Scale {
@@ -56,11 +64,34 @@ Item {
         }
     }
     Component { id: partComponent; Part {} }
+    Component {
+        id: hoverComponent
+        HoverHandler {
+            property var part
+            onPointChanged: if (part && part.probe && part.probe.containsMouse) zoom.move(part.probe, point.position.x, point.position.y)
+        }
+    }
+    // PointHandler osserva soltanto: clic e trascinamenti arrivano alla dock
+    // (un TapHandler li toglierebbe alle icone)
+    Component {
+        id: pressComponent
+        PointHandler {
+            property var part
+            acceptedButtons: Qt.LeftButton
+            onActiveChanged: if (active && part) part.jump.restart()
+        }
+    }
 
     function isTask(it) { return it.tasksRoot !== undefined && typeof it.modelIndex === "function" && it.inPopup === false; }
     function isTrash(it) {
         var a = it.applet;
         return !!a && !!a.plasmoid && a.plasmoid.pluginName === "org.kde.plasma.trash";
+    }
+    function probeOf(it, depth) {
+        if (!it || depth > 8) return null;
+        if (it.containsMouse !== undefined) return it;
+        for (var i = 0; i < it.children.length; i++) { var r = probeOf(it.children[i], depth + 1); if (r) return r; }
+        return null;
     }
     function find(it, depth, out) {
         if (!it || it === zoom || depth > 24) return;
@@ -82,10 +113,11 @@ Item {
             // la stessa icona può tornare: le trasformazioni si aggiungono una volta sola
             var p = known.find(x => x.it === it);
             if (!p) {
-                p = partComponent.createObject(it, { it: it });
+                p = partComponent.createObject(it, { it: it, probe: probeOf(it, 0) });
                 var l = [];
                 for (var n = 0; n < it.transform.length; n++) l.push(it.transform[n]);
                 it.transform = l.concat([p.s, p.t]);
+                if (p.probe) p.probe.data.push(hoverComponent.createObject(p, { part: p }), pressComponent.createObject(p, { part: p }));
                 known = known.filter(x => x && x.it).concat([p]);
             }
             kept.push(p);
@@ -119,12 +151,6 @@ Item {
             l[i].s.xScale = l[i].s.yScale = s[i] * l[i].press;
             l[i].t.x = vertical ? 0 : shift;
             l[i].t.y = vertical ? shift : 0;
-        }
-    }
-    function bounce(p) {
-        for (var i = 0; i < parts.length; i++) {
-            var it = parts[i].it;
-            if (it && it.contains(it.mapFromItem(zoom, p.x, p.y))) { parts[i].jump.restart(); return; }
         }
     }
     Component.onDestruction: known.forEach(p => { if (p && p.it) { p.s.xScale = p.s.yScale = 1; p.t.x = p.t.y = 0; } })
