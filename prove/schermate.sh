@@ -18,6 +18,10 @@ if [ "${1:-}" != dentro ]; then
     # componenti consigliati: senza, plasmashell parte ma non mostra barra e dock
     apt-get install -y -qq plasma-desktop plasma-workspace kactivitymanagerd libqt6sql6-sqlite breeze kio-extras plasma-nm- plasma-discover- >> /tmp/apt.log 2>&1 || echo "::warning::apt: $(grep '^E:' /tmp/apt.log | head -2 | tr '\n' ' ')"
     cp -a --no-preserve=ownership "$REPO/builder/rootfs/." /
+    # la dock racconta che cosa riceve dal mouse
+    sed -i -e 's/^    onKChanged: apply()/    onKChanged: { if (k === 0 || k === 1) console.log("forkos-dock: k", k, "hover", hover.hovered); apply(); }/' \
+        -e 's/^        onHoveredChanged: if (hovered) \(.*\)$/        onHoveredChanged: { console.log("forkos-dock: sopra", hovered, point.position.x, point.position.y); if (hovered) \1 }/' \
+        /usr/share/plasma/plasmoids/org.forkos.launcher/contents/ui/DockZoom.qml
     python3 "$REPO/builder/tools/render-assets.py" "$REPO" / > /dev/null
     sed -i 's/@VERSION@/prova/g' /usr/share/calamares/branding/forkos/branding.desc
     sed -e 's/@VERSION@/9.9.9/' /usr/share/forkos/os-release > /usr/lib/os-release
@@ -106,9 +110,10 @@ tail -n 4 plasmashell.log | cut -c1-200 | sed 's/^/::warning::plasmashell: /'; p
 # --- dock: ingrandimento, e il clic apre ancora le app
 t muovi 640 700 muovi 640 762; sleep 1.5; shot a-dock
 n0=$(pgrep -fc 'forkos-impostazioni|forkos-software|konsole|firefox|vlc')
+t muovi 640 300; sleep 1; shot a2-dock-uscito
 t clic 800 762; sleep 5
 echo "::warning::dock: programmi prima $n0, dopo il clic $(pgrep -fc 'forkos-impostazioni|forkos-software|konsole|firefox|vlc')"
-t muovi 640 300
+t muovi 640 300; sleep 1; shot a3-dock-dopo-clic
 pkill -f forkos-impostazioni; pkill -f forkos-software
 # --- ricerca veloce: Meta+Spazio, "sch", poi Esc
 dbus-send --session --print-reply --dest=org.kde.kglobalaccel /component/org_forkos_cerca_desktop org.kde.kglobalaccel.Component.shortcutNames 2>&1 | tail -3 | tr '\n' ' ' | sed 's/^/::warning::scorciatoia: /'; echo
@@ -120,9 +125,10 @@ t clic 22 12; sleep 1.5; shot c-menu-forkos
 t tasti 1; t clic 1000 500; sleep 1
 # --- menu del desktop, con animazioni 8 volte più lente per vederle a metà
 t destro 1000 400; sleep 1.5; shot d-menu-desktop; t tasti 1; sleep 1
-kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 12
+kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 40
 dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure; sleep 2
-t destro 1000 400; sleep 0.4; shot d2-menu-a-meta; sleep 5; t tasti 1; sleep 0.3; shot d3-menu-chiude
+for e in forkos_spring fadingpopups slidingpopups; do dbus-send --session --print-reply=literal --dest=org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded "string:$e" | sed "s/^/::warning::effetto $e: /"; done
+t destro 1000 400; shot d2-menu-a-meta; sleep 14; t tasti 1; shot d3-menu-chiude
 kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 1
 dbus-send --session --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure; sleep 5
 # --- app ForkOS: clic fuori dalla ricerca
@@ -132,7 +138,7 @@ kjs 'for (const w of workspace.windowList()) if (w.caption.indexOf("Impostazioni
 t clic 330 125; sleep 1; shot e-cerca-attiva; t clic 800 640; sleep 1; shot e2-cerca-lasciata
 pkill -f forkos-impostazioni
 forkos-style light; sleep 1; shot 3-chiaro
-grep -hE 'forkos|TypeError|ReferenceError' plasmashell.log app.log | grep -v 'isola aperta' | sort | uniq -c | sort -rn | head -12 | cut -c1-220 | sed 's/^/::warning::registro: /'
+grep -hE 'forkos|TypeError|ReferenceError' plasmashell.log app.log | grep -v 'isola aperta' | head -24 | cut -c1-220 | sed 's/^/::warning::registro: /'
 grep -iE 'forkos_spring|TypeError|ReferenceError|script' kwin.log | sort -u | head -6 | cut -c1-220 | sed 's/^/::warning::kwin: /'
 pkill dolphin; sleep 1
 XDG_CONFIG_DIRS=/usr/share/forkos/installer:/etc/xdg calamares -D8 -c /tmp/calprova > calamares.log 2>&1 &
