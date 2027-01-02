@@ -10,7 +10,7 @@ if [ "${1:-}" != dentro ]; then
     OUT=$1; mkdir -p "$OUT"
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends plasma-desktop plasma-workspace kwin-wayland dolphin kde-spectacle \
+    apt-get install -y -qq --no-install-recommends kactivitymanagerd plasma-desktop plasma-workspace kwin-wayland dolphin kde-spectacle \
         qt6-style-kvantum kwin-style-aurorae calamares calamares-settings-kubuntu fonts-inter dbus-x11 python3-pyside6.qtquick python3-pyside6.qtqml python3-pyside6.qtgui qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-org-kde-layershell python3-pyside6.qtwidgets \
         qml6-module-qtquick-effects librsvg2-bin imagemagick libgl1-mesa-dri mesa-utils fastfetch layer-shell-qt \
         breeze-icon-theme plasma-workspace-wallpapers qml6-module-org-kde-plasma-plasma5support qml6-module-org-kde-notifications qml6-module-org-kde-ksysguard fontconfig git kde-cli-tools kde-config-gtk-style > /tmp/apt.log 2>&1 \
@@ -98,6 +98,7 @@ kjs 'for (const w of workspace.windowList()) { if (w.resourceClass.indexOf("dolp
 sleep 5; shot 1-scuro
 pkill -f menu.py
 t() { python3 tocco.py "$@" || echo "::warning::tocco: $*"; }
+tail -n 4 plasmashell.log | cut -c1-200 | sed 's/^/::warning::plasmashell: /'; pgrep -c plasmashell | sed 's/^/::warning::plasmashell attivi: /'
 # --- dock: ingrandimento, e il clic apre ancora le app
 t muovi 640 700 muovi 640 762; sleep 1.5; shot a-dock
 n0=$(pgrep -fc 'forkos-impostazioni|forkos-software|konsole|firefox|vlc')
